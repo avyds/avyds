@@ -57,12 +57,13 @@
     "cookie-parser": "^1.4.7",
     "helmet": "^8.3.0",
     "ioredis": "^5.11.1",
-    "nodemailer": "^6.10.1",
+    "nodemailer": "^10.6.7",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",
+    "effect": "3.22.6",
     "@nestjs/swagger": {
       "js-yaml": "5.4.1"
     }

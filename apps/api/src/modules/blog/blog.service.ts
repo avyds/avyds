@@ -124,7 +124,13 @@ export class BlogService {
   > {
     const tags = await this.prisma.blogTag.findMany({
       orderBy: { name: 'asc' },
-      include: { _count: { select: { posts: true } } },
+      include: {
+        _count: {
+          select: {
+            posts: { where: { post: { status: 'PUBLISHED' } } },
+          },
+        },
+      },
     });
     return tags.map((t) => ({
       id: t.id,

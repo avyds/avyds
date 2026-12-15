@@ -3,8 +3,10 @@ name: CI
 # T66: independent gates for the Python legacy/SaaS code, the NestJS API, the
 # Next.js web app, dependency/secret audit, and the browser E2E stack.
 #
-# The repository currently has no git remote, so this workflow is prepared and
-# locally validated but has not run on GitHub. See docs/guides/SAAS_CI_FA.md.
+# This workflow is the CI gate set for the repository. Whether it has run
+# and whether branch protection is enabled are server-side GitHub settings
+# that cannot be verified from inside the repository. See
+# docs/guides/SAAS_CI_FA.md.
 
 on:
   push:

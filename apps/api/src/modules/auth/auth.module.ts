@@ -26,6 +26,9 @@ import { AuthTokenService } from './services/auth-token.service';
         signOptions: {
           expiresIn: config.getOrThrow<number>('JWT_ACCESS_TTL_SECONDS'),
         },
+        verifyOptions: {
+          algorithms: ['HS256'],
+        },
       }),
     }),
   ],

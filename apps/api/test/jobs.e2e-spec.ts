@@ -179,7 +179,11 @@ describe('Forecast jobs (e2e, real Postgres and Redis)', () => {
     expect(job.status).toBe(JobStatus.QUEUED);
     expect(job.publishedAt).not.toBeNull();
     expect(job.attempt).toBe(0);
-    expect(job.paramsJson).toEqual({ ...VALID_REQUEST, session: 'utc' });
+    expect(job.paramsJson).toEqual({
+      ...VALID_REQUEST,
+      session: 'utc',
+      includeLlm: false,
+    });
     expect(job.usageLedger).not.toBeNull();
     expect(job.usageLedger).toMatchObject({
       userId: userIdA,
@@ -340,6 +344,10 @@ describe('Forecast jobs (e2e, real Postgres and Redis)', () => {
     const valid = validate(payload);
     expect(valid ? null : validate.errors).toBeNull();
     expect(payload.jobId).toBe(staleJob.id);
-    expect(payload.request).toEqual({ ...VALID_REQUEST, session: 'utc' });
+    expect(payload.request).toEqual({
+      ...VALID_REQUEST,
+      session: 'utc',
+      includeLlm: false,
+    });
   });
 });

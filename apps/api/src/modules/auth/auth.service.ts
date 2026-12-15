@@ -66,6 +66,13 @@ function accountDisabled(): ForbiddenException {
   });
 }
 
+function emailNotVerified(): ForbiddenException {
+  return new ForbiddenException({
+    code: 'EMAIL_NOT_VERIFIED',
+    message: 'email verification required',
+  });
+}
+
 function emailTaken(): ConflictException {
   return new ConflictException({
     code: 'EMAIL_TAKEN',
@@ -163,6 +170,10 @@ export class AuthService {
       throw accountDisabled();
     }
 
+    if (this.requireVerifiedEmail && user.emailVerifiedAt === null) {
+      throw emailNotVerified();
+    }
+
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -199,6 +210,10 @@ export class AuthService {
 
       if (stored.user.disabledAt !== null) {
         throw accountDisabled();
+      }
+
+      if (this.requireVerifiedEmail && stored.user.emailVerifiedAt === null) {
+        throw emailNotVerified();
       }
 
       const revoked = await transaction.refreshToken.updateMany({

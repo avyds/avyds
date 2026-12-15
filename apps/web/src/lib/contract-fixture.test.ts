@@ -62,6 +62,7 @@ const TIMEFRAMES: readonly ForecastTimeframe[] = [
   "30m",
   "1h",
   "4h",
+  "12h",
   "1d",
 ];
 const SESSIONS: readonly ForecastSession[] = [

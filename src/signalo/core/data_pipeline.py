@@ -69,7 +69,7 @@ def _parse_timestamp(values: pd.Series) -> pd.Series:
 def _normalise_ohlcv(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     rename = {c: c.lower() for c in df.columns}
-    df.rename(columns=rename, inplace=True)
+    df = df.rename(columns=rename)
     required = ["open_time","open","high","low","close","volume"]
     for c in required:
         if c not in df.columns:

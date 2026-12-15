@@ -1,0 +1,32 @@
+%% Signalo SaaS architecture (source of truth: infra/compose.yml)
+%% The legacy-only diagrams (architecture.mmd, dfd_level1.mmd, uml_classes.mmd)
+%% predate the SaaS stack; this diagram describes the served system.
+flowchart LR
+  Browser["Browser"]
+
+  subgraph Edge["frontend-net (فقط nginx پورت عمومی دارد)"]
+    Nginx["nginx :80 → :443<br/>TLS + هدرهای امنیتی"]
+    Web["web :3000<br/>Next.js 16 (standalone)"]
+    Api["api :3001<br/>NestJS 11 + Prisma 6"]
+  end
+
+  subgraph Backend["backend-net (بدون پورت عمومی)"]
+    Pg[("Postgres 16<br/>pgdata volume")]
+    Redis[("Redis 7 — AOF<br/>Streams + throttle")]
+    Worker["worker (Python 3.12)<br/>forecast:jobs → forecast:results"]
+    Migrate["migrate (tools profile)<br/>prisma deploy + seed"]
+  end
+
+  Browser -->|"HTTPS"| Nginx
+  Nginx -->|"GET /"| Web
+  Nginx -->|"/api/"| Api
+  Api --> Pg
+  Api -->|"XADD forecast:jobs<br/>(outbox = جدول Job)"| Redis
+  Redis -->|"consumer group forecast-workers"| Worker
+  Worker -->|"XADD forecast:results / forecast:dlq"| Redis
+  Redis -->|"consumer forecast-api (AJV validate<br/>contracts/v1/result-envelope)"| Api
+  Api --> Pg
+  Migrate --> Pg
+
+  Worker -.->|"داده بازار زنده (اختیاری، پشت پروکسی)"| Ext["Binance / Yahoo Finance / RSS"]
+  Worker -.->|"مشاوره LLM (فقط worker؛ کلید همین‌جا)|"| Llm["OpenAI-compatible API"]
