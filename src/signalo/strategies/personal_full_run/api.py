@@ -33,8 +33,8 @@ _MAX_SINGLE_CHART_ARTIFACTS = 512
 class ScanRequestBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str
-    symbols: list[str] | None = None
-    timeframes: list[str] | None = None
+    symbols: list[str] | None = Field(default=None, max_length=1000)
+    timeframes: list[str] | None = Field(default=None, max_length=100)
     limit: int = Field(default=100, ge=1, le=100)
     analysis_candles: int = Field(default=500, ge=80, le=20_000)
     chart_candles: int = Field(default=70, ge=15, le=300)

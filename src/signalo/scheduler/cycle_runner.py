@@ -60,12 +60,26 @@ class CycleProfile:
     @classmethod
     def from_dict(cls, data: dict[str, Any], base_dir: Path = HERE) -> "CycleProfile":
         name = str(data["name"])
+
+        def _bounded_int(field_name: str, raw: Any, minimum: int, maximum: int) -> int:
+            # bool is an int subclass; reject it and non-integer values loudly.
+            if isinstance(raw, bool) or (isinstance(raw, float) and not raw.is_integer()):
+                raise ValueError(f"Profile {name}: {field_name} must be an integer between {minimum} and {maximum}")
+            try:
+                value = int(raw)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Profile {name}: {field_name} must be an integer between {minimum} and {maximum}") from exc
+            if not minimum <= value <= maximum:
+                raise ValueError(f"Profile {name}: {field_name} must be between {minimum} and {maximum}")
+            return value
+
         schedule = data.get("schedule") or {}
         interval = int(schedule.get("every_minutes", data.get("interval_minutes", 60)))
         universe = data.get("universe") or {}
         symbols = [str(x).upper() for x in data.get("symbols", [])]
         if not symbols and universe.get("source", "fixed") == "fixed":
-            symbols = TOP_150_USDT[: int(universe.get("limit", 150))]
+            limit = _bounded_int("universe.limit", universe.get("limit", 150), 0, 10_000)
+            symbols = TOP_150_USDT[:limit]
         jobs = [
             Job(
                 symbol=str(item["symbol"]).upper(),
@@ -85,12 +99,15 @@ class CycleProfile:
             output = (base_dir / output).resolve()
         if interval < 1:
             raise ValueError(f"Profile {name}: interval_minutes must be positive")
+        # Bounds mirror the legacy API contracts (personal/fast-signal): analysis
+        # candles 80..20000, chart candles 15..300. Rejecting a negative
+        # target_signals (previously clamped to 0 == "unlimited") fails loudly.
         return cls(
             name=name, interval_minutes=interval, enabled=bool(data.get("enabled", True)),
             models=models, symbols=symbols, timeframes=default_tfs, jobs=jobs,
-            target_signals=max(0, int(data.get("target_signals", 10))),
-            analysis_candles=int(data.get("analysis_candles", 500)),
-            chart_candles=int(data.get("chart_candles", 70)), output_dir=output,
+            target_signals=_bounded_int("target_signals", data.get("target_signals", 10), 0, 10_000),
+            analysis_candles=_bounded_int("analysis_candles", data.get("analysis_candles", 500), 80, 20_000),
+            chart_candles=_bounded_int("chart_candles", data.get("chart_candles", 70), 15, 300), output_dir=output,
         )
 
 

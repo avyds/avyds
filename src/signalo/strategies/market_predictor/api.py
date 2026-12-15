@@ -20,7 +20,7 @@ class PredictRequest(BaseModel):
     symbol: str = "BTCUSDT"
     timeframe: str = "1h"
     analysis_type: str = "combined"
-    candle_count: int = Field(1000, ge=1)
+    candle_count: int = Field(1000, ge=1, le=20_000)
     market_type: str = "crypto"
     raw_csv: str | None = None
     futures: bool = False
