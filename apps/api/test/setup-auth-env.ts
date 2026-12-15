@@ -40,5 +40,6 @@ process.env.FORECAST_RETRY_MAX_SECONDS = '300';
 process.env.FORECAST_RESULTS_TRIM_ENABLED = 'true';
 process.env.FORECAST_RESULTS_TRIM_EVERY = '100';
 process.env.FORECAST_RETENTION_ENABLED = 'false';
+process.env.AUTH_RETENTION_ENABLED = 'false';
 process.env.THROTTLE_ENABLED = 'false';
 process.env.ENABLE_SWAGGER = 'false';

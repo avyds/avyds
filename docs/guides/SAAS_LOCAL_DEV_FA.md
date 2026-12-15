@@ -951,6 +951,14 @@ FORECAST_RETENTION_MAX_BATCHES=20
 ```
 
 - در `apps/api/test/setup-env.ts` و `setup-auth-env.ts` مقدار `FORECAST_RETENTION_ENABLED=false` است تا cron در تست‌های موجود اجرا نشود.
+- `AuthRetentionSweeper` (issue #14) هم روزانه UTC 03:00 و با همان الگوی batch/flag اجرا می‌شود: ردیف‌های `auth_tokens` قدیمی‌تر از کات‌آف ثابت ۷ روزه‌ی `deleteStale()` (`expires_at`/`used_at`) و ردیف‌های `refresh_tokens` که revoke (یا اگر هرگز revoke نشده‌اند منقضی) شدنشان از `REFRESH_TOKEN_RETENTION_DAYS` گذشته باشد حذف می‌شوند؛ سشن فعال هرگز حذف نمی‌شود. پیش‌فرض grace ‏۳۰ روز است (= پیش‌فرض `REFRESH_TOKEN_TTL_DAYS`) تا با تشخیص reuse آینده (issue #34) سازگار بماند. در `setup-env.ts` و `setup-auth-env.ts` مقدار `AUTH_RETENTION_ENABLED=false` است تا cron در تست‌ها اجرا نشود. تست‌های واحد در `auth-retention.sweeper.spec.ts` و `auth-token.service.spec.ts` هستند؛ جزئیات env و منطق grace در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۵ است.
+
+```text
+AUTH_RETENTION_ENABLED=true
+AUTH_RETENTION_BATCH_SIZE=500
+AUTH_RETENTION_MAX_BATCHES=20
+REFRESH_TOKEN_RETENTION_DAYS=30
+```
 - هیچ endpoint عمومی برای retention وجود ندارد. سناریوی e2e `apps/api/test/jobs-retention.e2e-spec.ts` مستقیماً `sweepOnce(now)` را صدا می‌زند و حذف/cascade/`SET NULL` را با Postgres واقعی بررسی می‌کند.
 - migration `20261116180000_add_jobs_retention_index` یک index جزئی `jobs_retention_created_at_idx` برای scan مرتب retention اضافه می‌کند. جزئیات env، EXPLAIN و queryهای بررسی در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۵ است.
 

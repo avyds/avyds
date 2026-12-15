@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
@@ -6,6 +6,7 @@ import { ApiKeysModule } from '../api-keys/api-keys.module';
 import { MailModule } from '../mail/mail.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { UsersModule } from '../users/users.module';
+import { AuthRetentionSweeper } from './auth-retention.sweeper';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './guards/auth.guard';
@@ -36,7 +37,12 @@ import { AuthTokenService } from './services/auth-token.service';
   providers: [
     AuthService,
     AuthTokenService,
+    AuthRetentionSweeper,
     JwtAuthGuard,
+    {
+      provide: Logger,
+      useFactory: () => new Logger('AuthModule'),
+    },
     {
       provide: APP_GUARD,
       useClass: AuthGuard,

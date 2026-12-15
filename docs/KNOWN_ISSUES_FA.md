@@ -81,7 +81,7 @@ Prisma خودش effect امن‌تری آورد، override حذف شود).
 
 ### ۹. کد مرده و ماژول‌های بلااستفاده
 
-- ‏`AuthTokenService.deleteStale()` هیچ caller ندارد (سوییپر روزانه‌ای وجود ندارد).
+- ‏`AuthTokenService.deleteStale()` از طریق `AuthRetentionSweeper` روزانه اجرا می‌شود (issue #14، رفع شد)؛ ردیف‌های `refresh_tokens` هم با grace ‏`REFRESH_TOKEN_RETENTION_DAYS` پاک می‌شوند.
 - شماری از ماژول‌های `intelligence/` (از جمله `backtest_engine`، `drift_detector`،
   `paper_trading` و …) در هیچ مسیر production ایمپورت نمی‌شوند.
 - ‏`core/strategy_research.py` مسیر پیش‌فرض ناموجود را load می‌کند و `[]` می‌گیرد.
