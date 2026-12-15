@@ -94,8 +94,12 @@ sudo CERTBOT_EMAIL=<ایمیل-اپراتور> ~/srv/signalo/scripts/staging-hos
 مالکیت آن را به `root` برمی‌گرداند (کپی از کاربر توسعه permission مالکیت او را حفظ
 می‌کند و git برای root در غیر این صورت با خطای dubious ownership متوقف می‌شود) و
 origin را روی GitHub می‌گذارد؛ کلید deploy فقط‌خواندنی سرور برای `git pull` را نصب
-می‌کند (اگر در مسیر پیش‌فرض `~/srv/.ssh-ci/signalo-server-github` موجود باشد)؛ کلید
-عمومی CI (`infra/staging-ci.pub`) را در `/root/.ssh/authorized_keys` می‌گذارد؛ vhost
+می‌کند (اگر در مسیر پیش‌فرض `~/srv/.ssh-ci/signalo-server-github` موجود باشد)؛ کاربر
+سیستمی غیرروت `signalo-deploy` را می‌سازد و کلید عمومی CI (`infra/staging-ci.pub`)
+را برای آن کاربر با `authorized_keys` محدود ثبت می‌کند (فقط اجرای
+`scripts/deploy-staging.sh` با sudo؛ بدون shell/pty/forwarding — جزئیات بخش ۶)
+و فعلاً خط legacy کلید CI در `/root/.ssh/authorized_keys` را هم نگه می‌دارد تا
+مسیر فعلی deploy تا زمان جابه‌جایی به کاربر محدود قطع نشود؛ vhost
 هاست را نصب می‌کند؛ با certbot گواهی رایگان Let's Encrypt می‌گیرد (تمدید با تایمر
 systemd خود certbot و reload خودکار nginx هاست انجام می‌شود — nginx داخلی compose
 در استیجینگ غیرفعال است، پس چیزی برای reload داخل docker نیست)؛ و در پایان
@@ -136,8 +140,10 @@ curl -fsS https://signalo.avyd.ir/api/health/ready
 - پیکربندی سمت GitHub (Settings → Secrets and variables → Actions):
   - secret به نام `STAGING_SSH_KEY`: کلید خصوصی متناظر با `infra/staging-ci.pub`
     (مقدار آن هرگز در repo/log نمی‌آید).
-  - variableهای `STAGING_HOST` (= `signalo.avyd.ir`)، `STAGING_USER` (= `root`) و
+  - variableهای `STAGING_HOST` (= `signalo.avyd.ir`)، `STAGING_USER` و
     `STAGING_PORT` (= `9011`؛ sshd این سرور روی 22 گوش نمی‌دهد و UFW پورت 9011 را باز کرده است).
+    مقدار نهایی `STAGING_USER` برابر `signalo-deploy` است؛ تا قبل از چک‌لیست
+    جابه‌جایی زیر روی `root` می‌ماند تا deploy فعلی قطع نشود.
   - variable به نام `STAGING_DEPLOY_ENABLED`: وقتی روی `true` باشد deploy خودکار
     بعد از CI فعال می‌شود؛ تا قبل از انجام setup بخش ۴ آن را فعال نکنید (dispatch
     دستی همیشه کار می‌کند).
@@ -148,6 +154,80 @@ curl -fsS https://signalo.avyd.ir/api/health/ready
 
 ترتیب فعال‌سازی سالم: setup بخش ۴ ← healthcheckهای بخش ۵ سبز ← dispatch دستی
 workflow و تأیید deploy ← تنظیم `STAGING_DEPLOY_ENABLED=true`.
+
+### امنیت اتصال CD: کلید هاست پین‌شده + کاربر deploy محدود
+
+دو کنترل، هر دو fail-closed و بدون TOFU:
+
+**۱) پین کلید هاست.** کلیدهای عمومی SSH سرور در `infra/staging-host-known-hosts`
+ثبت شده‌اند (کلید عمومی secret نیست) و fingerprint کلید ed25519 آن برابر است با:
+
+```text
+SHA256:o7R8otsutiOigDHVxLnDHvIvmo81OJ49q1mxM6aHkuw
+```
+
+قبل از هر اتصال، workflow اسکریپت `scripts/verify-staging-host-key.sh` را اجرا
+می‌کند: تمام نوع‌کلیدهای ارائه‌شده با مقادیر پین مقایسه می‌شوند و روی هر
+اختلافی deploy متوقف می‌شود (فقط کلید تأییدشده در `known_hosts` نوشته و با
+`StrictHostKeyChecking=yes` استفاده می‌شود). پین فعلی در ۲۰۲۶-۱۲-۱۶ با سه اسکن
+سازگار (`ssh-keyscan` با نام، دوباره با نام، و با IP مستقیم) به‌دست آمده است؛
+**اپراتور باید قبل از merge این PR، fingerprint بالا را با کنسول مورداعتماد سرور
+(`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`) تطبیق دهد** — اگر نمی‌خواند،
+پین باید از مقدار کنسول اصلاح شود و merge تا آن زمان انجام نشود.
+
+روتیشن کلید هاست (وقتی sshd سرور عمداً کلید تازه گرفت): deployها به‌درستی fail
+می‌شوند تا پین به‌روزرسانی شود — هرگز در workflow «trust» تازه انجام ندهید.
+مراحل: fingerprint روی کنسول سرور ثبت شود ← روی ماشینی مورداعتماد
+`ssh-keyscan -p 9011 -t ed25519,ecdsa,rsa signalo.avyd.ir` اجرا و خروجی با
+fingerprint کنسول تطبیق داده شود ← `infra/staging-host-known-hosts` با PR اصلاح
+شود ← بعد از merge، dispatch دستی workflow و تأیید موفقیت. اگر mismatch مشکوک
+به MITM بود، اول کنسول سرور و لاگ‌های sshd بررسی شوند، نه اینکه پین کورکورانه
+عوض شود.
+
+**۲) کاربر deploy غیرروت با دستور اجباری.** setup بخش ۴ کاربر سیستمی
+`signalo-deploy` می‌سازد و در `~signalo-deploy/.ssh/authorized_keys` فقط این خط
+را برای کلید CI می‌گذارد (گزینه‌ها قبل از نوع کلید):
+
+```text
+command="/usr/local/bin/signalo-deploy-forced",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty ssh-ed25519 <کلید CI> signalo-staging-ci-restricted
+```
+
+`/usr/local/bin/signalo-deploy-forced` بیرون از checkout گیت و root-owned است و
+فقط `exec sudo -n /root/srv/signalo/scripts/deploy-staging.sh` را اجرا می‌کند؛
+sudoers در `/etc/sudoers.d/signalo-deploy` فقط همین اسکریپت **بدون هیچ آرگومانی**
+را برای این کاربر allow می‌کند (`NOPASSWD: ... ""`). نتیجه: هر نشست SSH با کلید
+CI — تعاملی یا با هر دستوری — همان deploy را اجرا می‌کند یا شکست می‌خورد؛ shell،
+دستور دلخواه، pty و forwarding ممکن نیست. محدودیت `from=` عمداً استفاده نشده چون
+IPهای runnerهای گیت‌هاب گذرا هستند. خط legacy کلید CI در
+`/root/.ssh/authorized_keys` در re-runهای setup می‌ماند و فقط با فلگ
+`REVOKE_ROOT_CI_KEY=1` حذف می‌شود.
+
+چک‌لیست دقیق جابه‌جایی (اپراتور، با دسترسی سرور/GitHub؛ merge همین PR به‌تنهایی
+اتصال فعلی را قطع نمی‌کند: پین با کلید فعلی سرور می‌خواند و `STAGING_USER` تا
+لحظه قدم ۴ روی `root` می‌ماند):
+
+1. (پیش‌از merge) fingerprint پین با کنسول سرور تطبیق داده شود (بالا).
+2. روی سرور، checkout توسعه را به آخرین کد برسانید:
+   `cd ~/srv/signalo && git pull --ff-only`
+3. setup را دوباره اجرا کنید (idempotent؛ کاربر `signalo-deploy` و wrapper و
+   sudoers ساخته/به‌روز می‌شوند، خط root موقتاً می‌ماند):
+   `sudo CERTBOT_EMAIL=<ایمیل-اپراتور> ~/srv/signalo/scripts/staging-host-setup.sh`
+   — یا اگر checkout سرور با `DEPLOY_DIR` غیرپیش‌فرض است، همان مسیر را در قدم بعدی هم حفظ کنید.
+4. روی گیت‌هاب مقدار متغیر را برگردانید:
+   `gh variable set STAGING_USER --repo avyds/avyds --body signalo-deploy`
+5. از workflow «Deploy Staging» یک dispatch دستی بزنید و سبز شدن کامل deploy
+   (از مسیر کاربر محدود) را تأیید کنید. اگر fail شد: متغیر را به `root`
+   برمی‌گردانید — مسیر قبلی دست‌نخورده است.
+6. تست ورود با کلید CI (توجه: هر نشست، deploy را هم اجرا می‌کند؛ در ساعت امن
+   انجام شود): `ssh -i <کلید-خصوصی-CI> -p 9011 signalo-deploy@signalo.avyd.ir id`
+   باید خروجی deploy ببینید و **نه** `uid=`؛ ورود تعاملی هم shell نمی‌دهد و
+   `scp/sftp` با این کلید کار نمی‌کنند.
+7. فقط بعد از سبز بودن قدم ۵ و ۶، خط root را حذف کنید:
+   `sudo REVOKE_ROOT_CI_KEY=1 ~/srv/signalo/scripts/staging-host-setup.sh`
+   سپس تأیید کنید `ssh -i <کلید-خصوصی-CI> -p 9011 root@signalo.avyd.ir id` با
+   `Permission denied` رد می‌شود و یک dispatch دیگر (به‌عنوان `signalo-deploy`) سبز است.
+8. rollback در هر نقطه: قدم ۵ و ۷ برگردانده می‌شوند — `STAGING_USER=root` و
+   re-run setup بدون `REVOKE_ROOT_CI_KEY` (خط root را برمی‌گرداند).
 
 ## ۷. چک‌لیست تأیید نهایی
 

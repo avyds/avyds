@@ -44,7 +44,7 @@ make up
 
 نکته‌ها:
 
-- استیجینگ `signalo.avyd.ir` (nginx هاست + overlay لوپ‌بک + CD گیت‌هاب) مسیر جدا دارد: [`SAAS_STAGING_FA.md`](SAAS_STAGING_FA.md). روی آن سرور به‌جای `make up` خالی از `scripts/deploy-staging.sh` استفاده کنید.
+- استیجینگ `signalo.avyd.ir` (nginx هاست + overlay لوپ‌بک + CD گیت‌هاب) مسیر جدا دارد: [`SAAS_STAGING_FA.md`](SAAS_STAGING_FA.md). روی آن سرور به‌جای `make up` خالی از `scripts/deploy-staging.sh` استفاده کنید. اتصال CD با کلید هاست پین‌شده (`infra/staging-host-known-hosts`، بررسی fail-closed قبل از connect) و کاربر غیرروت `signalo-deploy` با `authorized_keys` محدود به اجرای همان اسکریپت است؛ چک‌لیست جابه‌جایی/روتیشن در بخش ۶ سند استیجینگ است.
 - `make up` خودش `make certs` و `make migrate` را هم اجرا می‌کند؛ در updateهای کنترل‌شده ترتیب بالا صریح‌تر است.
 - `make migrate` سرویس یک‌بارمصرف `migrate` را با `prisma migrate deploy` و `prisma db execute --file prisma/seed.sql` اجرا می‌کند. seed با `ON CONFLICT DO UPDATE` idempotent است.
 - migrationها باید additive باشند تا در فاصله‌ی بین migrate و بالا آمدن نسخه‌ی جدید، نسخه‌ی قبلی هم بتواند کار کند. حذف/تغییر نام ستون در یک deploy انجام نمی‌شود.

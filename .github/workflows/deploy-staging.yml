@@ -14,7 +14,19 @@ name: Deploy Staging
 #   var     STAGING_HOST             e.g. signalo.avyd.ir
 #   var     STAGING_PORT             SSH port (default 9011; this server's
 #                                    sshd does not listen on 22)
-#   var     STAGING_USER             e.g. root
+#   var     STAGING_USER             target state: signalo-deploy (non-root
+#                                    user whose key is restricted by an
+#                                    authorized_keys forced command to run
+#                                    only scripts/deploy-staging.sh).
+#                                    Default stays root during rollout so
+#                                    merging this workflow cannot break the
+#                                    existing deploy before the operator has
+#                                    run staging-host-setup.sh on the server
+#                                    and flipped this var (checklist in
+#                                    SAAS_STAGING_FA.md section 6).
+# The SSH host key is pinned in infra/staging-host-known-hosts and verified
+# by scripts/verify-staging-host-key.sh before connecting (fail closed on
+# mismatch; rotation procedure in SAAS_STAGING_FA.md section 6).
 #   var     STAGING_DEPLOY_ENABLED   "true" enables the automatic
 #                                    post-CI deploy; anything else (or unset)
 #                                    keeps automatic deploys inert so merging
@@ -52,6 +64,11 @@ jobs:
       STAGING_PORT: ${{ vars.STAGING_PORT || '9011' }}
       STAGING_USER: ${{ vars.STAGING_USER || 'root' }}
     steps:
+      - name: Check out repository (pinned host key)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       - name: Install SSH key
         shell: bash
         env:
@@ -68,23 +85,33 @@ jobs:
           ssh-keygen -y -f ~/.ssh/signalo-staging-ci >/dev/null
           echo "SSH key loaded (contents never printed)."
 
-      - name: Trust staging host key
+      - name: Verify pinned staging host key
         shell: bash
         run: |
           set -euo pipefail
-          ssh-keyscan -T 30 -p "$STAGING_PORT" -t ed25519,ecdsa,rsa "$STAGING_HOST" >> ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
+          # Compares the presented host key against infra/staging-host-known-hosts
+          # and fails closed on any mismatch (no TOFU). Only the verified keys
+          # are written to ~/.ssh/known_hosts for the deploy step below.
+          bash scripts/verify-staging-host-key.sh
 
       - name: Deploy on staging server
         shell: bash
         run: |
           set -euo pipefail
+          # When STAGING_USER is the restricted deploy user (signalo-deploy),
+          # sshd ignores this requested command and runs the authorized_keys
+          # forced command instead (root-owned wrapper -> sudo deploy script);
+          # see scripts/staging-host-setup.sh. The same absolute path works
+          # for the legacy root user during the transition.
           ssh -i ~/.ssh/signalo-staging-ci -p "$STAGING_PORT" \
             -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null \
             -o ConnectTimeout=30 \
             "${STAGING_USER}@${STAGING_HOST}" \
-            'cd /root/srv/signalo && ./scripts/deploy-staging.sh'
+            '/root/srv/signalo/scripts/deploy-staging.sh'
 
       - name: Verify public endpoints
         shell: bash

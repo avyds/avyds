@@ -10,7 +10,10 @@
 #   1. copies this checkout to /root/srv/signalo (the dev checkout itself is
 #      never used as the live deployment), points its origin at GitHub
 #   2. installs the read-only GitHub deploy key for server pulls, if present
-#   3. authorizes the CI public key (infra/staging-ci.pub) for root SSH
+#   3. authorizes the CI public key (infra/staging-ci.pub) for the restricted
+#      non-root deploy user (forced command: only scripts/deploy-staging.sh
+#      via sudo), and keeps the legacy unrestricted root line during the
+#      transition unless REVOKE_ROOT_CI_KEY=1
 #   4. installs the host-nginx vhost for signalo.avyd.ir
 #   5. obtains the free Let's Encrypt certificate with certbot (skipped
 #      when one already exists) and reloads nginx
@@ -23,6 +26,14 @@
 #   CERTBOT_EMAIL           required when no certificate exists yet
 #   SERVER_GITHUB_KEY_SRC   private deploy key to install for git pulls
 #                           (default /home/signalo/srv/.ssh-ci/signalo-server-github)
+#   DEPLOY_USER             non-root SSH user for CI deploys
+#                           (default signalo-deploy)
+#   REVOKE_ROOT_CI_KEY=1    also remove the unrestricted CI key line from
+#                           /root/.ssh/authorized_keys. Only after the
+#                           restricted path is verified end-to-end
+#                           (docs/guides/SAAS_STAGING_FA.md section 6);
+#                           default 0 keeps the root line so re-running
+#                           this script can never break the current deploy.
 #
 # The script never prints infra/.env contents or any private key. Full
 # runbook: docs/guides/SAAS_STAGING_FA.md
@@ -41,7 +52,7 @@ server_github_key_src="${SERVER_GITHUB_KEY_SRC:-/home/signalo/srv/.ssh-ci/signal
 script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 source_dir="$(CDPATH= cd -- "$script_dir/.." && pwd)"
 
-for cmd in git docker nginx certbot curl; do
+for cmd in git docker nginx certbot curl useradd visudo getent; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
     echo "error: required command not found: $cmd" >&2
     exit 1
@@ -94,15 +105,101 @@ else
 fi
 
 # --- 3. CI public key (GitHub Actions -> this host) -----------------------
-echo "==> authorizing staging CI key"
+# Target state: a dedicated non-root deploy user whose authorized_keys line
+# forces exactly one command (the root-owned wrapper below, which sudo-runs
+# only scripts/deploy-staging.sh). The requested SSH command, interactive
+# shell, pty and forwarding are ignored/refused, so a leaked CI key can at
+# most trigger a deploy of main — it cannot open a shell on this shared
+# staging host. No from= restriction: GitHub runner source IPs are ephemeral.
+#
+# Rollout safety: re-running this script also keeps the legacy unrestricted
+# root line, so the pre-existing CD path (STAGING_USER=root) keeps working
+# until the operator flips the GitHub var to the deploy user and verifies a
+# manual dispatch. Only then REVOKE_ROOT_CI_KEY=1 removes the root line.
+echo "==> authorizing staging CI key (restricted deploy user; root line kept for transition)"
 ci_pub="$deploy_dir/infra/staging-ci.pub"
+deploy_user="${DEPLOY_USER:-signalo-deploy}"
+forced_cmd="/usr/local/bin/signalo-deploy-forced"
+deploy_script="$deploy_dir/scripts/deploy-staging.sh"
+if [[ ! "$deploy_user" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+  echo "error: invalid DEPLOY_USER '$deploy_user'" >&2
+  exit 1
+fi
 if [[ -f "$ci_pub" ]]; then
+  if [[ ! -x "$deploy_script" ]]; then
+    echo "error: $deploy_script is missing or not executable; cannot build the restricted deploy command" >&2
+    exit 1
+  fi
+
+  # legacy root line (transition/rollback path; see REVOKE_ROOT_CI_KEY below)
   touch /root/.ssh/authorized_keys
   chmod 600 /root/.ssh/authorized_keys
   if ! grep -qxFf "$ci_pub" /root/.ssh/authorized_keys; then
     cat "$ci_pub" >> /root/.ssh/authorized_keys
   fi
+
+  # dedicated non-root deploy user
+  if ! id "$deploy_user" >/dev/null 2>&1; then
+    useradd --system --create-home --shell /bin/bash "$deploy_user"
+    echo "    created system user $deploy_user"
+  fi
+  deploy_group="$(id -gn "$deploy_user")"
+  deploy_home="$(getent passwd "$deploy_user" | cut -d: -f6)"
+  if [[ -z "$deploy_home" || "$deploy_home" == "/" ]]; then
+    echo "error: cannot determine a usable home directory for $deploy_user" >&2
+    exit 1
+  fi
+  install -d -m 700 -o "$deploy_user" -g "$deploy_group" "$deploy_home/.ssh"
+
+  # root-owned wrapper OUTSIDE the git checkout, so a git pull of the deploy
+  # tree can never replace it. It forwards nothing: no arguments, no stdin
+  # commands, no environment from the SSH session survive the exec.
+  install -m 0755 /dev/stdin "$forced_cmd" <<EOF
+#!/bin/sh
+# Installed by scripts/staging-host-setup.sh; edit the repo copy and re-run setup, never edit here.
+exec sudo -n $deploy_script
+EOF
+  chown root:root "$forced_cmd"
+
+  # sudo limited to exactly this script with NO arguments (the trailing ""
+  # pins that; without it sudoers would allow any arguments), no password.
+  # Validated with visudo BEFORE install so a syntax error can never land in
+  # /etc/sudoers.d (which would break sudo for everyone).
+  sudoers_tmp="$(mktemp)"
+  printf '%s ALL=(root) NOPASSWD: %s ""\n' "$deploy_user" "$deploy_script" >"$sudoers_tmp"
+  if ! visudo -cf "$sudoers_tmp" >/dev/null; then
+    echo "error: generated sudoers file failed visudo validation; not installing" >&2
+    rm -f "$sudoers_tmp"
+    exit 1
+  fi
+  install -m 0440 "$sudoers_tmp" /etc/sudoers.d/signalo-deploy
+  rm -f "$sudoers_tmp"
+
+  # restricted authorized_keys line for the deploy user (idempotent: previous
+  # restricted line for this key is replaced, unrelated keys are kept)
+  read -r ci_key_type ci_key_data _ <<<"$(cat "$ci_pub")"
+  if [[ -z "${ci_key_type:-}" || -z "${ci_key_data:-}" ]]; then
+    echo "error: cannot parse public key from $ci_pub" >&2
+    exit 1
+  fi
+  restricted_line="command=\"$forced_cmd\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $ci_key_type $ci_key_data signalo-staging-ci-restricted"
+  deploy_ak="$deploy_home/.ssh/authorized_keys"
+  touch "$deploy_ak"
+  grep -v ' signalo-staging-ci-restricted$' "$deploy_ak" >"$deploy_ak.tmp" || true
+  printf '%s\n' "$restricted_line" >>"$deploy_ak.tmp"
+  install -m 600 -o "$deploy_user" -g "$deploy_group" "$deploy_ak.tmp" "$deploy_ak"
+  rm -f "$deploy_ak.tmp"
+  echo "    restricted deploy user: $deploy_user (forced command: $forced_cmd)"
   echo "    CI key fingerprint: $(ssh-keygen -lf "$ci_pub" | awk '{print $2}')"
+
+  if [[ "${REVOKE_ROOT_CI_KEY:-0}" == "1" ]]; then
+    echo "    REVOKE_ROOT_CI_KEY=1: removing the unrestricted CI key from /root/.ssh/authorized_keys"
+    echo "    (rollback: re-run this setup without REVOKE_ROOT_CI_KEY, then set STAGING_USER=root)"
+    grep -vxFf "$ci_pub" /root/.ssh/authorized_keys >/root/.ssh/authorized_keys.tmp || true
+    install -m 600 /root/.ssh/authorized_keys.tmp /root/.ssh/authorized_keys
+    rm -f /root/.ssh/authorized_keys.tmp
+    warn "root CI key removed; from now on only $deploy_user (forced command) accepts the CI key"
+  fi
 else
   warn "missing $ci_pub; GitHub Actions SSH deploy will not be authorized"
 fi
@@ -152,6 +249,10 @@ echo
 echo "staging-host-setup: done"
 echo "Next (GitHub side, one-time):"
 echo "  - repo secret STAGING_SSH_KEY must hold the private counterpart of infra/staging-ci.pub"
-echo "  - repo vars: STAGING_HOST=$domain STAGING_USER=root"
-echo "  - after the first successful manual deploy, set var STAGING_DEPLOY_ENABLED=true"
+echo "  - repo vars: STAGING_HOST=$domain STAGING_PORT=9011 STAGING_USER=$deploy_user"
+echo "  - switch order (see SAAS_STAGING_FA.md section 6): keep STAGING_USER=root for one successful"
+echo "    manual dispatch with this setup, then set STAGING_USER=$deploy_user, dispatch again, verify"
+echo "    the key cannot open a shell, then re-run this setup with REVOKE_ROOT_CI_KEY=1"
+echo "  - after a successful manual deploy, set var STAGING_DEPLOY_ENABLED=true"
+echo "  - SSH host key pin: infra/staging-host-known-hosts (rotation in SAAS_STAGING_FA.md section 6)"
 echo "Verify: curl -fsS https://$domain/healthz && curl -fsS https://$domain/api/health/ready"
