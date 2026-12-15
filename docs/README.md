@@ -19,6 +19,7 @@
 - [`guides/SAAS_PROFILE_FA.md`](guides/SAAS_PROFILE_FA.md) — پروفایل کاربر: ویرایش مشخصات، تأیید/تغییر ایمیل، رمز، نشست‌ها، API key، تاریخچه اشتراک/پرداخت و حذف حساب
 - [`guides/SAAS_BLOG_FA.md`](guides/SAAS_BLOG_FA.md) — بلاگ: مسیرهای عمومی و ادمین، قواعد slug/تگ، seed و RSS
 - [`guides/SAAS_CI_FA.md`](guides/SAAS_CI_FA.md) — workflow CI، jobها، cache/artifact، secret scan، check `ci-success` و راهنمای branch protection/محدودیت remote
+- [`guides/SAAS_STAGING_FA.md`](guides/SAAS_STAGING_FA.md) — استیجینگ `signalo.avyd.ir`: overlay لوپ‌بک + nginx هاست، setup یک‌باره root، certbot، env استیجینگ و CD گیت‌هاب
 - [`guides/STRATEGY_CHARTS_FA.md`](guides/STRATEGY_CHARTS_FA.md) — کاتالوگ ۱۵ استراتژی، اجرای pure در worker، overlay چارت و تفاوت مسیر legacy
 - [`reports/SAAS_LAYER_REPORT_FA.md`](reports/SAAS_LAYER_REPORT_FA.md) — گزارش پذیرش MVP لایه SaaS، نتایج gate‌ها، چک‌لیست و محدودیت‌ها
 - [`reports/SAAS_SECURITY_REVIEW_FA.md`](reports/SAAS_SECURITY_REVIEW_FA.md) — گزارش امنیتی T65: auth/authz، validation، CORS/CSRF، cookie/header، secret/log، image/network، dependency audit و ریسک‌های پذیرفته‌شده

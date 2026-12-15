@@ -1,0 +1,93 @@
+name: Deploy Staging
+
+# CD for the signalo.avyd.ir staging server.
+#
+# Flow: CI green on main (workflow_run) OR manual dispatch -> SSH to the
+# staging host -> scripts/deploy-staging.sh on the server (git pull ff-only,
+# backup, build, migrate, up, health checks). The server pulls code with its
+# own read-only GitHub deploy key; this workflow only authenticates SSH.
+# infra/.env never leaves the server and is never touched by this workflow.
+#
+# Required repository configuration (Settings > Secrets and variables >
+# Actions), set up by scripts/staging-host-setup.sh + docs/guides/SAAS_STAGING_FA.md:
+#   secret  STAGING_SSH_KEY          private SSH key for the staging host
+#   var     STAGING_HOST             e.g. signalo.avyd.ir
+#   var     STAGING_USER             e.g. root
+#   var     STAGING_DEPLOY_ENABLED   "true" enables the automatic
+#                                    post-CI deploy; anything else (or unset)
+#                                    keeps automatic deploys inert so merging
+#                                    this workflow cannot page the server
+#                                    before the one-time host setup is done.
+#                                    Manual dispatch always works.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy-staging
+    # workflow_run also fires for failed CI runs; only deploy on success.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       vars.STAGING_DEPLOY_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STAGING_HOST: ${{ vars.STAGING_HOST || 'signalo.avyd.ir' }}
+      STAGING_USER: ${{ vars.STAGING_USER || 'root' }}
+    steps:
+      - name: Install SSH key
+        shell: bash
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_SSH_KEY:-}" ]; then
+            echo "::error::STAGING_SSH_KEY secret is not set (see docs/guides/SAAS_STAGING_FA.md)"
+            exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$STAGING_SSH_KEY" > ~/.ssh/signalo-staging-ci
+          chmod 600 ~/.ssh/signalo-staging-ci
+          ssh-keygen -y -f ~/.ssh/signalo-staging-ci >/dev/null
+          echo "SSH key loaded (contents never printed)."
+
+      - name: Trust staging host key
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh-keyscan -T 15 -t ed25519,ecdsa,rsa "$STAGING_HOST" >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy on staging server
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/signalo-staging-ci \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=30 \
+            "${STAGING_USER}@${STAGING_HOST}" \
+            'cd /root/srv/signalo && ./scripts/deploy-staging.sh'
+
+      - name: Verify public endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS -o /dev/null "https://${STAGING_HOST}/healthz"
+          curl -fsS -o /dev/null "https://${STAGING_HOST}/api/health/ready"
+          curl -fsS -o /dev/null "https://${STAGING_HOST}/login"
+          echo "Public staging endpoints OK."

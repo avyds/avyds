@@ -1,0 +1,32 @@
+# Staging overlay for hosts where the SYSTEM nginx already owns 80/443
+# (e.g. signalo.avyd.ir on the avyd staging server, which also serves other
+# vhosts). This overlay is NEVER used for the canonical/local stack:
+#
+#   docker compose --env-file infra/.env -f infra/compose.yml \
+#       -f infra/compose.staging.yml up -d --wait
+#
+# Differences from infra/compose.yml, and why they are safe:
+# - The compose `nginx` service gets a profile (`staging-off`) so a plain
+#   `up` never starts it: the host nginx is the public entry point there and
+#   already terminates TLS (Let's Encrypt via certbot).
+# - `web` and `api` publish LOOPBACK-ONLY ports (127.0.0.1). They stay
+#   unreachable from the network; only the host nginx can reach them, exactly
+#   like the compose nginx did on frontend-net. The invariant "only nginx is
+#   public" is preserved — on this host that nginx is the system one.
+# - postgres/redis/worker/migrate are unchanged: no published ports at all.
+#
+# The public vhost itself lives in infra/nginx/host/signalo.avyd.ir.conf and
+# is installed by scripts/staging-host-setup.sh. Full runbook:
+# docs/guides/SAAS_STAGING_FA.md.
+
+services:
+  nginx:
+    profiles: ["staging-off"]
+
+  web:
+    ports:
+      - "127.0.0.1:${WEB_LOOPBACK_PORT:-13000}:3000"
+
+  api:
+    ports:
+      - "127.0.0.1:${API_LOOPBACK_PORT:-13001}:3001"
