@@ -69,6 +69,10 @@ if [[ ! -d "$deploy_dir/.git" ]]; then
 fi
 git -C "$deploy_dir" remote set-url origin "$repo_url" 2>/dev/null \
   || git -C "$deploy_dir" remote add origin "$repo_url"
+# The copy above preserves the dev user's ownership; a root-run checkout
+# must be root-owned or later git operations fail with "dubious ownership".
+chown -R root:root "$deploy_dir"
+git config --global --add safe.directory "$deploy_dir" || true
 
 # --- 2. read-only GitHub deploy key (server -> GitHub pulls) --------------
 echo "==> installing GitHub deploy key for server pulls"

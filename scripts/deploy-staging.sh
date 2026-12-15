@@ -34,6 +34,11 @@ if [[ "${1:-}" != "--run-deploy" ]]; then
     exit 1
   fi
   cd "$deploy_dir"
+  # A checkout copied from a dev user is not root-owned; trust it explicitly
+  # so git does not refuse with "dubious ownership" when run as root.
+  if [[ "${EUID}" -eq 0 ]]; then
+    git config --global --add safe.directory "$deploy_dir" 2>/dev/null || true
+  fi
   # Prefer the read-only server deploy key for GitHub fetches when present.
   if [[ -f /root/.ssh/signalo-server-github ]]; then
     export GIT_SSH_COMMAND="ssh -i /root/.ssh/signalo-server-github -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"

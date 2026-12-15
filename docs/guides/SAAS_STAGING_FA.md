@@ -90,7 +90,9 @@ chmod 600 infra/.env
 sudo CERTBOT_EMAIL=<ایمیل-اپراتور> ~/srv/signalo/scripts/staging-host-setup.sh
 ```
 
-اسکریپت idempotent است و به‌ترتیب: checkout را به `/root/srv/signalo` کپی می‌کند و
+اسکریپت idempotent است و به‌ترتیب: checkout را به `/root/srv/signalo` کپی می‌کند،
+مالکیت آن را به `root` برمی‌گرداند (کپی از کاربر توسعه permission مالکیت او را حفظ
+می‌کند و git برای root در غیر این صورت با خطای dubious ownership متوقف می‌شود) و
 origin را روی GitHub می‌گذارد؛ کلید deploy فقط‌خواندنی سرور برای `git pull` را نصب
 می‌کند (اگر در مسیر پیش‌فرض `~/srv/.ssh-ci/signalo-server-github` موجود باشد)؛ کلید
 عمومی CI (`infra/staging-ci.pub`) را در `/root/.ssh/authorized_keys` می‌گذارد؛ vhost
