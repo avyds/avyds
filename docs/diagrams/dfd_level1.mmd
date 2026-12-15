@@ -1,0 +1,25 @@
+flowchart LR
+ P0((Input parameters)) --> P1((Fetch OHLCV))
+ P1 --> D1[(Raw DataFrame)]
+ D1 --> P2((Normalize UTC / Clean))
+ P2 --> P3((Feature Engineering))
+ P3 --> D2[(Technical CSV)]
+ P3 --> D3[(Fundamental CSV)]
+ P3 --> D4[(Candle Pattern CSV)]
+ P3 --> P4((Indicators + Channels))
+ P0 --> P5((Fetch news))
+ P5 --> D5[(News records)]
+ D5 --> P6((Sentiment score))
+ D2 --> P7((Technical models))
+ D3 --> P8((Fundamental models))
+ D4 --> P9((Candle + similarity models))
+ P4 --> P10((Indicator models))
+ P6 --> P11((News context))
+ P7 --> P12((Temporal evaluation))
+ P8 --> P12
+ P9 --> P12
+ P10 --> P12
+ P12 --> P13((Quality gate + Ensemble))
+ P11 --> P13
+ P13 --> P14((Risk calculation))
+ P14 --> O[Final JSON]

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "bad_code",
+    "message": "this code does not match the contract pattern",
+    "requestId": "req-fixture-0002"
+  }
+}

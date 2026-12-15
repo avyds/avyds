@@ -1,0 +1,13 @@
+# Test-only overlay for host-side database tests (T21).
+#
+# The base compose file still publishes no data-plane ports. This overlay binds
+# Postgres and Redis to loopback only, so tests can reach the disposable test
+# database without exposing production/local data on 0.0.0.0.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_TEST_PORT:-55432}:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_TEST_PORT:-56379}:6379"

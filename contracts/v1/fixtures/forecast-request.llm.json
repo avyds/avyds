@@ -1,0 +1,15 @@
+{
+  "market": "crypto",
+  "symbol": "BTCUSDT",
+  "timeframe": "4h",
+  "analysis": [
+    "technical",
+    "indicator"
+  ],
+  "method": [
+    "ml"
+  ],
+  "candles": 500,
+  "session": "utc",
+  "includeLlm": true
+}

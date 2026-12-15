@@ -1,0 +1,68 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+*.egg
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Env / secrets
+.env
+.env.*
+
+# Editable-install artifacts (recreated by `pip install -e .`)
+src/signalo.egg-info/
+
+# Generated data & run outputs (reproducible; never commit)
+data/outputs/
+data/mail-outbox/
+apps/api/data/
+/results/
+/*_output/
+/*_outputs/
+/smoke_output/
+/api_leverage_smoke/
+/leverage_smoke/
+/fast_signal_finder/
+/personal_full_run/
+*.csv
+!data/samples/*.csv
+!data/leverage_dataset.csv
+
+# Database backups (T63) contain sensitive data; never commit them.
+/backups/
+*.dump
+
+# Logs / temp
+*.log
+/tmp/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Test caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# SaaS app artifacts (future apps/api, apps/web)
+apps/*/node_modules/
+apps/*/.next/
+apps/*/dist/
+apps/*/coverage/
+playwright-report/
+test-results/
+infra/.env
+infra/certs/

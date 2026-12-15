@@ -1,0 +1,2 @@
+def risk_analysis(i):
+ labels={"very low":10,"very_low":10,"low":30,"medium":50,"high":70,"very high":90,"very_high":90}; raw=i.risk_tolerance.lower(); score=labels.get(raw,50); label="very_low" if score<=20 else "low" if score<=40 else "medium" if score<=60 else "high" if score<=80 else "very_high"; return {"score":score,"label":label,"tolerance_input":i.risk_tolerance,"max_crypto_pct":.03 if score<=40 else .08 if score<=60 else .20,"max_single_asset_pct":.25 if score<=40 else .40}

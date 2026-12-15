@@ -1,0 +1,216 @@
+{
+  "BTCUSDT": {
+    "sample_candles": 1000,
+    "sample_last_open_time": "2026-10-08 04:00:00+00:00",
+    "old_report_candles": 1000,
+    "old_report_htf": "BEARISH",
+    "new_htf": "BEARISH",
+    "old_leg": {
+      "valid": true,
+      "direction": "BEARISH",
+      "start_index": 979,
+      "end_index": 983,
+      "leg_open": 86530.0,
+      "leg_close": 85269.78,
+      "reason": "valid"
+    },
+    "new_leg": {
+      "valid": true,
+      "direction": "BEARISH",
+      "start_index": 979,
+      "end_index": 983,
+      "leg_open": 86530.0,
+      "leg_close": 85269.78,
+      "reason": "valid"
+    },
+    "old_fibonacci": {
+      "status": "BLOCKED",
+      "levels": 0,
+      "first": null,
+      "last": null
+    },
+    "new_fibonacci": {
+      "status": "VALIDATED",
+      "levels": 7,
+      "first": {
+        "level": 0.0,
+        "price": 85269.78,
+        "direction": "BEARISH",
+        "start_index": 979,
+        "end_index": 983,
+        "start_time": "2026-10-04T20:00:00+00:00",
+        "end_time": "2026-10-05T12:00:00+00:00",
+        "start_confirmed_at_time": "2026-10-05T04:00:00+00:00",
+        "end_confirmed_at_time": "2026-10-05T20:00:00+00:00"
+      },
+      "last": {
+        "level": 100.0,
+        "price": 86530.0,
+        "direction": "BEARISH",
+        "start_index": 979,
+        "end_index": 983,
+        "start_time": "2026-10-04T20:00:00+00:00",
+        "end_time": "2026-10-05T12:00:00+00:00",
+        "start_confirmed_at_time": "2026-10-05T04:00:00+00:00",
+        "end_confirmed_at_time": "2026-10-05T20:00:00+00:00"
+      }
+    },
+    "structure_status": {
+      "support": "confirmed",
+      "resistance": "confirmed",
+      "channel": "provisional",
+      "leg": "confirmed",
+      "fibonacci": "confirmed",
+      "lag": "not_found",
+      "flag": "provisional"
+    },
+    "gate": {
+      "allowed": true,
+      "status": "CONFIRMED",
+      "reasons": []
+    },
+    "channel_validation": {
+      "valid": false,
+      "state": "CANDIDATE",
+      "detector_source": "pivot_parallel_channel",
+      "upper_touches": 5,
+      "lower_touches": 1,
+      "slope": 22.455523890547926,
+      "upper_touch_indices": [
+        902,
+        905,
+        908,
+        964,
+        979
+      ],
+      "lower_touch_indices": [
+        892
+      ],
+      "parallel": true,
+      "reason": "insufficient_pivot_touches"
+    },
+    "counts": {
+      "swing_highs": 124,
+      "swing_lows": 119,
+      "support": 5,
+      "resistance": 1
+    },
+    "old_analysis_direction": "BULLISH",
+    "new_analysis_direction": "BULLISH"
+  },
+  "NEARUSDT": {
+    "sample_candles": 500,
+    "sample_last_open_time": "2026-10-08 04:00:00+00:00",
+    "old_report_candles": 1000,
+    "old_report_htf": "BULLISH",
+    "new_htf": "BULLISH",
+    "old_leg": {
+      "valid": true,
+      "direction": "BULLISH",
+      "start_index": 966,
+      "end_index": 996,
+      "leg_open": 4.614,
+      "leg_close": 5.34,
+      "reason": "valid"
+    },
+    "new_leg": {
+      "valid": true,
+      "direction": "BULLISH",
+      "start_index": 466,
+      "end_index": 496,
+      "leg_open": 4.614,
+      "leg_close": 5.34,
+      "reason": "valid"
+    },
+    "old_fibonacci": {
+      "status": "VALIDATED",
+      "levels": 3,
+      "first": {
+        "level": 50.0,
+        "price": 4.977,
+        "direction": "BULLISH",
+        "start_index": 966,
+        "end_index": 996
+      },
+      "last": {
+        "level": 78.6,
+        "price": 4.7693639999999995,
+        "direction": "BULLISH",
+        "start_index": 966,
+        "end_index": 996
+      }
+    },
+    "new_fibonacci": {
+      "status": "VALIDATED",
+      "levels": 7,
+      "first": {
+        "level": 0.0,
+        "price": 5.34,
+        "direction": "BULLISH",
+        "start_index": 466,
+        "end_index": 496,
+        "start_time": "2026-10-02T16:00:00+00:00",
+        "end_time": "2026-10-07T16:00:00+00:00",
+        "start_confirmed_at_time": "2026-10-03T00:00:00+00:00",
+        "end_confirmed_at_time": "2026-10-08T00:00:00+00:00"
+      },
+      "last": {
+        "level": 100.0,
+        "price": 4.614,
+        "direction": "BULLISH",
+        "start_index": 466,
+        "end_index": 496,
+        "start_time": "2026-10-02T16:00:00+00:00",
+        "end_time": "2026-10-07T16:00:00+00:00",
+        "start_confirmed_at_time": "2026-10-03T00:00:00+00:00",
+        "end_confirmed_at_time": "2026-10-08T00:00:00+00:00"
+      }
+    },
+    "structure_status": {
+      "support": "confirmed",
+      "resistance": "confirmed",
+      "channel": "confirmed",
+      "leg": "confirmed",
+      "fibonacci": "confirmed",
+      "lag": "not_found",
+      "flag": "provisional"
+    },
+    "gate": {
+      "allowed": true,
+      "status": "CONFIRMED",
+      "reasons": []
+    },
+    "channel_validation": {
+      "valid": true,
+      "state": "CONFIRMED",
+      "detector_source": "pivot_parallel_channel",
+      "upper_touches": 5,
+      "lower_touches": 5,
+      "slope": 0.011515410792416136,
+      "upper_touch_indices": [
+        411,
+        423,
+        433,
+        436,
+        457
+      ],
+      "lower_touch_indices": [
+        391,
+        466,
+        472,
+        481,
+        492
+      ],
+      "parallel": true,
+      "reason": "upper_lower_touch_balance"
+    },
+    "counts": {
+      "swing_highs": 62,
+      "swing_lows": 63,
+      "support": 5,
+      "resistance": 1
+    },
+    "old_analysis_direction": "BULLISH",
+    "new_analysis_direction": "BULLISH"
+  }
+}

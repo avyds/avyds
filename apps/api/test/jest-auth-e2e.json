@@ -1,0 +1,10 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "testEnvironment": "node",
+  "testRegex": "(security|jobs-retention|rate-limit|api-keys|auth|profile|admin|subscriptions|metering|payments|jobs(-outbox|-timeout|-retry)?|results|blog)\\.e2e-spec\\.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": "ts-jest"
+  },
+  "setupFiles": ["<rootDir>/test/setup-auth-env.ts"]
+}

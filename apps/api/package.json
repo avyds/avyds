@@ -1,0 +1,120 @@
+{
+  "name": "@signalo/api",
+  "version": "0.1.0",
+  "description": "Signalo SaaS API (NestJS)",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:format": "prisma format",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:migrate:reset": "prisma migrate reset --force --skip-seed",
+    "prisma:seed": "prisma db execute --file prisma/seed.sql --schema prisma/schema.prisma",
+    "prebuild": "npm run prisma:generate",
+    "build": "nest build",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/main.js",
+    "lint": "eslint \"{src,test,scripts}/**/*.ts\" --max-warnings=0",
+    "lint:fix": "eslint \"{src,test,scripts}/**/*.ts\" --fix",
+    "format": "prettier --write \"{src,test,scripts}/**/*.ts\"",
+    "format:check": "prettier --check \"{src,test,scripts}/**/*.ts\"",
+    "pretest": "npm run prisma:generate",
+    "test": "jest",
+    "pretest:e2e": "npm run prisma:generate",
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "pretest:e2e:auth": "npm run prisma:generate",
+    "test:e2e:auth": "jest --config ./test/jest-auth-e2e.json --runInBand",
+    "pretypecheck": "npm run prisma:generate",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "admin:grant": "ts-node --transpile-only scripts/grant-admin.ts grant",
+    "admin:revoke": "ts-node --transpile-only scripts/grant-admin.ts revoke",
+    "admin:list": "ts-node --transpile-only scripts/grant-admin.ts list",
+    "seed:e2e-admin": "ts-node --transpile-only scripts/seed-e2e-admin.ts",
+    "dlq:requeue": "ts-node --transpile-only scripts/requeue-dlq.ts"
+  },
+  "dependencies": {
+    "@nest-lab/throttler-storage-redis": "1.2.0",
+    "@nestjs/common": "^11.2.9",
+    "@nestjs/config": "^4.0.4",
+    "@nestjs/core": "^11.2.9",
+    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/platform-express": "^11.2.9",
+    "@nestjs/schedule": "^6.1.3",
+    "@nestjs/swagger": "11.4.6",
+    "@nestjs/throttler": "6.8.0",
+    "@prisma/client": "^6.19.3",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "argon2": "^0.45.2",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "cookie-parser": "^1.4.7",
+    "helmet": "^8.3.0",
+    "ioredis": "^5.11.1",
+    "nodemailer": "^6.10.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "overrides": {
+    "deepmerge-ts": "8.0.2",
+    "@nestjs/swagger": {
+      "js-yaml": "5.4.1"
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@nestjs/cli": "^11.0.24",
+    "@nestjs/schematics": "^11.1.0",
+    "@nestjs/testing": "^11.2.9",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.19.1",
+    "@types/nodemailer": "^6.4.24",
+    "@types/supertest": "^6.0.3",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.4",
+    "globals": "^16.5.0",
+    "jest": "^29.7.0",
+    "prettier": "^3.10.1",
+    "prisma": "^6.19.3",
+    "source-map-support": "^0.5.21",
+    "supertest": "^7.1.4",
+    "ts-jest": "^29.4.15",
+    "ts-loader": "^9.5.4",
+    "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.2"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "collectCoverageFrom": [
+      "**/*.(t|j)s"
+    ],
+    "coverageDirectory": "../coverage",
+    "testEnvironment": "node"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true,
+    "argon2@0.45.2": true
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "market": "crypto",
+  "symbol": "BTCUSDT",
+  "timeframe": "4h",
+  "analysis": [
+    "technical"
+  ],
+  "method": [
+    "ml"
+  ],
+  "candles": 500,
+  "session": "utc",
+  "raw_csv": "BTCUSDT,100000,100500,99500,100200,12.5"
+}

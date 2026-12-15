@@ -1,0 +1,23 @@
+markets: [crypto]
+assets: []
+timeframes: [1h, 4h, 1d]
+market_mode: AUTO
+data_dir: data/samples
+output_dir: data/outputs
+max_assets: 5
+max_rows: 20000
+capital: 100000
+cost_model:
+  fee_bps: 5
+  spread_bps: 2
+  slippage_bps: 3
+  funding_bps: 0
+walk_forward:
+  train_window: 120
+  test_window: 30
+  step: 30
+  embargo: 1
+monte_carlo:
+  simulations: 1000
+ranking:
+  top: 10

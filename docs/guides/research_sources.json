@@ -1,0 +1,26 @@
+[
+  {
+    "title": "Time Series Momentum",
+    "url": "https://www.sciencedirect.com/science/article/pii/S0304405X11002613",
+    "type": "academic",
+    "publication_year": 2012
+  },
+  {
+    "title": "The Probability of Backtest Overfitting",
+    "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2326253",
+    "type": "research",
+    "publication_year": 2015
+  },
+  {
+    "title": "The Deflated Sharpe Ratio",
+    "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2460551",
+    "type": "research",
+    "publication_year": 2014
+  },
+  {
+    "title": "A Backtesting Protocol in the Era of Machine Learning",
+    "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3275654",
+    "type": "research",
+    "publication_year": 2018
+  }
+]

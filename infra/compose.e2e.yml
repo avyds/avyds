@@ -1,0 +1,99 @@
+# Disposable E2E overlay (T52).
+#
+# Run with a dedicated Compose project and env file:
+#   docker compose -p signalo-e2e --env-file infra/.env \
+#     -f infra/compose.yml -f infra/compose.e2e.yml ...
+#
+# The project name scopes Postgres/Redis volumes, so the `signalo` development
+# volumes are never mounted or removed. Only nginx-e2e publishes a host port
+# (E2E_HTTP_PORT, default 8080); the base TLS nginx is not started by the E2E
+# Make target. Runtime data comes from the checked-in fixture CSV with news
+# disabled, so a job needs no external network access.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    environment:
+      # The project-scoped pgdata volume is initialized with this database.
+      POSTGRES_DB: ${POSTGRES_E2E_DB:-signalo_e2e}
+    # No host port: only api/migrate reach Postgres over backend-net.
+
+  # redis and web inherit the base configuration unchanged; their volumes are
+  # project-scoped by the `signalo-e2e` Compose project name.
+
+  web:
+    environment:
+      # Absolute host used in RSS/sitemap URLs served to Playwright.
+      WEB_PUBLIC_URL: http://127.0.0.1:${E2E_HTTP_PORT:-8080}
+
+  api:
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_E2E_DB:-signalo_e2e}?schema=public
+      NODE_ENV: test
+      BILLING_MODE: disabled
+      ZARINPAL_CALLBACK_URL: http://127.0.0.1:8080/api/payments/callback
+      WEB_PUBLIC_URL: http://127.0.0.1:8080
+      # E2E specs outside rate-limit.e2e-spec.ts perform several registrations;
+      # leave throttling off here so those flows are not rate limited.
+      THROTTLE_ENABLED: "false"
+      # Retention is exercised by jobs-retention.e2e-spec.ts directly; the
+      # scheduled job must not race the disposable E2E data.
+      FORECAST_RETENTION_ENABLED: "false"
+    # No host port: browser traffic reaches the API through nginx-e2e.
+
+  migrate:
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_E2E_DB:-signalo_e2e}?schema=public
+      NODE_ENV: test
+      BILLING_MODE: disabled
+      ZARINPAL_CALLBACK_URL: http://127.0.0.1:8080/api/payments/callback
+      WEB_PUBLIC_URL: http://127.0.0.1:8080
+      SEED_E2E_DATA: "true"
+      E2E_ADMIN_EMAIL: ${E2E_ADMIN_EMAIL:-e2e-admin@example.com}
+      E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD:-E2eAdminPassword123!}
+      E2E_CUSTOMER_EMAIL: ${E2E_CUSTOMER_EMAIL:-e2e-customer@example.com}
+      E2E_CUSTOMER_PASSWORD: ${E2E_CUSTOMER_PASSWORD:-E2eCustomerPassword123!}
+    command:
+      - sh
+      - -c
+      - npm run prisma:migrate:deploy && npm run prisma:seed && npm run seed:e2e-admin
+
+  worker:
+    environment:
+      # Deterministic offline job: fixture candles, no news network calls.
+      FORECAST_DATA_MODE: fixture
+      FORECAST_NEWS_MODE: off
+      FORECAST_FIXTURE_CSV: /app/data/samples/crypto_data.csv
+      FORECAST_LOG_LEVEL: INFO
+    volumes:
+      - ../data/samples:/app/data/samples:ro
+    # read_only, tmpfs /tmp, no-new-privileges and the absence of host ports
+    # are inherited from the base service.
+
+  nginx-e2e:
+    image: nginx:1.27-alpine
+    ports:
+      - "${E2E_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d/e2e.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    networks:
+      - frontend-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    logging: *default-logging

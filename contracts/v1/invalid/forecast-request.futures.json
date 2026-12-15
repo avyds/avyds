@@ -1,0 +1,16 @@
+{
+  "market": "crypto",
+  "symbol": "BTCUSDT",
+  "timeframe": "4h",
+  "analysis": [
+    "technical"
+  ],
+  "method": [
+    "ml"
+  ],
+  "candles": 500,
+  "session": "utc",
+  "futures": {
+    "enabled": true
+  }
+}

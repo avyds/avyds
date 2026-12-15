@@ -1,0 +1,10 @@
+{
+  "market": "crypto",
+  "timeframe": "4h",
+  "analysis": [
+    "technical"
+  ],
+  "method": [
+    "ml"
+  ]
+}

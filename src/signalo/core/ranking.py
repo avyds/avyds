@@ -1,0 +1,5 @@
+def rank_results(rows):
+    def score(x): return .25*x.get("return",0)+.20*x.get("sharpe",0)/3+.20*x.get("profit_factor",0 if x.get("profit_factor") is None else x.get("profit_factor"))/3+.20*x.get("robustness_score",0)/100+.15*x.get("oos_return",0)
+    out=[dict(x,composite_score=round(score(x),6)) for x in rows]; return sorted(out,key=lambda x:x["composite_score"],reverse=True)
+def rankings(rows):
+    return {"best_by_return":sorted(rows,key=lambda x:x.get("return",-1),reverse=True)[:10],"best_by_sharpe":sorted(rows,key=lambda x:x.get("sharpe",-999),reverse=True)[:10],"best_by_profit_factor":sorted(rows,key=lambda x:x.get("profit_factor",-999) if x.get("profit_factor") is not None else -999,reverse=True)[:10],"best_by_lowest_drawdown":sorted(rows,key=lambda x:x.get("max_drawdown",999))[:10],"best_by_robustness":sorted(rows,key=lambda x:x.get("robustness_score",-1),reverse=True)[:10],"best_by_oos":sorted(rows,key=lambda x:x.get("oos_return",-1),reverse=True)[:10],"best_overall":rank_results(rows)[:10]}

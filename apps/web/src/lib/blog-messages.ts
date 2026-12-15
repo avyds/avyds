@@ -1,0 +1,18 @@
+export const blogMessages = {
+  blogTitle: "بلاگ",
+  blogLead: "مقالات آموزشی و تحلیل‌های بازار سیگنالو.",
+  blogSearchPlaceholder: "جست‌وجو در مقالات...",
+  blogSearchLabel: "جست‌وجو در بلاگ",
+  blogTagAll: "همه",
+  blogEmpty: "مقاله‌ای پیدا نشد.",
+  blogLoadError: "بارگذاری مقالات ممکن نشد. دوباره تلاش کنید.",
+  blogRetry: "تلاش دوباره",
+  blogBackToBlog: "بازگشت به بلاگ",
+  blogPublishedAt: "تاریخ انتشار",
+  blogTagsLabel: "برچسب‌ها",
+  blogRelatedTitle: "مطالب مرتبط",
+  blogReadMore: "ادامه مطلب",
+  blogTocTitle: "فهرست این مطلب",
+  blogLoading: "در حال بارگذاری مقالات...",
+  rssTitle: "بلاگ سیگنالو",
+} as const;

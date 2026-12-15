@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://signalo.local/contracts/v1/forecast-request.schema.json",
+  "title": "ForecastRequest v1",
+  "description": "Forecast request accepted by the API and forwarded unchanged to the worker.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "market",
+    "symbol",
+    "timeframe",
+    "analysis",
+    "method",
+    "candles"
+  ],
+  "properties": {
+    "market": {
+      "type": "string",
+      "enum": [
+        "crypto",
+        "forex",
+        "stock"
+      ]
+    },
+    "symbol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[A-Za-z0-9._=/-]+$"
+    },
+    "timeframe": {
+      "type": "string",
+      "enum": [
+        "1m",
+        "5m",
+        "15m",
+        "30m",
+        "1h",
+        "4h",
+        "12h",
+        "1d"
+      ]
+    },
+    "analysis": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "technical",
+          "fundamental",
+          "candle",
+          "indicator"
+        ]
+      }
+    },
+    "method": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ml",
+          "dl"
+        ]
+      }
+    },
+    "candles": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 5000
+    },
+    "session": {
+      "type": "string",
+      "enum": [
+        "utc",
+        "new_york",
+        "japan",
+        "california",
+        "england",
+        "london"
+      ],
+      "default": "utc"
+    },
+    "strategy": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Optional catalog strategy id. When set, the worker runs the strategy instead of the ML forecast ensemble.",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "includeLlm": {
+      "type": "boolean",
+      "default": false,
+      "description": "Opt-in advisory LLM block. When true the worker appends a grounded llm block; numeric signal/target are unchanged."
+    }
+  }
+}

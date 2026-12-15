@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "bands": [
+    "very_low",
+    "low",
+    "medium",
+    "high",
+    "very_high"
+  ]
+}

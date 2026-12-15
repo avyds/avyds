@@ -1,0 +1,188 @@
+{
+  "schemaVersion": "result.v1",
+  "jobId": "00000000-0000-4000-8000-000000000001",
+  "status": "RUNNING",
+  "attempt": 0,
+  "producedAt": "2026-11-12T12:00:01Z",
+  "durationMs": 0,
+  "result": {
+    "schemaVersion": "forecast.v1",
+    "meta": {
+      "engineVersion": "2.0.0",
+      "createdAt": "2026-11-12T12:00:10Z",
+      "market": "crypto",
+      "symbol": "BTCUSDT",
+      "timeframe": "4h",
+      "session": "utc",
+      "analysis": [
+        "technical",
+        "indicator"
+      ],
+      "methods": [
+        "ml"
+      ],
+      "dataSource": "binance",
+      "candlesRequested": 500,
+      "candlesUsed": 2,
+      "durationMs": 10000
+    },
+    "price": {
+      "current": 100000.0,
+      "target": 101500.0,
+      "changePct": 1.5
+    },
+    "series": {
+      "limit": 300,
+      "totalCandles": 2,
+      "truncated": false,
+      "candles": [
+        {
+          "time": 1730000000,
+          "open": 100000.0,
+          "high": 100500.0,
+          "low": 99500.0,
+          "close": 100200.0,
+          "volume": 12.5
+        },
+        {
+          "time": 1730003600,
+          "open": 100200.0,
+          "high": 100800.0,
+          "low": 99900.0,
+          "close": 100600.0,
+          "volume": 15.2
+        }
+      ],
+      "indicators": {
+        "ema12": [
+          {
+            "time": 1730000000,
+            "value": 99900.0
+          },
+          {
+            "time": 1730003600,
+            "value": 99950.0
+          }
+        ],
+        "ema26": [
+          {
+            "time": 1730000000,
+            "value": 99500.0
+          },
+          {
+            "time": 1730003600,
+            "value": 99600.0
+          }
+        ],
+        "bbUpper": [
+          {
+            "time": 1730000000,
+            "value": 101000.0
+          },
+          {
+            "time": 1730003600,
+            "value": 101100.0
+          }
+        ],
+        "bbLower": [
+          {
+            "time": 1730000000,
+            "value": 99000.0
+          },
+          {
+            "time": 1730003600,
+            "value": 99100.0
+          }
+        ]
+      }
+    },
+    "indicatorsLatest": {
+      "ema12": 99950.0,
+      "ema26": 99600.0,
+      "macd": 400.0,
+      "rsi14": 57.2,
+      "atr14": 1200.0,
+      "bbWidth": 0.02,
+      "channelPos": 0.61
+    },
+    "levels": {
+      "support": [
+        99000.0,
+        98500.0
+      ],
+      "resistance": [
+        102000.0,
+        103000.0
+      ],
+      "pivot": 100500.0
+    },
+    "signal": {
+      "operation": "long",
+      "confidencePct": 72.5,
+      "riskReward": 2.1,
+      "entry": 100000.0,
+      "stopLoss": 98500.0,
+      "takeProfits": [
+        101500.0,
+        103000.0,
+        104500.0
+      ],
+      "suggestedLeverage": 2.0,
+      "appliedLeverage": 1.0
+    },
+    "risk": {
+      "level": "medium",
+      "riskPerUnit": 1500.0,
+      "notes": [
+        "high realized volatility/ATR"
+      ]
+    },
+    "models": {
+      "accepted": [
+        "ml_technical"
+      ],
+      "rejected": [
+        "ml_candle"
+      ],
+      "items": [
+        {
+          "name": "ml_technical",
+          "kind": "technical",
+          "method": "ml",
+          "prediction": 101200.0,
+          "direction": "up",
+          "metrics": {
+            "r2": 0.1,
+            "mae": 100.0,
+            "rmse": 120.0,
+            "directionAccuracy": 0.55
+          },
+          "passed": true,
+          "included": true
+        },
+        {
+          "name": "ml_candle",
+          "kind": "candle_pattern",
+          "method": "ml",
+          "prediction": null,
+          "direction": "flat",
+          "passed": false,
+          "included": false,
+          "error": "insufficient pattern sample"
+        }
+      ]
+    },
+    "qualityGate": {
+      "usedModels": 1,
+      "totalModels": 2,
+      "allPassed": false,
+      "policy": "only explicit passed=true models enter target ensemble"
+    },
+    "warnings": [
+      {
+        "code": "DATA_SOURCE_UNKNOWN",
+        "message": "fixture data source is synthetic"
+      }
+    ]
+  }
+}

@@ -1,0 +1,168 @@
+[
+  {
+    "strategy_id": "STRAT_EMA_CROSS",
+    "name": "EMA Crossover",
+    "family": "trend_following",
+    "description": "Fast/slow EMA crossover with next-bar execution.",
+    "hypothesis": "Persistent trends can produce positive serial dependence after costs.",
+    "indicators": [
+      "EMA"
+    ],
+    "entry_rules": [
+      "EMA fast crosses above/below EMA slow"
+    ],
+    "exit_rules": [
+      "opposite crossover"
+    ],
+    "risk_rules": [
+      "cost-aware, no leverage"
+    ],
+    "parameters": {
+      "fast": 12,
+      "slow": 26
+    },
+    "source": [
+      {
+        "title": "Time Series Momentum",
+        "url": "https://www.sciencedirect.com/science/article/pii/S0304405X11002613",
+        "type": "academic",
+        "publication_year": 2012
+      }
+    ],
+    "implementation_status": "implemented",
+    "validation_history": []
+  },
+  {
+    "strategy_id": "STRAT_SMA_CROSS",
+    "name": "SMA Crossover",
+    "family": "moving_average",
+    "description": "Simple moving-average crossover.",
+    "hypothesis": "Slow trend filters may capture persistent directional movement.",
+    "indicators": [
+      "SMA"
+    ],
+    "entry_rules": [
+      "SMA fast above/below SMA slow"
+    ],
+    "exit_rules": [
+      "opposite state"
+    ],
+    "risk_rules": [
+      "cost-aware"
+    ],
+    "parameters": {
+      "fast": 20,
+      "slow": 50
+    },
+    "source": [
+      {
+        "title": "Anatomy of Trading Strategies",
+        "url": "https://academic.oup.com/rfs/article-abstract/11/3/489/1593812",
+        "type": "academic",
+        "publication_year": 1998
+      }
+    ],
+    "implementation_status": "implemented",
+    "validation_history": []
+  },
+  {
+    "strategy_id": "STRAT_RSI_MR",
+    "name": "RSI Mean Reversion",
+    "family": "mean_reversion",
+    "description": "Long after oversold and short after overbought, with neutral exit.",
+    "hypothesis": "Short-horizon overshoots can revert toward a recent mean.",
+    "indicators": [
+      "RSI"
+    ],
+    "entry_rules": [
+      "RSI below 30 long, above 70 short"
+    ],
+    "exit_rules": [
+      "RSI crosses 50"
+    ],
+    "risk_rules": [
+      "cost-aware"
+    ],
+    "parameters": {
+      "period": 14,
+      "oversold": 30,
+      "overbought": 70
+    },
+    "source": [
+      {
+        "title": "Anatomy of Trading Strategies",
+        "url": "https://academic.oup.com/rfs/article-abstract/11/3/489/1593812",
+        "type": "academic",
+        "publication_year": 1998
+      }
+    ],
+    "implementation_status": "implemented",
+    "validation_history": []
+  },
+  {
+    "strategy_id": "STRAT_BOLLINGER",
+    "name": "Bollinger Mean Reversion",
+    "family": "mean_reversion",
+    "description": "Deviation from rolling band with next-bar execution.",
+    "hypothesis": "Prices may revert after extreme standardized deviations in range regimes.",
+    "indicators": [
+      "rolling mean",
+      "rolling std"
+    ],
+    "entry_rules": [
+      "close below lower band long, above upper band short"
+    ],
+    "exit_rules": [
+      "close returns to mean"
+    ],
+    "risk_rules": [
+      "cost-aware"
+    ],
+    "parameters": {
+      "period": 20,
+      "std": 2.0
+    },
+    "source": [
+      {
+        "title": "Bollinger Bands reference",
+        "url": "https://www.bollingerbands.com/",
+        "type": "educational",
+        "publication_year": 2001
+      }
+    ],
+    "implementation_status": "implemented",
+    "validation_history": []
+  },
+  {
+    "strategy_id": "STRAT_DONCHIAN",
+    "name": "Donchian Breakout",
+    "family": "breakout",
+    "description": "Breakout of prior rolling high/low channel.",
+    "hypothesis": "New price extremes can signal continuation and information arrival.",
+    "indicators": [
+      "Donchian channel"
+    ],
+    "entry_rules": [
+      "close above prior high long or below prior low short"
+    ],
+    "exit_rules": [
+      "opposite channel break"
+    ],
+    "risk_rules": [
+      "cost-aware"
+    ],
+    "parameters": {
+      "period": 20
+    },
+    "source": [
+      {
+        "title": "Time Series Momentum",
+        "url": "https://w4.stern.nyu.edu/facdir/lpederse/papers/TimeSeriesMomentum.pdf",
+        "type": "academic",
+        "publication_year": 2012
+      }
+    ],
+    "implementation_status": "implemented",
+    "validation_history": []
+  }
+]

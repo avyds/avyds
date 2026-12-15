@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "QUOTA_EXCEEDED",
+    "message": "monthly job quota exceeded",
+    "details": {
+      "limit": 20,
+      "used": 20
+    },
+    "requestId": "req-fixture-0001"
+  }
+}

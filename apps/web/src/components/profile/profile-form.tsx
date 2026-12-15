@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import Link from "next/link";
+import { FormField } from "@/components/auth/form-field";
+import { CheckIcon } from "@/components/ui/icons";
+import { formatDateTime } from "@/lib/format";
+import { messages } from "@/lib/messages";
+import { updateProfile } from "@/lib/profile-api";
+import { getRequestErrorMessage } from "@/lib/profile-errors";
+import { profileMessages } from "@/lib/profile-messages";
+import { useAuth } from "@/providers/auth-provider";
+
+const DISPLAY_NAME_MAX_LENGTH = 80;
+
+export function ProfileForm() {
+  const { user, updateUser } = useAuth();
+  const [displayName, setDisplayName] = useState(user?.displayName ?? "");
+  const [fieldError, setFieldError] = useState<string | undefined>(undefined);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    void (async () => {
+      if (active) {
+        setDisplayName(user?.displayName ?? "");
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [user?.displayName, user?.id]);
+
+  if (!user) {
+    return null;
+  }
+
+  function handleDisplayNameChange(event: ChangeEvent<HTMLInputElement>) {
+    setDisplayName(event.target.value);
+    setFieldError(undefined);
+    setFormError(null);
+    setSuccessMessage(null);
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (submitting.current) {
+      return;
+    }
+
+    setFormError(null);
+    setSuccessMessage(null);
+
+    const trimmed = displayName.trim();
+
+    if (trimmed.length > DISPLAY_NAME_MAX_LENGTH) {
+      setFieldError(profileMessages.displayNameTooLong);
+      return;
+    }
+
+    submitting.current = true;
+    setIsSubmitting(true);
+
+    try {
+      const response = await updateProfile({
+        displayName: trimmed.length > 0 ? trimmed : null,
+      });
+
+      updateUser(response.user);
+      setDisplayName(response.user.displayName ?? "");
+      setSuccessMessage(profileMessages.profileSaved);
+    } catch (error) {
+      setFormError(
+        getRequestErrorMessage(error, profileMessages.profileSaveError),
+      );
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  const isVerified = user.emailVerifiedAt !== null;
+  const titleId = "profile-details-title";
+
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="rounded-3xl border border-line bg-paper p-6 shadow-card sm:p-7"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id={titleId} className="section-heading">
+            {profileMessages.profileDetailsTitle}
+          </h2>
+          <p className="mt-1.5 text-sm leading-7 text-muted">
+            {profileMessages.profileDetailsLead}
+          </p>
+        </div>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
+            isVerified
+              ? "bg-mint-100 text-mint-900"
+              : "bg-amber-100 text-amber-900"
+          }`}
+        >
+          {isVerified ? (
+            <CheckIcon className="h-3 w-3" />
+          ) : (
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+          )}
+          {isVerified
+            ? profileMessages.emailVerifiedBadge
+            : profileMessages.emailUnverifiedBadge}
+        </span>
+      </div>
+
+      <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-5">
+        {formError ? (
+          <p
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800"
+          >
+            <span
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+            />
+            {formError}
+          </p>
+        ) : null}
+
+        {successMessage ? (
+          <p
+            role="status"
+            className="flex items-start gap-2.5 rounded-xl border border-mint-200 bg-mint-50 px-3.5 py-3 text-sm font-medium text-mint-900"
+          >
+            <span
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-mint-500"
+            />
+            {successMessage}
+          </p>
+        ) : null}
+
+        <FormField
+          label={profileMessages.displayName}
+          name="displayName"
+          type="text"
+          autoComplete="name"
+          value={displayName}
+          onChange={handleDisplayNameChange}
+          hint={profileMessages.displayNameHint}
+          error={fieldError}
+        />
+
+        <FormField
+          label={messages.email}
+          name="email"
+          type="email"
+          dir="ltr"
+          value={user.email}
+          readOnly
+          hint={profileMessages.emailReadonlyNote}
+          aria-readonly="true"
+        />
+
+        <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-line pt-5 text-sm">
+          <div>
+            <dt className="text-xs font-semibold text-muted">
+              {profileMessages.memberSince}
+            </dt>
+            <dd className="mt-1 font-medium text-ink-soft">
+              <time dir="ltr" dateTime={user.createdAt}>
+                {formatDateTime(user.createdAt)}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted">
+              {profileMessages.emailVerificationTitle}
+            </dt>
+            <dd className="mt-1">
+              {isVerified ? (
+                <span className="font-medium text-mint-800">
+                  {profileMessages.emailVerifiedDescription}
+                </span>
+              ) : (
+                <Link href="/profile/security" className="link-quiet">
+                  {profileMessages.emailVerifyLink}
+                </Link>
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            aria-busy={isSubmitting}
+            className="btn-primary"
+          >
+            {isSubmitting
+              ? profileMessages.profileSaving
+              : profileMessages.profileSave}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

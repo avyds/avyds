@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "dlq.v1",
+  "sourceStream": "forecast:jobs",
+  "sourceId": "1730000000000-0",
+  "reason": "malformed JSON payload",
+  "originalPayload": {
+    "schemaVersion": "job.v1",
+    "jobId": "broken"
+  },
+  "failedAt": "2026-11-12T12:00:00Z"
+}

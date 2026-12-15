@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "job.v1",
+  "jobId": "00000000-0000-4000-8000-000000000001",
+  "userId": "00000000-0000-4000-8000-000000000002",
+  "planTier": "free",
+  "request": {
+    "market": "crypto",
+    "symbol": "BTCUSDT",
+    "timeframe": "4h",
+    "analysis": [
+      "technical",
+      "indicator"
+    ],
+    "method": [
+      "ml"
+    ],
+    "candles": 500,
+    "session": "utc"
+  },
+  "requestedAt": "2026-11-12T12:00:00Z",
+  "attempt": 0
+}

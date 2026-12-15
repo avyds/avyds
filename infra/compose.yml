@@ -1,0 +1,248 @@
+# Signalo local stack (T10 data plane, completed in T50).
+#
+# This file intentionally contains no secrets. Copy infra/.env.example with
+# `make env`; without infra/.env, Compose fails fast on the required variables.
+# Never commit infra/.env.
+#
+# Only nginx publishes ports (T51). api/web/worker/postgres/redis/migrate are
+# reachable only from inside the Compose networks.
+
+name: signalo
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-signalo}
+      POSTGRES_USER: ${POSTGRES_USER:-signalo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - backend-net
+
+  redis:
+    image: redis:7-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - backend-net
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+      # Optional escape hatch for Docker daemons whose default build bridge has
+      # no egress to package registries. Leave unset (default network) normally.
+      network: ${COMPOSE_BUILD_NETWORK:-default}
+    image: signalo-api:local
+    env_file:
+      - .env
+    environment:
+      # This stack always terminates TLS at nginx. Pin production here so
+      # Secure cookies and production-only guards cannot silently fall back to
+      # the development defaults when infra/.env omits NODE_ENV. The E2E
+      # overlay overrides this with NODE_ENV=test for its HTTP-only stack.
+      NODE_ENV: production
+      CONTRACTS_DIR: /app/contracts/v1
+      STRATEGY_CATALOG_PATH: /app/config/strategy_catalog.json
+      HOME: /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend-net
+      - frontend-net
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/api/health/ready').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *default-logging
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+      network: ${COMPOSE_BUILD_NETWORK:-default}
+      args:
+        WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
+    image: signalo-web:local
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      # Server-component API fetch from inside the web container. The
+      # browser still uses same-origin /api via nginx; API_PROXY_TARGET
+      # remains the local-dev (host-side) default.
+      API_INTERNAL_URL: http://api:3001
+      # Absolute host used in RSS/sitemap URLs. Override per environment
+      # (e.g. https://signalo.example.com in production).
+      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
+    networks:
+      - frontend-net
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    logging: *default-logging
+
+  # Only nginx publishes host ports (T51). It terminates TLS and routes / to
+  # web and /api/ to api over frontend-net; it is intentionally not attached to
+  # backend-net.
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    networks:
+      - frontend-net
+    restart: unless-stopped
+    healthcheck:
+      # The image's BusyBox wget cannot skip certificate verification, so the
+      # real HTTPS check uses the bundled curl.
+      test: ["CMD-SHELL", "curl -fsS -k -o /dev/null https://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    logging: *default-logging
+
+  # Optional local SMTP inbox. Start it with:
+  #   docker compose --profile mail up -d mailpit
+  # then set MAIL_MODE=smtp, SMTP_HOST=mailpit, SMTP_PORT=1025 in infra/.env.
+  # The web UI is bound to loopback only; SMTP stays on the backend network.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+    networks:
+      - backend-net
+    restart: unless-stopped
+    logging: *default-logging
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/docker/worker.Dockerfile
+      network: ${COMPOSE_BUILD_NETWORK:-default}
+    image: signalo-worker:local
+    env_file:
+      - .env
+    environment:
+      FORECAST_CONSUMER_GROUP: ${FORECAST_WORKER_CONSUMER_GROUP:-forecast-workers}
+      FORECAST_DATA_MODE: ${FORECAST_DATA_MODE:-live}
+      FORECAST_NEWS_MODE: ${FORECAST_NEWS_MODE:-live}
+      FORECAST_LOG_LEVEL: ${FORECAST_LOG_LEVEL:-INFO}
+      LLM_ENABLED: ${LLM_ENABLED:-false}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-600}
+      HOME: /tmp
+      TMPDIR: /tmp
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - backend-net
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *default-logging
+
+  # One-shot schema migration + idempotent plan seed. Run it with
+  # `make migrate` (or `docker compose --profile tools run --rm migrate`)
+  # before starting the stack; `docker compose up` never starts it implicitly.
+  migrate:
+    image: signalo-api:local
+    profiles: ["tools"]
+    env_file:
+      - .env
+    environment:
+      HOME: /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend-net
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - npm run prisma:migrate:deploy && npm run prisma:seed
+    logging: *default-logging
+
+networks:
+  backend-net:
+  # frontend-net is the browser-facing network used by web and, from T51, nginx.
+  frontend-net:
+
+volumes:
+  pgdata:
+  redisdata:

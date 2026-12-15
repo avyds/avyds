@@ -1,0 +1,37 @@
+{
+  "profiles": [
+    {
+      "name": "full_scalp_scan",
+      "enabled": true,
+      "schedule": {"every_minutes": 60},
+      "models": [
+        "scalp_vwap_pullback",
+        "scalp_breakout_retest",
+        "scalp_support_resistance_rejection",
+        "scalprelaxed_vwap_pullback",
+        "scalprelaxed_breakout_retest",
+        "scalprelaxed_support_resistance_rejection"
+      ],
+      "timeframes": ["5m", "15m"],
+      "universe": {"source": "fixed", "limit": 150},
+      "target_signals": 10,
+      "analysis_candles": 500,
+      "chart_candles": 70,
+      "output_dir": "runs"
+    },
+    {
+      "name": "major_pairs_watchlist",
+      "enabled": false,
+      "schedule": {"every_minutes": 15},
+      "jobs": [
+        {"symbol": "BTCUSDT", "model": "scalp_vwap_pullback", "timeframes": ["5m", "15m"]},
+        {"symbol": "ETHUSDT", "model": "scalp_breakout_retest", "timeframes": ["5m", "15m"]},
+        {"symbol": "SOLUSDT", "model": "scalprelaxed_support_resistance_rejection", "timeframes": ["5m", "15m"]}
+      ],
+      "target_signals": 0,
+      "analysis_candles": 300,
+      "chart_candles": 70,
+      "output_dir": "runs"
+    }
+  ]
+}

@@ -1,0 +1,179 @@
+COMPOSE ?= docker compose
+ENV_FILE ?= infra/.env
+COMPOSE_FILE ?= infra/compose.yml
+COMPOSE_TEST_FILE ?= infra/compose.test.yml
+E2E_PROJECT ?= signalo-e2e
+E2E_HTTP_PORT ?= 8080
+COMPOSE_CMD = $(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE)
+TEST_COMPOSE_CMD = $(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) -f $(COMPOSE_TEST_FILE)
+E2E_COMPOSE_CMD = E2E_HTTP_PORT=$(E2E_HTTP_PORT) $(COMPOSE) -p $(E2E_PROJECT) \
+	--env-file $(ENV_FILE) -f $(COMPOSE_FILE) -f infra/compose.e2e.yml
+
+# Full-stack build/up lives in T50. Postgres backup/restore was added in T63;
+# generic integration tests remain separate. Test-DB targets cover T21-T27.
+.PHONY: env check-env config build certs up migrate up-data down down-clean ps logs \
+	health-data test-python test-unit test-contract test-web test-all \
+	test-db-up test-db-down migrate-test reset-test-db seed-test verify-db \
+	backup restore-test test-api-auth e2e-install test-e2e \
+	admin-grant admin-revoke admin-list
+
+env:
+	./scripts/gen-env.sh
+
+check-env:
+	@if [ ! -f "$(ENV_FILE)" ]; then \
+		echo "error: missing $(ENV_FILE); run 'make env' first" >&2; \
+		exit 1; \
+	fi
+
+config: check-env
+	@$(COMPOSE_CMD) config --quiet
+
+build: check-env
+	$(COMPOSE_CMD) build
+
+# Generate a local self-signed certificate for nginx. Idempotent: existing
+# certificates are kept unless FORCE=1 is set.
+certs:
+	./scripts/dev-certs.sh
+
+# Build the API image first so the tools-profile migrate service always has
+# signalo-api:local available. The seed is idempotent, so re-running is safe.
+migrate: check-env
+	$(COMPOSE_CMD) build api
+	$(COMPOSE_CMD) --profile tools run --rm migrate
+
+# Create certs, migrate/seed, then start the full stack and wait for every
+# healthcheck. `make up` works from a fresh checkout without certificates.
+up: check-env certs migrate
+	$(COMPOSE_CMD) up -d --wait
+
+# Data-plane only: useful for host-side API/web development and DB tests.
+up-data: check-env
+	@$(COMPOSE_CMD) up -d --wait postgres redis
+
+down: check-env
+	@$(COMPOSE_CMD) down --remove-orphans
+
+# Destructive: removes Postgres and Redis volumes as well.
+down-clean: check-env
+	@$(COMPOSE_CMD) down -v --remove-orphans
+
+ps: check-env
+	@$(COMPOSE_CMD) ps
+
+logs: check-env
+	@$(COMPOSE_CMD) logs -f --tail=100 $(SERVICE)
+
+health-data: check-env
+	@$(COMPOSE_CMD) exec -T postgres sh -c 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+	@$(COMPOSE_CMD) exec -T redis sh -c 'redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping'
+
+# Test-only overlay: ports bind to 127.0.0.1 only. Secrets are never printed.
+test-db-up: check-env
+	@$(TEST_COMPOSE_CMD) up -d --wait postgres redis
+
+test-db-down: check-env
+	@$(TEST_COMPOSE_CMD) down --remove-orphans
+
+migrate-test: check-env
+	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
+	export DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	npm --prefix apps/api run prisma:migrate:deploy
+
+# Destructive: only for the disposable test database.
+reset-test-db: check-env
+	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
+	export DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	npm --prefix apps/api run prisma:migrate:reset
+
+seed-test: check-env
+	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
+	export DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	npm --prefix apps/api run prisma:seed
+
+verify-db: check-env
+	@./scripts/verify-saas-db.sh
+
+# Platform administration. The API container must be running (`make up`).
+admin-grant: check-env
+	@: "$${EMAIL:?set EMAIL=user@example.com}"
+	@$(COMPOSE_CMD) exec -T api npm run admin:grant -- "$(EMAIL)"
+
+admin-revoke: check-env
+	@: "$${EMAIL:?set EMAIL=user@example.com}"
+	@$(COMPOSE_CMD) exec -T api npm run admin:revoke -- "$(EMAIL)"
+
+admin-list: check-env
+	@$(COMPOSE_CMD) exec -T api npm run admin:list
+
+# Logical Postgres backup (T63). Set BACKUP_DATABASE=signalo_test to dump the
+# disposable test database, or BACKUP_DIR=/secure/path to change the target.
+backup: check-env
+	./scripts/db-backup.sh
+
+# Restore a dump into a disposable database (T63). Example:
+#   make restore-test BACKUP_FILE=backups/signalo-20261116T120000Z.dump
+restore-test: check-env
+	@: "$${BACKUP_FILE:?set BACKUP_FILE=/path/to/file.dump}"
+	./scripts/db-restore.sh "$${BACKUP_FILE}" \
+	  --target-db "$${RESTORE_TEST_DB:-signalo_restore_test}" \
+	  --recreate --yes
+
+# Requires `make test-db-up` and `make migrate-test` first. The seed is
+# idempotent and mandatory because registration needs the `free` plan. This
+# target runs auth, profile, admin, api-keys, rate-limit, subscriptions,
+# metering, jobs, jobs-outbox, jobs-timeout, jobs-retry, and results DB e2e
+# tests against real Postgres/Redis. Secrets are sourced from infra/.env and
+# never printed.
+test-api-auth: check-env seed-test
+	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
+	export AUTH_TEST_DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export AUTH_TEST_REDIS_URL="redis://:$${REDIS_PASSWORD}@127.0.0.1:$${REDIS_TEST_PORT:-56379}/15"; \
+	npm --prefix apps/api run test:e2e:auth
+
+test-python:
+	python3 -m pytest -q
+
+test-unit:
+	python3 -m pytest -q tests/saas/unit
+
+test-contract:
+	python3 -m pytest -q tests/saas/contract && python3 scripts/validate_contracts.py
+
+# Frontend quality gate (T46): lint, typecheck, tests, standalone build.
+test-web:
+	npm --prefix apps/web run verify
+	test -f apps/web/.next/standalone/server.js
+
+test-all: test-python test-contract test-web
+
+# Install the Chromium build used by Playwright. Browsers live outside the repo
+# (in the Playwright cache), so they are never committed.
+e2e-install:
+	cd apps/web && npx playwright install chromium
+
+# Full UI-to-worker E2E on a disposable Compose project (T52). The project name
+# isolates Postgres/Redis volumes from the `signalo` development stack, and the
+# service list deliberately excludes the base TLS nginx on 80/443.
+#
+# The classic builder is required only when the build uses the documented
+# host-network escape hatch: Compose v5.6/buildx 0.37+ rejects
+# `build.network: host` without a `--allow=network.host` flag that Compose does
+# not expose. Normal environments keep the default BuildKit builder.
+test-e2e: check-env
+	@set -eu; \
+	cleanup() { $(E2E_COMPOSE_CMD) down -v --remove-orphans >/dev/null 2>&1 || true; }; \
+	trap cleanup EXIT INT TERM; \
+	echo "e2e: cleaning previous $(E2E_PROJECT) project"; \
+	cleanup; \
+	echo "e2e: building api, web and worker images"; \
+	buildkit=1; \
+	if [ "$${COMPOSE_BUILD_NETWORK:-}" = "host" ] || grep -q '^COMPOSE_BUILD_NETWORK=host' "$(ENV_FILE)"; then buildkit=0; fi; \
+	DOCKER_BUILDKIT=$$buildkit $(E2E_COMPOSE_CMD) build api web worker; \
+	echo "e2e: applying migrations and seed to the disposable database"; \
+	$(E2E_COMPOSE_CMD) --profile tools run --rm migrate; \
+	echo "e2e: starting postgres, redis, api, web, worker and nginx-e2e"; \
+	$(E2E_COMPOSE_CMD) up -d --wait postgres redis api web worker nginx-e2e; \
+	echo "e2e: running Playwright against http://127.0.0.1:$(E2E_HTTP_PORT)"; \
+	E2E_BASE_URL="http://127.0.0.1:$(E2E_HTTP_PORT)" npm --prefix apps/web run test:e2e

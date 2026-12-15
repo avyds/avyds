@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Vazirmatn Variable", Vazirmatn, Tahoma, system-ui, sans-serif;
+
+  --color-canvas: #f4f3ed;
+  --color-paper: #fcfbf7;
+  --color-ink: #141815;
+  --color-ink-soft: #353c36;
+  --color-muted: #69726a;
+  --color-line: #e3e2d8;
+  --color-line-strong: #cbcabe;
+
+  --color-mint-50: #ecfbf3;
+  --color-mint-100: #d6f6e4;
+  --color-mint-200: #adeccb;
+  --color-mint-300: #7cdfaf;
+  --color-mint-400: #45ce8d;
+  --color-mint-500: #1ebe77;
+  --color-mint-600: #109c5f;
+  --color-mint-700: #0d7c4c;
+  --color-mint-800: #0d613d;
+  --color-mint-900: #0b4d32;
+  --color-mint-950: #04301e;
+
+  --shadow-card:
+    0 1px 2px rgb(20 24 21 / 0.03),
+    0 18px 45px -28px rgb(20 24 21 / 0.22);
+  --shadow-float:
+    0 2px 4px rgb(20 24 21 / 0.04),
+    0 28px 70px -30px rgb(20 24 21 / 0.3);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(
+      circle at 8% -8%,
+      rgb(173 236 203 / 0.3),
+      transparent 36%
+    ),
+    radial-gradient(
+      circle at 100% 100%,
+      rgb(173 236 203 / 0.2),
+      transparent 34%
+    );
+  background-attachment: fixed;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* A faint paper-grain layer gives the interface the printed, editorial feel
+   of the brand art direction without affecting readability or interaction. */
+body::after {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  content: "";
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  mix-blend-mode: multiply;
+  opacity: 0.025;
+}
+
+::selection {
+  background-color: var(--color-mint-300);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-mint-700);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-bold text-paper transition-colors duration-200 hover:bg-mint-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-secondary {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line-strong bg-paper px-4 py-2.5 text-sm font-semibold text-ink-soft transition-colors duration-200 hover:border-ink/25 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .field-label {
+    @apply block text-sm font-semibold text-ink-soft;
+  }
+
+  .input-surface {
+    @apply min-h-[44px] w-full rounded-xl border border-line-strong bg-white/80 px-3.5 py-2.5 text-sm text-ink shadow-sm outline-none transition-colors duration-200 placeholder:text-muted/60 hover:border-ink/25 focus-visible:border-mint-500 focus-visible:ring-4 focus-visible:ring-mint-500/15 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted;
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-muted;
+  }
+
+  .section-heading {
+    @apply text-lg font-bold tracking-tight text-ink sm:text-xl;
+  }
+
+  .link-quiet {
+    @apply font-semibold text-mint-800 underline-offset-4 transition-colors hover:text-ink hover:underline;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.overflow-x-auto {
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  body {
+    background-attachment: scroll;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-rise {
+    animation: none;
+  }
+
+  .animate-spin {
+    animation: none;
+  }
+}

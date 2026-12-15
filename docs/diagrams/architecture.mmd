@@ -1,0 +1,21 @@
+flowchart LR
+ U[کاربر یا Backend] --> E[testfinal.py / main2.py]
+ E --> A[data_pipeline.py]
+ A --> C1[Binance REST]
+ A --> C2[Yahoo Chart API]
+ A --> P[MarketParser]
+ P --> T[Technical CSV]
+ P --> F[Fundamental CSV]
+ P --> K[Candle Pattern CSV]
+ E --> N[MarketNewsAnalyzer]
+ N --> R[RSS asset + macro + geopolitical]
+ E --> I[IndicatorPredictor]
+ E --> M[ForecastEngine]
+ M --> ML[HistGradientBoosting ML]
+ M --> DL[MLP neural DL]
+ ML --> G[Quality Gate + Ensemble]
+ DL --> G
+ N --> G
+ G --> O[Target + Risk JSON]
+ E --> H[FastAPI]
+ H --> O

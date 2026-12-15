@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://signalo.local/contracts/v1/job-message.schema.json",
+  "title": "JobMessage v1",
+  "description": "Message published by NestJS on forecast:jobs and consumed by the Python worker.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "jobId",
+    "userId",
+    "planTier",
+    "request",
+    "requestedAt",
+    "attempt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "job.v1"
+    },
+    "jobId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "userId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "planTier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "request": {
+      "$ref": "forecast-request.schema.json"
+    },
+    "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

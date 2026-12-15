@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://signalo.local/contracts/v1/dlq-entry.schema.json",
+  "title": "DlqEntry v1",
+  "description": "Internal dead-letter entry used for replay and operations. Never exposed by the public API.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sourceStream",
+    "sourceId",
+    "reason",
+    "originalPayload",
+    "failedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "dlq.v1"
+    },
+    "sourceStream": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "sourceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "originalPayload": {
+      "type": [
+        "object",
+        "string",
+        "array",
+        "number",
+        "boolean",
+        "null"
+      ],
+      "description": "The original message as received; any JSON value is preserved for diagnosis."
+    },
+    "failedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

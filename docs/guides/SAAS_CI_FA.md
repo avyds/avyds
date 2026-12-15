@@ -1,0 +1,317 @@
+# راهنمای CI و branch protection — لایه SaaS (T66)
+
+این سند pipeline GitHub Actions، gateهای امنیتی، artifactهای شکست، check نهایی `ci-success` و محدودیت فعلی remote را توضیح می‌دهد. فایل workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+
+> **وضعیت T66: CI green on GitHub؛ branch protection pending.**
+> remote `origin` = `github.com/mohammad-fazeli/signalo` اضافه شده و اولین run واقعی پس از رفع یک باگ تست (مسیر fixture در `test_worker.py`) با run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) سبز شد. branch protection روی `main` هنوز فعال نشده و event `pull_request` واقعاً اجرا نشده است؛ بنابراین T66 تا بسته شدن این دو مورد «Done» نیست.
+
+## ۱. دامنه
+
+- workflow فقط gateهای موجود repo را روی GitHub runner اجرا می‌کند؛ deploy/CD، registry، Kubernetes و ابزار سنگین SAST/DAST/Trivy/Snyk در دامنه نیستند.
+- هیچ secret واقعی در workflow نیست. مقادیر Postgres/Redis در job `api` صرفاً credentialهای disposable و ثابت CI هستند و فقط داخل همان job و دیتابیس موقت استفاده می‌شوند.
+- فایل `infra/.env` فقط داخل runner توسط `make env` ساخته می‌شود، در `.gitignore` است و هرگز به artifact آپلود نمی‌شود.
+- workflow از `pull_request` (نه `pull_request_target`) استفاده می‌کند و permission آن فقط `contents: read` است.
+
+## ۲. trigger، permission و concurrency
+
+| مورد | مقدار |
+|---|---|
+| نام | `CI` |
+| اجرا | push روی `main`، همه‌ی `pull_request`ها و `workflow_dispatch` |
+| permission | `contents: read` (بدون write، بدون secret) |
+| concurrency | `ci-${{ github.workflow }}-${{ github.ref }}` با `cancel-in-progress: true` |
+| env سراسری | `CI=true`، `NEXT_TELEMETRY_DISABLED=1` |
+| runner | همه‌ی jobها `ubuntu-latest` |
+
+`cancel-in-progress` فقط اجرای قبلی همان ref را لغو می‌کند؛ بنابراین push جدید روی یک PR از ادامه‌ی اجرای قدیمی و اشغال بی‌دلیل runner جلوگیری می‌کند.
+
+## ۳. jobها
+
+| job | timeout | needs | چه چیزی اجرا می‌شود | cache |
+|---|---:|---|---|---|
+| `python` | ۳۰ دقیقه | — | `pytest -q`، `pytest src/signalo/strategies -q`، `pytest -q tests/saas`، `python scripts/validate_contracts.py` | pip با `requirements.txt` + `requirements-dev.txt` |
+| `python-integration` | ۱۵ دقیقه | — | `pytest -q -o addopts="" -m integration tests/saas` با Redis 7 واقعی روی `127.0.0.1:6379/15` | pip با دو فایل requirements |
+| `api` | ۳۰ دقیقه | — | Prisma generate، lint، unit، mock e2e، build، migrate deploy، seed (دو بار برای اثبات idempotency)، auth/DB e2e | npm با `apps/api/package-lock.json` |
+| `web` | ۲۰ دقیقه | — | `npm --prefix apps/web run verify` و بررسی وجود `apps/web/.next/standalone/server.js` | npm با `apps/web/package-lock.json` |
+| `audit` | ۱۰ دقیقه | — | audit runtime High/Critical، audit کامل dev به‌صورت informational، secret scan سبک | ندارد؛ `npm audit` از lockfile کار می‌کند |
+| `e2e` | ۴۵ دقیقه | `python`, `api`, `web` | Playwright Chromium، `make env`، `make test-e2e` روی Compose project جدا | npm با lockfile وب + cache مرورگرهای Playwright |
+| `ci-success` | ۵ دقیقه | همه‌ی jobهای بالا | aggregator نهایی برای branch protection | ندارد |
+
+jobهای `python`، `python-integration`، `api`، `web` و `audit` موازی‌اند. `e2e` عمداً بعد از سه gate اصلی شروع می‌شود تا در صورت شکست سریع، هزینه‌ی build/آزمون مرورگر پرداخت نشود. `ci-success` همیشه (`if: always()`) اجرا می‌شود تا بتواند شکست dependencyها را گزارش کند.
+
+### جزئیات `python`
+
+Python 3.12 نصب می‌شود، سپس:
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+pip install -e .
+pytest -q
+pytest src/signalo/strategies -q
+pytest -q tests/saas
+python scripts/validate_contracts.py
+```
+
+`pytest -q tests/saas` به‌دلیل `addopts = "-m 'not integration'"` تست‌های integration را deselect می‌کند؛ اجرای واقعی integration در job جدا با Redis انجام می‌شود.
+
+### جزئیات `python-integration`
+
+service:
+
+```yaml
+redis:
+  image: redis:7-alpine
+  ports: ["6379:6379"]
+  options: --health-cmd "redis-cli ping" ...
+```
+
+سپس با `TEST_REDIS_URL=redis://127.0.0.1:6379/15` و `-o addopts=""` مارکر integration صریحاً اجرا می‌شود. این job به `python` وابسته نیست تا موازی بماند.
+
+### جزئیات `api`
+
+serviceها:
+
+- `postgres:16-alpine` با کاربر/پسورد/دیتابیس `signalo`/`signalo`/`signalo_test` و healthcheck `pg_isready`.
+- `redis:7-alpine` با healthcheck `redis-cli ping`.
+
+envهای job:
+
+```yaml
+DATABASE_URL: postgresql://signalo:signalo@127.0.0.1:5432/signalo_test?schema=public
+AUTH_TEST_DATABASE_URL: postgresql://signalo:signalo@127.0.0.1:5432/signalo_test?schema=public
+AUTH_TEST_REDIS_URL: redis://127.0.0.1:6379/15
+```
+
+ترتیب:
+
+1. `npm ci --prefix apps/api`
+2. `npm --prefix apps/api run prisma:generate`
+3. `npm --prefix apps/api run lint`
+4. `npm --prefix apps/api run test`
+5. `npm --prefix apps/api run test:e2e` (mock)
+6. `npm --prefix apps/api run build`
+7. `npm --prefix apps/api run prisma:migrate:deploy`
+8. `npm --prefix apps/api run prisma:seed`
+9. همان seed دوباره برای اثبات idempotent بودن
+10. `npm --prefix apps/api run test:e2e:auth` (DB/Redis واقعی)
+
+هیچ migration یا seed روی دیتابیس توسعه یا production اجرا نمی‌شود؛ دیتابیس service container disposable است و با پایان job از بین می‌رود.
+
+### جزئیات `web`
+
+```bash
+npm ci --prefix apps/web
+npm --prefix apps/web run verify   # lint + typecheck + vitest + next build
+test -f apps/web/.next/standalone/server.js
+```
+
+E2E در این job اجرا نمی‌شود؛ `e2e` job جدا با Docker Compose دارد.
+
+### جزئیات `audit`
+
+- gate اصلی: `npm --prefix apps/api audit --omit=dev --audit-level=high` و همان برای `apps/web`. طبق T65، runtimeها صفر High/Critical دارند.
+- audit کامل (شامل dev) با `continue-on-error: true` اجرا می‌شود؛ Moderateهای dev که T65 پذیرفته است باعث قرمز شدن pipeline نمی‌شوند.
+- `pip-audit` gate نیست و در workflow اجرا نمی‌شود: در T65 نصب نبود و requirements فعلی lock/pin ندارند؛ نتیجه‌اش قابل تکرار نبود. این مورد در P2 (pin/lock + audit دوره‌ای) باقی است و «اجرا نشد» ثبت می‌شود، نه PASS.
+- secret scan:
+  - فقط فایل‌های tracked را با `git grep` بررسی می‌کند.
+  - headerهای private key و الگوی کامل `sgk_<16 hex>_<64 hex>` را پیدا می‌کند.
+  - فقط **نام فایل** را چاپ می‌کند، نه خط match را؛ بنابراین یک secret واقعی در log عمومی چاپ نمی‌شود.
+  - placeholderهای مستندات مثل `sgk_<prefix>_<secret>` با regex کامل match نمی‌شوند.
+  - در صورت پیدا شدن مورد، job قرمز می‌شود.
+
+### جزئیات `e2e`
+
+1. `npm ci --prefix apps/web`
+2. `cd apps/web && npx playwright install --with-deps chromium`
+3. `make env` — ساخت `infra/.env` با secretهای تصادفی و موقت
+4. `make test-e2e`
+
+`make test-e2e` خودش Compose project جدا `signalo-e2e`، دیتابیس disposable، fixture mode، HTTP 8080 و nginx-e2e را مدیریت می‌کند. بعد از اجرا trap آن project را down و volumeها را پاک می‌کند.
+
+در شکست، فقط این مسیرها آپلود می‌شوند:
+
+```yaml
+name: playwright-artifacts
+path: |
+  apps/web/playwright-report
+  apps/web/test-results
+if-no-files-found: ignore
+retention-days: 7
+```
+
+هیچ env، secret، dump دیتابیس یا `infra/.env` آپلود نمی‌شود. لاگ Compose هم آپلود نمی‌شود تا احتمال نشت secret در artifact از بین برود.
+
+### جزئیات `ci-success`
+
+- `needs: [python, python-integration, api, web, audit, e2e]`
+- `if: always()`
+- اگر هر dependency نتیجه‌ی `failure`، `cancelled` یا `skipped` داشته باشد، step اول با `contains(needs.*.result, ...)` شکست می‌خورد.
+- فقط وقتی همه موفق باشند، پیام موفقیت چاپ می‌شود.
+
+این job تنها check پیشنهادی برای branch protection است. با این کار افزودن job جدید به workflow نیازی به تغییر required checkها ندارد؛ فقط کافی است job جدید در `needs` و شرط aggregator اضافه شود.
+
+## ۴. cache، artifact و retry
+
+| مورد | سیاست |
+|---|---|
+| pip | `actions/setup-python` cache با hash دو فایل requirements |
+| npm | `actions/setup-node` cache با lockfile مربوط به هر app |
+| Playwright | `actions/cache` روی `~/.cache/ms-playwright` با hash lockfile وب؛ در mismatch، `playwright install` نسخه‌ی لازم را نصب می‌کند |
+| Docker build | cache پایدار layer بین runnerها وجود ندارد؛ در هر اجرا imageهای `signalo-api`, `signalo-web`, `signalo-worker` دوباره build می‌شوند. cache npm/pip/Playwright فقط بخشی از هزینه را کم می‌کند. این محدودیت تا افزودن registry یا buildx cache backend باقی است. |
+| artifact | فقط Playwright report/results در شکست، ۷ روز |
+| retry | retry دستی با «Re-run failed jobs» در GitHub. Playwright در `CI=true` خودش `retries=1` دارد (تنظیم `playwright.config.ts`). هیچ retry مخفی برای pytest/Jest وجود ندارد. |
+| timeout | هر job timeout مستقل دارد؛ job گیرکرده runner را تا ابد اشغال نمی‌کند. |
+
+## ۵. gate امنیتی و پیش‌نیاز branch protection
+
+قبل از فعال‌سازی branch protection باید:
+
+1. remote واقعی GitHub به repo اضافه شود.
+2. workflow یک بار روی `main` یا یک PR اجرا شود و همه‌ی jobها سبز شوند.
+3. نام check `ci-success` در صفحه‌ی checks همان PR دیده شود.
+4. سپس required status check روی `ci-success` تنظیم شود.
+
+تنظیمات پیشنهادی برای `main`:
+
+- Require a pull request before merging.
+- Require status checks to pass before merging؛ check موردنیاز: `ci-success`.
+- Require branches to be up to date before merging.
+- Dismiss stale pull request approvals when new commits are pushed.
+- Block force pushes.
+- Block deletions.
+
+نمونه‌ی `gh api` (placeholder؛ **در T66 اجرا نشد** چون remote و دسترسی admin وجود ندارد):
+
+```bash
+# پس از افزودن remote و با دسترسی admin:
+#   gh auth status
+#   gh repo view <OWNER>/<REPO>
+gh api \
+  --method PUT \
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  /repos/<OWNER>/<REPO>/branches/main/protection \
+  --input - <<'JSON'
+{
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["ci-success"]
+  },
+  "enforce_admins": true,
+  "required_pull_request_reviews": {
+    "dismiss_stale_reviews": true,
+    "require_code_owner_reviews": false,
+    "required_approving_review_count": 1
+  },
+  "restrictions": null,
+  "required_linear_history": false,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+JSON
+```
+
+نکته‌ها:
+
+- `strict: true` همان «Require branches to be up to date» است.
+- `dismiss_stale_reviews: true` تأییدهای قدیمی را با push جدید باطل می‌کند.
+- `allow_force_pushes: false` و `allow_deletions: false` force-push و حذف branch را می‌بندند.
+- `enforce_admins: true` حتی adminها را هم ملزم می‌کند؛ اگر مالک repo می‌خواهد admin bypass داشته باشد، این مقدار را `false` کند. این تصمیم باید آگاهانه و مستند باشد.
+- `required_approving_review_count: 1` برای repo تک‌نفره ممکن است عملی نباشد. در آن صورت می‌توان تعداد approve را صفر کرد، اما «Require a pull request» و check `ci-success` باید حفظ شوند.
+- GitHub Rulesets جایگزین مدرن branch protection است؛ در این سند همان API کلاسیک branch protection توصیف شده است.
+
+> **هشدار مهم:** با فعال‌شدن «Require a pull request before merging»، commit مستقیم روی `main` — که روش فعلی توسعه‌ی این repo است — مسدود می‌شود. این تصمیم باید توسط مالک repo گرفته شود. T66 به‌تنهایی branch protection را فعال نمی‌کند.
+
+## ۶. وضعیت remote و گام‌های بعد از push
+
+وضعیت فعلی:
+
+- remote `origin` = `https://github.com/mohammad-fazeli/signalo.git` اضافه شده است.
+- `main` روی GitHub push شده و run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) با موفقیت کامل شد.
+- اولین run (`44050823011`) فقط در job `python` قرمز شد؛ علت مسیر hardcoded fixture در `tests/saas/unit/test_worker.py` بود و در commit `fae929b` اصلاح شد.
+- `act` نصب نیست؛ بنابراین شبیه‌سازی کامل runner محلی انجام نشد.
+- branch protection هنوز فعال نشده است.
+- T66 در وضعیت **CI green / branch protection pending** است، نه Done.
+
+گام‌های باقی‌مانده:
+
+1. یک PR کوچک بسازید و منتظر بمانید jobها روی event `pull_request` هم واقعاً سبز شوند.
+2. در تنظیمات branch protection، `ci-success` را required کنید و تنظیمات بخش ۵ را اعمال کنید.
+3. یک PR آزمایشی با یک تست عمداً شکسته بسازید و تأیید کنید `ci-success` قرمز می‌شود؛ سپس تغییر را برگردانید. این تنها راه تأیید واقعی red/green است.
+4. بعد از فعال‌سازی، مسیر توسعه را به PR تغییر دهید یا صریحاً تصمیم بگیرید که admin bypass مجاز است.
+
+## ۷. دستورهای معادل محلی
+
+از ریشه‌ی repo:
+
+```bash
+# Python legacy + SaaS + contract + web (بدون API و E2E)
+make test-all
+
+# Python integration با Redis
+# پیش‌نیاز: Redis در دسترس روی 127.0.0.1:6379
+TEST_REDIS_URL=redis://127.0.0.1:6379/15 \
+  pytest -q -o addopts="" -m integration tests/saas
+
+# API
+npm --prefix apps/api run lint
+npm --prefix apps/api run test
+npm --prefix apps/api run test:e2e
+npm --prefix apps/api run build
+
+# API auth/DB e2e با Postgres/Redis واقعی
+make test-db-up
+make migrate-test
+make test-api-auth
+make test-db-down
+
+# Web
+npm --prefix apps/web run verify
+test -f apps/web/.next/standalone/server.js
+
+# Audit
+npm --prefix apps/api audit --omit=dev --audit-level=high
+npm --prefix apps/web audit --omit=dev --audit-level=high
+npm --prefix apps/api audit || true
+npm --prefix apps/web audit || true
+
+# Secret scan سبک (همان منطق workflow، فقط نام فایل‌ها)
+git grep -lIE -e '-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----' -- .
+git grep -lIE -e 'sgk_[a-f0-9]{16}_[a-f0-9]{64}' -- .
+
+# E2E
+make env        # فقط اگر infra/.env وجود ندارد
+make test-e2e
+
+# اعتبارسنجی YAML
+python3 - <<'PY'
+import yaml
+with open('.github/workflows/ci.yml', encoding='utf-8') as f:
+    data = yaml.safe_load(f)
+assert data and 'jobs' in data
+print('ci.yml: valid YAML, jobs:', ', '.join(data['jobs']))
+PY
+```
+
+توجه: `make test-all` شامل API و E2E نیست. همچنین `make test-api-auth` به `make test-db-up` و `make migrate-test` نیاز دارد و خودش seed idempotent را اجرا می‌کند.
+
+## ۸. اعتبارسنجی انجام‌شده و محدودیت‌ها
+
+- YAML با `yaml.safe_load` معتبر است و jobهای `python`، `python-integration`، `api`، `web`، `audit`، `e2e` و `ci-success` را دارد.
+- `actionlint v1.7.12` روی workflow اجرا شد و بدون خطا/هشدار تمام شد (binary موقت در `/tmp`، خارج از repo).
+- `act` نصب نیست؛ اجرای محلی runner انجام نشد.
+- GitHub Actions واقعی روی push به `main` اجرا شد: run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) با همه‌ی ۸ job سبز. اولین run (`44050823011`) به‌دلیل fixture path قرمز شده بود و پس از fix سبز شد.
+- branch protection هنوز فعال/آزمایش نشده است.
+- event `pull_request` هنوز واقعاً اجرا نشده است.
+- local manual gates با Python 3.14.4 و Node 24.19.0 اجرا می‌شوند؛ workflow نسخه‌های Python 3.12 و Node 22 را pin می‌کند. نتیجه‌ی محلی معادل کامل runner نیست و این تفاوت در گزارش T66 ثبت شده است.
+- Playwright فقط Chromium است؛ cross-browser matrix در دامنه‌ی T52/T66 نیست.
+- Docker layer cache بین اجراها پایدار نیست؛ cacheهای npm/pip/Playwright پوشش اصلی هستند.
+- `pip-audit` gate نیست و اجرا نشد؛ requirements بدون lock هستند و این مورد در P2 باقی است.
+
+## ۹. سیاست secret
+
+- هیچ `${{ secrets.* }}` در workflow نیست.
+- هیچ فایل `infra/.env`، cert، dump یا token در repo/artifact نیست.
+- credentialهای `signalo/signalo` در serviceهای `api` فقط disposable CI هستند و نباید در محیط واقعی استفاده شوند.
+- اگر secret scan موردی پیدا کرد، فقط نام فایل را نشان می‌دهد؛ خود secret را در issue/chat/log کپی نکنید. ابتدا secret را rotate کنید، سپس تاریخچه را بررسی کنید.

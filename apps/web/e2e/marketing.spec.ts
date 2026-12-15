@@ -1,0 +1,115 @@
+import { expect, test } from "@playwright/test";
+import { blogMessages } from "../src/lib/blog-messages";
+
+test.describe("marketing and blog", () => {
+  test("home page renders public header, hero and footer", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Header brand + navigation are visible without authentication.
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "سیگنالو" }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("navigation").getByRole("link", { name: "بلاگ" }).first(),
+    ).toBeVisible();
+
+    // Register/login CTAs for anonymous visitors.
+    await expect(
+      page.getByRole("link", { name: "ثبت‌نام" }).first(),
+    ).toBeVisible();
+
+    // Footer legal links resolve to real pages, not the 404.
+    await expect(
+      page
+        .getByRole("contentinfo")
+        .getByRole("link", { name: "شرایط استفاده" }),
+    ).toBeVisible();
+  });
+
+  test("all marketing pages load with header and footer", async ({ page }) => {
+    for (const path of [
+      "/",
+      "/features",
+      "/pricing",
+      "/about",
+      "/faq",
+      "/contact",
+      "/terms",
+      "/privacy",
+    ]) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("navigation").first(),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("contentinfo"),
+      ).toBeVisible();
+    }
+  });
+
+  test("blog index lists seeded posts and filters by tag", async ({
+    page,
+  }) => {
+    await page.goto("/blog");
+
+    await expect(
+      page.getByRole("heading", { name: blogMessages.blogTitle }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "به سیگنالو خوش آمدید" }),
+    ).toBeVisible();
+
+    await page.goto("/blog/tag/getting-started");
+
+    await expect(
+      page.getByRole("link", { name: "به سیگنالو خوش آمدید" }),
+    ).toBeVisible();
+  });
+
+  test("blog post renders content, back link and related posts", async ({
+    page,
+  }) => {
+    await page.goto("/blog/welcome-to-signalo");
+
+    await expect(
+      page.getByRole("heading", { name: "به سیگنالو خوش آمدید" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: blogMessages.blogBackToBlog }),
+    ).toBeVisible();
+    await expect(page.locator("article")).toContainText(
+      "یادگیری ماشین",
+    );
+  });
+
+  // NOTE: page-level notFound() in Next 16.4 returns the correct 404 status
+  // but the not-found boundary only ships inside the RSC payload (upstream
+  // bug vercel/next.js#100596 et al: empty __next_error__ shell). Assert the
+  // contract that matters (HTTP status), not the rendered copy.
+  test("unknown blog slug and tag return 404 status", async ({
+    request,
+  }) => {
+    const slugRes = await request.get("/blog/no-such-post-exists");
+    expect(slugRes.status()).toBe(404);
+
+    const tagRes = await request.get("/blog/tag/no-such-tag");
+    expect(tagRes.status()).toBe(404);
+  });
+
+  test("rss feed and sitemap expose published posts", async ({ page }) => {
+    const rss = await page.request.get("/blog/rss.xml");
+    expect(rss.ok()).toBe(true);
+    expect(rss.headers()["content-type"]).toContain("xml");
+    const rssText = await rss.text();
+    expect(rssText).toContain("<rss");
+    expect(rssText).toContain("welcome-to-signalo");
+
+    const sitemap = await page.request.get("/sitemap.xml");
+    expect(sitemap.ok()).toBe(true);
+    const sitemapText = await sitemap.text();
+    expect(sitemapText).toContain("/blog");
+    expect(sitemapText).toContain("welcome-to-signalo");
+  });
+});

@@ -1,0 +1,9 @@
+{
+  "engine_version": "1.0.0",
+  "knowledge_base_version": "1.0.0",
+  "cache_ttl_seconds": 900,
+  "stale_after_seconds": 3600,
+  "emergency_priority": true,
+  "high_interest_debt_priority": true,
+  "live_data_policy": "unknown_if_unavailable"
+}

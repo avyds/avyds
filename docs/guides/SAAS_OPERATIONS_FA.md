@@ -1,0 +1,755 @@
+# راهنمای عملیات لایه SaaS سیگنالو (T63)
+
+این runbook برای اپراتور stack سیگنالو است: deploy، migrate، backup/restore، بررسی صف، DLQ، retry/timeout، log، rotate secret، scale worker و چک‌لیست incident. همه دستورها از ریشه‌ی repo و روی همان hostی اجرا می‌شوند که Compose بالا است.
+
+> این سند فقط عملیات single-instance فعلی را پوشش می‌دهد. HA، autoscaling API، PITR/WAL و backup Redis خارج از دامنه‌اند (بخش ۱۹).
+
+## ۱. دامنه و پیش‌فرض‌ها
+
+- تنها ورودی بیرونی `nginx` روی پورت‌های 80/443 است. `api`، `web`، `worker`، `postgres` و `redis` هیچ published port ندارند.
+- `postgres` منبع حقیقت داده است: کاربر، subscription، job، result و usage ledger. `redis` فقط صف/stream، rate-limit و heartbeat است.
+- یک API instance داریم؛ schedulerهای publish، timeout و result consumer داخل همان process اجرا می‌شوند.
+- worker بدون port، با filesystem خواندنی و قابل scale است؛ قرارداد آن با API فقط Redis Streams است.
+- فایل env عملیاتی `infra/.env` است و هرگز commit یا چاپ نمی‌شود. `infra/.env.example` فقط placeholder دارد.
+- `infra/certs/` شامل TLS است و در `.gitignore` قرار دارد. `backups/` و `*.dump` هم از T63 ignore شده‌اند.
+
+مسیرهای مرجع:
+
+- معماری و جریان job: [`../STRUCTURE.md`](../STRUCTURE.md)
+- راه‌اندازی محلی و خطاهای رایج: [`SAAS_LOCAL_DEV_FA.md`](SAAS_LOCAL_DEV_FA.md)
+- تعریف سرویس‌ها و محدودیت شبکه: [`../../infra/compose.yml`](../../infra/compose.yml)
+- قرارداد wire: [`../../contracts/README.md`](../../contracts/README.md)
+- گزارش امنیتی T65 و ریسک‌های پذیرفته‌شده: [`../reports/SAAS_SECURITY_REVIEW_FA.md`](../reports/SAAS_SECURITY_REVIEW_FA.md)
+
+## ۲. Deploy و update
+
+اصل کار: **forward-fix**. migration و deploy باید همیشه به سمت جلو قابل تکرار باشند؛ down migration نداریم.
+
+```bash
+cd /srv/signalo
+
+# ۱) وضعیت فعلی و بکاپ قبل از هر تغییر
+make ps
+make backup
+
+# ۲) ساخت imageهای جدید
+make build
+
+# ۳) اعمال migrationها و seed idempotent
+make migrate
+
+# ۴) بالا آوردن/به‌روزرسانی سرویس‌ها و انتظار برای healthcheck
+make up
+```
+
+نکته‌ها:
+
+- `make up` خودش `make certs` و `make migrate` را هم اجرا می‌کند؛ در updateهای کنترل‌شده ترتیب بالا صریح‌تر است.
+- `make migrate` سرویس یک‌بارمصرف `migrate` را با `prisma migrate deploy` و `prisma db execute --file prisma/seed.sql` اجرا می‌کند. seed با `ON CONFLICT DO UPDATE` idempotent است.
+- migrationها باید additive باشند تا در فاصله‌ی بین migrate و بالا آمدن نسخه‌ی جدید، نسخه‌ی قبلی هم بتواند کار کند. حذف/تغییر نام ستون در یک deploy انجام نمی‌شود.
+- اگر build در این host به شبکه‌ی host نیاز دارد (طبق `COMPOSE_BUILD_NETWORK=host` در env)، از `DOCKER_BUILDKIT=0 make build` و `DOCKER_BUILDKIT=0 make up` استفاده کنید. جزئیات در [`SAAS_LOCAL_DEV_FA.md`](SAAS_LOCAL_DEV_FA.md) بخش ۲۱.
+
+### health check بعد از deploy
+
+```bash
+make ps
+curl -k -fsS https://localhost/api/health
+curl -k -fsS https://localhost/api/health/ready
+curl -k -fsS https://localhost/healthz
+```
+
+انتظار:
+
+- `docker compose ps` همه‌ی سرویس‌ها را `healthy`/`running` نشان دهد؛ `migrate` یک‌بارمصرف است و نباید بالا بماند.
+- `/api/health/ready` سبز باشد (DB و Redis).
+- `worker` healthy باشد (heartbeat در Redis).
+- فقط nginx پورت منتشرشده داشته باشد:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml ps --format 'table {{.Service}}\t{{.Ports}}'
+```
+
+## ۳. Rollback
+
+سه سطح rollback داریم و ترتیب ترجیح این است:
+
+1. **Forward-fix با commit جدید:** سریع‌ترین و کم‌ریسک‌ترین راه برای باگ‌های کوچک.
+2. **بازگشت به image/commit قبلی:** اگر نسخه‌ی جدید مشکل جدی دارد و migration additive بوده است.
+
+   ```bash
+   git log --oneline -10
+   git checkout <previous-good-sha>
+   DOCKER_BUILDKIT=0 make build
+   make up
+   ```
+
+   بعد از تثبیت، با `git checkout main` و یک commit جدید (revert یا fix) به مسیر اصلی برگردید. روی server حل‌شده در detached HEAD نمانید.
+
+3. **Restore دیتابیس:** آخرین راه‌حل و فقط وقتی داده خراب شده یا migration غیرقابل forward-fix است. هر نوشتن بعد از زمان backup از دست می‌رود.
+
+قواعد rollback:
+
+- **down migration اجرا نکنید.** schema باید با نسخه‌ی قبلی سازگار بماند؛ در غیر این صورت restore تنها گزینه است.
+- قبل از rollback دیتابیس را متوقف کنید: `docker compose --env-file infra/.env -f infra/compose.yml stop api worker`.
+- اگر migration جدید ستون/جدول اضافه کرده، نسخه‌ی قبلی معمولاً با ignore کردن آن کار می‌کند؛ اگر ستون حذف/تغییر کرده، rollback برنامه بدون restore ممکن نیست.
+- بعد از restore، `make migrate` را اجرا کنید تا migrationهای جدیدتر از dump اعمال شوند.
+- داده‌ی Redis (صف، rate-limit، heartbeat) جزو backup نیست و در restore دیتابیس بازنمی‌گردد.
+
+## ۴. Backup
+
+### اجرای عادی
+
+```bash
+make backup
+```
+
+پیش‌فرض‌ها:
+
+- دیتابیس: `POSTGRES_DB` (معمولاً `signalo`).
+- مسیر: `backups/` در ریشه‌ی repo.
+- فرمت: `pg_dump -Fc` (custom format).
+- نام فایل: `signalo-YYYYmmddTHHMMSSZ.dump`؛ برای دیتابیس غیر از `signalo`، نام دیتابیس هم در filename می‌آید.
+- permission: پوشه `700`، فایل `600`.
+- dump با temp file در همان پوشه ساخته و بعد به‌صورت atomic rename می‌شود؛ در خطا temp پاک می‌شود.
+- بعد از dump، با `pg_restore --list` اعتبار TOC بررسی می‌شود؛ listing در log چاپ نمی‌شود.
+
+### دیتابیس تست یا مسیر دیگر
+
+```bash
+BACKUP_DATABASE=signalo_test make backup
+BACKUP_DIR=/srv/signalo-backups make backup
+```
+
+متغیرهای قابل override: `ENV_FILE`، `COMPOSE_FILE`، `BACKUP_DIR`، `BACKUP_DATABASE`. اسکریپت نام دیتابیس را با `^[A-Za-z0-9_]+$` اعتبارسنجی می‌کند.
+
+### بررسی فایل
+
+```bash
+ls -lh backups/
+docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres \
+  pg_restore --list < backups/signalo-<timestamp>.dump | head -n 20
+```
+
+### نگهداری و انتقال
+
+- backup فقط **Postgres** است. Redis، `infra/.env` و TLS certificate در آن نیستند؛ برای آن‌ها رویه‌ی جدا لازم است (Redis backup خارج از T63 است).
+- dump شامل داده‌ی حساس است: email، password hash (Argon2)، API key hash، پارامتر/نتیجه‌ی job. آن را فقط روی storage محدود نگه دارید.
+- قبل از انتقال off-host، ترجیحاً رمزنگاری کنید. مثلاً با `age` یا `gpg` و passphrase خارج از shell history:
+
+  ```bash
+  age -p -o /srv/signalo-backups/signalo-<timestamp>.dump.age backups/signalo-<timestamp>.dump
+  rsync -a /srv/signalo-backups/signalo-<timestamp>.dump.age backup-host:/srv/backups/signalo/
+  ```
+
+  روش دقیق بستگی به ابزار و policy سازمان دارد؛ password/passphrase را در command line یا cron ننویسید.
+- retention پیشنهادی (مسئولیت host، نه این script): ۷ نسخه‌ی روزانه، ۴ نسخه‌ی هفتگی و ۱۲ نسخه‌ی ماهانه. حداقل یک نسخه باید off-host باشد. اسکریپت backupها را حذف نمی‌کند؛ retention فایل backup با retention دیتابیس (بخش ۱۵) فرق دارد.
+- فایل backup را در git نگذارید. `/backups/` و `*.dump` در `.gitignore` هستند.
+
+## ۵. Restore
+
+### ۵.۱. تمرین روی دیتابیس خالی (توصیه‌شده برای هر backup مهم)
+
+```bash
+make restore-test BACKUP_FILE=backups/signalo-<timestamp>.dump
+```
+
+این target دیتابیس `signalo_restore_test` را با `--recreate --yes` از صفر می‌سازد. برای نام دیگر:
+
+```bash
+make restore-test BACKUP_FILE=backups/signalo-<timestamp>.dump RESTORE_TEST_DB=signalo_restore_check
+```
+
+معنای گزینه‌ها:
+
+- `--target-db <name>`: اجباری.
+- `--create`: اگر دیتابیس وجود ندارد بسازد.
+- `--recreate`: دیتابیس تست را با `DROP DATABASE ... WITH (FORCE)` پاک و دوباره بسازد؛ برای دیتابیس اصلی `RESTORE_PRIMARY=1` لازم است و `FORCE` استفاده نمی‌شود.
+- `--yes`: بدون prompt.
+- `--help`: راهنما.
+
+بررسی بعد از restore (نمونه):
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c '
+  PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d signalo_restore_test -c "
+    SELECT count(*) AS users FROM users;
+    SELECT count(*) AS jobs FROM jobs;
+    SELECT count(*) AS results FROM forecast_results;
+    SELECT count(*) AS ledger FROM usage_ledger;
+  "
+'
+```
+
+### ۵.۲. Restore در production (هشدار)
+
+**قبل از restore، API و worker را متوقف کنید.** نوشتن هم‌زمان روی دیتابیس باعث خطای restore یا داده‌ی ناسازگار می‌شود. اینکار downtime دارد و داده‌ی بعد از زمان backup از دست می‌رود.
+
+```bash
+cd /srv/signalo
+
+# ۱) در صورت امکان، از وضعیت فعلی هم یک backup بگیرید (حتی اگر خراب باشد، برای بررسی).
+make backup
+
+# ۲) نویسنده‌ها را متوقف کنید؛ Postgres و Redis باید بالا بمانند.
+docker compose --env-file infra/.env -f infra/compose.yml stop api worker
+
+# ۳) restore دیتابیس اصلی. script وجود سرویس‌های api/worker را هم چک می‌کند.
+RESTORE_PRIMARY=1 ./scripts/db-restore.sh \
+  backups/signalo-<timestamp>.dump \
+  --target-db signalo --recreate --yes
+
+# ۴) migrationهای جدیدتر از dump را اعمال کنید (اگر dump قدیمی است).
+make migrate
+
+# ۵) سرویس‌ها را برگردانید و health را چک کنید.
+make up
+curl -k -fsS https://localhost/api/health/ready
+```
+
+اگر `--target-db` برابر `POSTGRES_DB` باشد و `RESTORE_PRIMARY=1` ست نشده باشد، script refuse می‌کند.
+
+### ۵.۳. restore دستی (بدون script)
+
+برای دیتابیس موجود:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c '
+  PGPASSWORD="$POSTGRES_PASSWORD" pg_restore \
+    --clean --if-exists --no-owner --no-privileges --exit-on-error \
+    -U "$POSTGRES_USER" -d signalo
+' < backups/signalo-<timestamp>.dump
+```
+
+این همان دستوری است که script اجرا می‌کند. dump از stdin خوانده می‌شود و داخل container کپی نمی‌شود. برای ساخت دیتابیس خالی از `psql -d postgres -c 'CREATE DATABASE ...'` استفاده کنید؛ نام دیتابیس را validate کنید و آن را مستقیم از ورودی نامعتبر در SQL نگذارید.
+
+### ۵.۴. تأیید داده بعد از restore
+
+حداقل این‌ها را بررسی کنید:
+
+```bash
+# migrationها و جدول‌ها
+docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c '
+  PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d signalo -c "
+    SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL;
+    SELECT to_regclass('"'"'public.jobs'"'"'), to_regclass('"'"'public.usage_ledger'"'"');
+  "
+'
+```
+
+- تعداد کاربر/job/result/ledger با منبع سازگار باشد.
+- FKها سالم باشند؛ `usage_ledger.job_id` برای jobهای موجود حفظ شده باشد.
+- `SELECT 1` بعد از restore توسط script انجام می‌شود، اما بررسی business data با اپراتور است.
+- بعد از restore، API را بالا بیاورید و یک login/forecast ساده را در محیط غیرproduction تست کنید.
+
+## ۶. Migrate
+
+- **قبل از هر migrate یک backup بگیرید:** `make backup`.
+- migration در سرویس جداگانه `migrate` اجرا می‌شود و بخشی از startup عادی API نیست:
+
+  ```bash
+  make migrate
+  ```
+
+  این target اول image API را build می‌کند، سپس `npm run prisma:migrate:deploy` و `npm run prisma:seed` را در سرویس `migrate` اجرا می‌کند.
+- migrationهای Prisma در `apps/api/prisma/migrations/` هستند. وضعیت اعمال‌شده در `_prisma_migrations` است.
+- seed پلن‌ها idempotent است و اجرای دوباره duplicate نمی‌سازد.
+- در شکست migration:
+  1. خروجی `make migrate` و log سرویس را بخوانید: `docker compose --env-file infra/.env -f infra/compose.yml logs migrate`.
+  2. migration نیمه‌کاره را با SQL دستی «تعمیر» نکنید مگر با بررسی دقیق `_prisma_migrations`.
+  3. سناریوی ترجیحی: یک migration جدید forward-fix بنویسید و دوباره `make migrate` بزنید.
+  4. اگر داده خراب شده، restore آخرین backup و سپس migrate است؛ هشدار از دست رفتن داده را بپذیرید.
+- `prisma migrate reset` یا `make reset-test-db` فقط برای دیتابیس تست است و روی production ممنوع است.
+
+## ۷. بررسی صف
+
+صف‌ها Redis Streams هستند: `forecast:jobs` (API → worker) و `forecast:results` (worker → API). برای دستورهای زیر از داخل container استفاده کنید تا password روی host command line نیاید:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO STREAM forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO GROUPS forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:jobs forecast-workers'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO CONSUMERS forecast:jobs forecast-workers'
+```
+
+برای stream نتیجه، نام group پیش‌فرض `forecast-api` است:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:results'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO GROUPS forecast:results'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:results forecast-api'
+```
+
+خواندن جزئیات pending:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:jobs forecast-workers - + 10'
+```
+
+`XAUTOCLAIM` یک عملیات **نوشتنی** است: ownership پیام pending را به consumer دیگری منتقل می‌کند و idle time را reset می‌کند. فقط وقتی واقعاً می‌خواهید پیام را بازیابی کنید:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XAUTOCLAIM forecast:jobs forecast-workers ops-inspect 600000 0-0 COUNT 10'
+```
+
+هشدارها:
+
+- `XPENDING` و `XINFO` برای مشاهده‌اند؛ پیام pending را کورکورانه `XACK` یا `XDEL` نکنید.
+- consumer گروه worker خودش pendingهای idle را claim می‌کند؛ `XAUTOCLAIM` دستی برای بازیابی اضطراری است.
+- `XLEN` بالا به‌تنهایی مشکل نیست؛ `XPENDING` و age قدیمی‌ترین entry مهم‌ترند.
+- streamها در Redis AOF هستند ولی **backup دیتابیس شامل آن‌ها نیست**.
+- هرگز `FLUSHDB`/`FLUSHALL` نزنید؛ صف و rate-limit و heartbeat را از بین می‌برد.
+
+## ۸. DLQ
+
+پیام‌های خراب یا نسخه‌ناشناخته در `forecast:dlq` نوشته می‌شوند. ابتدا اندازه و نمونه را ببینید:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:dlq'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO STREAM forecast:dlq'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XRANGE forecast:dlq - + COUNT 5'
+```
+
+`XRANGE` می‌تواند payload خام job را نشان دهد؛ آن را در ticket/chat عمومی نچسبانید.
+
+replay با dry-run (پیش‌فرض) و سپس apply:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T api npm run dlq:requeue -- --dry-run
+docker compose --env-file infra/.env -f infra/compose.yml exec -T api npm run dlq:requeue -- --apply --limit=100
+```
+
+- `--limit` بین ۱ تا ۱۰۰۰۰ است (پیش‌فرض ۱۰۰).
+- فقط entryهای `dlq.v1` با `sourceStream` برابر jobs stream و `originalPayload` معتبر از نوع `job.v1` replay می‌شوند.
+- entryهای مربوط به `forecast:results`، JSON خراب، payload غیر job و فیلد ناقص skip می‌شوند. علت هر skip در JSON خلاصه می‌آید.
+- در apply، اول `XADD` روی jobs stream انجام می‌شود و بعد `XDEL` روی DLQ؛ اگر پروسه بین این دو crash کند ممکن است duplicate شود. worker با `jobId` idempotent است.
+- replay مشکل قرارداد/داده را حل نمی‌کند؛ اگر payload خراب است، ابتدا ریشه را fix کنید.
+- هیچ payload، secret یا Redis URL در خروجی script چاپ نمی‌شود.
+
+## ۹. Retry و timeout
+
+### Retry
+
+- `FORECAST_RETRY_ENABLED=true|false` (پیش‌فرض `true`).
+- `FORECAST_MAX_ATTEMPTS` (پیش‌فرض `3`، مجاز ۱ تا ۱۰). attempt صفر-based است؛ `3` یعنی attemptهای `0`، `1` و `2`.
+- `FORECAST_RETRY_BASE_SECONDS` (پیش‌فرض `5`) و `FORECAST_RETRY_MAX_SECONDS` (پیش‌فرض `300`).
+- فرمول: `delay = min(base * 2^(nextAttempt - 1), max)`.
+- فقط خطای `ERROR` با `retryable=true` و باقی‌مانده‌ی attempt باعث retry می‌شود. job همان job می‌ماند، `attempt` زیاد می‌شود، `nextAttemptAt` ست می‌شود و `publishedAt`/`startedAt`/`finishedAt` پاک می‌شوند.
+- خطای non-retryable، رسیدن به سقف، یا خاموش بودن retry → `FAILED`.
+- نتیجه‌ی attempt قدیمی ignore و ACK می‌شود.
+
+بررسی retryهای در انتظار:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c '
+  PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d signalo -c "
+    SELECT id, status, attempt, next_attempt_at, error_code
+    FROM jobs
+    WHERE status = '"'"'QUEUED'"'"' AND next_attempt_at IS NOT NULL
+    ORDER BY next_attempt_at
+    LIMIT 20;
+  "
+'
+```
+
+### Timeout
+
+- `FORECAST_JOB_TIMEOUT_SECONDS` (پیش‌فرض `900`).
+- `JobsTimeoutSweeper` هر ۳۰ ثانیه jobهای `QUEUED`/`RUNNING` قدیمی‌تر از سقف را `EXPIRED` می‌کند (`errorCode=JOB_TIMEOUT`، `retryable=false`).
+- timeout بر اساس `createdAt` است، نه `startedAt`.
+- timeout **process پایتون را kill نمی‌کند**؛ worker ممکن است کار را ادامه دهد ولی نتیجه‌اش پذیرفته نمی‌شود. اگر worker واقعاً hang کرده، container را restart کنید.
+- `FORECAST_SWEEPER_ENABLED=false` فقط برای تست است؛ در production روشن بماند.
+
+## ۱۰. Logs و redaction
+
+```bash
+make logs SERVICE=api
+make logs SERVICE=worker
+make logs SERVICE=postgres
+make logs SERVICE=redis
+```
+
+برای بازه‌ی مشخص بدون follow:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml logs --since=30m --no-log-prefix api
+docker compose --env-file infra/.env -f infra/compose.yml logs --since=30m --no-log-prefix worker
+```
+
+- لاگ API و worker به‌صورت JSON است. API فیلدهای `event=http_request`، `requestId`، method/path/status/duration دارد؛ worker فیلدهای `event`، `jobId`، `attempt`، `durationMs` و `errorCode` دارد.
+- برای همبستگی incident، `requestId` را از header/body پاسخ و `jobId` را از DB/پاسخ نگه دارید.
+- Compose برای همه‌ی سرویس‌ها `json-file` با rotation `max-size=10m` و `max-file=3` تنظیم کرده است. برای نگهداری بلندمدت، log shipping/ELK خارج از T63 است؛ در عوض disk را مانیتور کنید.
+- هیچ token، cookie، API key، password، Redis URL کامل یا body درخواست log نمی‌شود. هنگام کپی log برای تیکت هم secret اضافه نکنید.
+- اگر برای debug موقت `LOG_LEVEL` را بالا بردید، بعد از incident به مقدار قبلی برگردانید.
+
+## ۱۱. Rotate secretها
+
+همه‌ی secretها فقط در `infra/.env` (یا secret manager) هستند. بعد از هر تغییر، سرویس‌های وابسته را restart کنید و health را چک کنید. هیچ secret را در ticket، chat یا log ننویسید.
+
+### `JWT_ACCESS_SECRET`
+
+1. مقدار جدید را در secret manager/`infra/.env` بگذارید (مثلاً با `openssl rand -hex 32`). مقدار را در shell history یا terminal مشترک چاپ نکنید.
+2. `docker compose --env-file infra/.env -f infra/compose.yml up -d api` یا `docker compose --env-file infra/.env -f infra/compose.yml restart api`.
+3. اثر: همه‌ی access tokenهای فعلی فوراً invalid می‌شوند. refresh tokenها opaque و hash‌شده در DB هستند و با این secret امضا نمی‌شوند؛ بنابراین کاربر با refresh معتبر می‌تواند access token جدید بگیرد.
+4. اگر می‌خواهید همه‌ی sessionها قطع شوند، refresh tokenها را در DB revoke کنید:
+
+   ```sql
+   UPDATE refresh_tokens SET revoked_at = now() WHERE revoked_at IS NULL;
+   ```
+
+### `POSTGRES_PASSWORD`
+
+1. password را اول **داخل دیتابیس** عوض کنید؛ سپس env را تغییر دهید. اگر فقط env را عوض کنید، سرویس‌ها با password قدیمی به DB وصل نمی‌شوند.
+
+   ```bash
+   docker compose --env-file infra/.env -f infra/compose.yml exec -it postgres \
+     sh -c 'psql -U "$POSTGRES_USER" -d postgres'
+   # داخل psql:
+   \password
+   ```
+
+2. `POSTGRES_PASSWORD` را در `infra/.env` عوض کنید. اگر `DATABASE_URL`، `TEST_DATABASE_URL` یا URL دیگری password را inline دارد، همان را هم به‌روز کنید.
+3. `api` و `migrate` را restart/دوباره اجرا کنید. worker به Postgres وصل نمی‌شود.
+4. backup script بعدی از password جدید استفاده می‌کند؛ cron هم env را از همان فایل می‌خواند.
+5. اگر password را گم کردید، از داخل container با `postgres` superuser یا `pg_hba` محلی بازیابی کنید؛ این کار خارج از runbook عادی است.
+
+### `REDIS_PASSWORD`
+
+1. `REDIS_PASSWORD` و `REDIS_URL` را در `infra/.env` به‌روز کنید.
+2. برای جلوگیری از خطای احراز هویت، `api` و `worker` را متوقف کنید، `redis` را با env جدید restart کنید و بعد clientها را برگردانید:
+
+   ```bash
+   docker compose --env-file infra/.env -f infra/compose.yml stop api worker
+   docker compose --env-file infra/.env -f infra/compose.yml up -d redis
+   docker compose --env-file infra/.env -f infra/compose.yml up -d api worker
+   ```
+
+3. داده‌ی AOF و streamها با تغییر password از بین نمی‌روند. rate-limit counters هم در Redis می‌مانند.
+
+### TLS certificate
+
+1. `fullchain.pem` و `privkey.pem` جدید را در `infra/certs/` جایگزین کنید؛ `privkey.pem` باید `600` باشد.
+2. `docker compose --env-file infra/.env -f infra/compose.yml restart nginx`
+3. بررسی:
+
+   ```bash
+   curl -k -I https://localhost/
+   openssl s_client -connect localhost:443 -servername localhost </dev/null 2>/dev/null | openssl x509 -noout -dates -subject
+   ```
+
+4. certbot/renewal خودکار خارج از T63 است؛ تمدید دستی/سازمانی را در تقویم عملیاتی نگه دارید.
+
+### API keyها
+
+- کلید کامل فقط یک‌بار در `POST /api/api-keys` برمی‌گردد. اگر لو رفت یا گم شد، revoke و کلید جدید بسازید:
+
+  ```bash
+  curl -X DELETE -H "Authorization: Bearer $ACCESS_TOKEN" \
+    https://localhost/api/api-keys/<id>
+  ```
+
+- rotate `JWT_ACCESS_SECRET` کلیدهای API را باطل نمی‌کند؛ آن‌ها hash جدا در DB دارند. برای revoke از endpoint استفاده کنید.
+
+## ۱۲. Scale worker
+
+worker بدون port و با consumer group مشترک است، بنابراین scale افقی آن امن است:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml up -d --scale worker=3 worker
+docker compose --env-file infra/.env -f infra/compose.yml ps worker
+```
+
+- هر replica یک consumer با نام hostname/pid دارد و از همان group `FORECAST_WORKER_CONSUMER_GROUP` می‌خواند.
+- heartbeat هر replica در Redis نوشته می‌شود؛ healthcheck بر اساس آخرین heartbeat است.
+- برای کاهش: `--scale worker=1`. `stop_grace_period: 30s` فرصت اتمام کار جاری را می‌دهد.
+- scale worker فقط وقتی مفید است که عمق صف/زمان انتظار واقعاً بالا باشد؛ نه به‌عنوان راه‌حل خطای داده.
+- **scale API ممنوع است تا P2.** schedulerها و consumerهای in-process و کش پلن برای single instance طراحی شده‌اند. فقط worker را scale کنید.
+
+## ۱۳. چک‌لیست incident
+
+به ترتیب و بدون اقدام مخرب:
+
+1. **وضعیت سرویس‌ها:** `make ps`؛ کدام container unhealthy/restarting است؟
+2. **health:** `curl -k -fsS https://localhost/api/health/ready` و `/healthz`.
+3. **پورت‌ها:** فقط nginx باید published port داشته باشد.
+4. **logها:** `make logs SERVICE=api` و `SERVICE=worker`؛ `requestId`/`jobId` را ذخیره کنید.
+5. **صف:** `XLEN`، `XINFO GROUPS`، `XPENDING` برای `forecast:jobs` و `forecast:results`.
+6. **DLQ:** `XLEN forecast:dlq` و نمونه‌ی امن (بدون payload حساس در ticket).
+7. **دیتابیس:** `make health-data`؛ اتصال، فضای دیسک و queryهای کند/قفل‌ها.
+8. **Redis:** `make health-data`، حافظه و AOF (`INFO memory`, `INFO persistence`).
+9. **دیسک host:** `df -h`، `docker system df`؛ logها و backupها می‌توانند فضا را پر کنند.
+10. **TLS:** تاریخ انقضای cert.
+11. **deploy اخیر:** `git log --oneline -5` و زمان آخرین `make up`/migration.
+12. **backup:** آخرین backup موفق، حجم و تاریخ؛ آیا restore test دارد؟
+13. **security:** آیا در بازه‌ی incident، login ناموفق/429 غیرعادی، API key ناشناخته یا تغییر تنظیمات امنیتی رخ داده است؟ گزارش امنیتی و آخرین audit را ببینید.
+
+اقدامات امن:
+
+- restart worker برای job hang؛ restart API فقط با آگاهی از قطع موقت سرویس.
+- اگر صف پر است، ابتدا علت (worker down، داده خراب، retry storm) را پیدا کنید؛ سپس worker را scale کنید.
+- DLQ را اول dry-run کنید؛ `XDEL`/`XACK` کورکورانه ممنوع.
+- `make down-clean`، `docker volume rm`، `FLUSHALL` و حذف volume ممنوع است؛ داده‌ی Postgres/Redis را از بین می‌برد.
+- restore فقط آخرین راه است؛ ابتدا backup فعلی و توقف api/worker.
+- در leak secret: revoke key/token، rotate secret مربوطه، logها را بررسی کنید و incident را ثبت کنید.
+
+## ۱۴. Cron پیشنهادی
+
+backup خودکار روزانه با `flock`، مسیر absolute و off-host copy. این نمونه را در `/etc/cron.d/signalo-backup` بگذارید:
+
+```cron
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+17 2 * * * root cd /srv/signalo && /usr/bin/flock -n /var/lock/signalo-backup.lock env BACKUP_DIR=/srv/signalo-backups /srv/signalo/scripts/db-backup.sh >> /var/log/signalo-backup.log 2>&1
+47 2 * * * root /usr/bin/flock -n /var/lock/signalo-offsite.lock /usr/bin/rsync -a /srv/signalo-backups/ backup-host:/srv/backups/signalo/ >> /var/log/signalo-backup.log 2>&1
+```
+
+- `flock -n` از اجرای هم‌زمان جلوگیری می‌کند.
+- `BACKUP_DIR` بیرون repo و با permission محدود باشد (`700`).
+- خروجی script فقط مسیر/حجم/مدت/نام دیتابیس است و secret چاپ نمی‌کند.
+- log را با `logrotate` کوتاه نگه دارید؛ خود فایل backup را با retention دوره‌ای پاک کنید (مثلاً ۷ روز).
+- کپی off-host (ترجیحاً رمزنگاری‌شده):
+
+  ```bash
+  rsync -a /srv/signalo-backups/ backup-host:/srv/backups/signalo/
+  ```
+
+  اگر از `--delete` استفاده می‌کنید، مطمئن شوید retention محلی باعث حذف نسخه‌های off-host نمی‌شود. passphrase/کلید رمزنگاری را در cron یا repo نگذارید.
+- بررسی موفقیت: exit code صفر، وجود فایل جدید و `pg_restore --list` سبز. یک restore-test دوره‌ای (مثلاً ماهانه) روی دیتابیس disposable انجام دهید.
+
+## ۱۵. Retention دیتابیس (T64)
+
+`JobsRetentionSweeper` روزانه در **03:00 UTC** اجرا می‌شود و فقط jobهای terminal قدیمی را حذف می‌کند. این کار قابل undo نیست؛ قبل از تغییر env یا اجرای دستی روی داده‌ی مهم، طبق T63 backup بگیرید.
+
+### envها
+
+```text
+FORECAST_RETENTION_ENABLED=true
+FORECAST_RETENTION_DAYS=30
+FORECAST_RETENTION_BATCH_SIZE=500
+FORECAST_RETENTION_MAX_BATCHES=20
+```
+
+| کلید | پیش‌فرض | بازه |
+|---|---|---|
+| `FORECAST_RETENTION_ENABLED` | `true` | `true`/`false` |
+| `FORECAST_RETENTION_DAYS` | `30` | ۱ تا ۳۶۵۰ |
+| `FORECAST_RETENTION_BATCH_SIZE` | `500` | ۱ تا ۵۰۰۰ |
+| `FORECAST_RETENTION_MAX_BATCHES` | `20` | ۱ تا ۱۰۰۰ |
+
+### دقیقاً چه چیزی حذف/حفظ می‌شود؟
+
+- فقط jobهایی حذف می‌شوند که `status` آن‌ها `DONE`، `FAILED` یا `EXPIRED` باشد و `created_at` آن‌ها قدیمی‌تر از `now - FORECAST_RETENTION_DAYS` باشد.
+- هر اجرا حداکثر `MAX_BATCHES × BATCH_SIZE` job را در batchهای کنترل‌شده حذف می‌کند؛ batch بعدی فقط بعد از موفقیت batch قبلی انتخاب می‌شود.
+- `forecast_results` مربوط به job با FK `ON DELETE CASCADE` پاک می‌شود.
+- `usage_ledger` حذف نمی‌شود؛ `job_id` آن با `ON DELETE SET NULL` مقدار `NULL` می‌گیرد و `candles`، `cost_units` و `period_start` برای billing حفظ می‌شوند.
+- `users`، `subscriptions`، `refresh_tokens` و `api_keys` هرگز توسط این sweeper حذف نمی‌شوند.
+- jobهای `QUEUED` و `RUNNING` حتی اگر خیلی قدیمی باشند حذف نمی‌شوند؛ `JobsTimeoutSweeper` مستقل آن‌ها را `EXPIRED` می‌کند و در اجرای بعدی retention eligible می‌شوند.
+- اگر هنگام حذف، jobی به‌دلیل تغییر هم‌زمان وضعیت از شرط خارج شود، `deleteMany` آن را حذف نمی‌کند و sweep برای جلوگیری از loop متوقف می‌شود.
+
+### بررسی وضعیت
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c '
+  PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d signalo -c "
+    SELECT status, count(*) FROM jobs GROUP BY status ORDER BY status;
+    SELECT count(*) AS forecast_results FROM forecast_results;
+    SELECT count(*) AS orphan_ledger FROM usage_ledger WHERE job_id IS NULL;
+  "
+'
+```
+
+### Indexها و EXPLAIN
+
+- dashboard/list: `jobs_user_id_created_at_idx` روی `(user_id, created_at DESC)`؛ query `WHERE user_id = ... ORDER BY created_at DESC LIMIT 20` با Index Scan اجرا می‌شود.
+- retention: index ترکیبی `jobs_status_created_at_idx` روی `(status, created_at)` برای فیلتر status وجود دارد، اما برای `status IN (...) ORDER BY created_at LIMIT 500` planner ابتدا status را bitmap می‌کند و سپس sort می‌زند. migration T64 یک index جزئی `jobs_retention_created_at_idx` روی `(created_at) WHERE status IN ('DONE','FAILED','EXPIRED')` اضافه می‌کند تا scan مرتب و محدود شود.
+- `forecast_results` با PK روی `job_id` و `usage_ledger.job_id` با unique index برای cascade/set-null کافی‌اند.
+
+> در اولین deploy این migration روی یک جدول بزرگ، ساخت index جزئی می‌تواند زمان‌بر و قفل‌کننده باشد؛ آن را طبق T63 با backup قبلی و در پنجره‌ی maintenance اجرا کنید.
+
+نمونه EXPLAIN روی دیتابیس تست با ۲۰٬۰۰۰ job (داده‌ی representative، نه production):
+
+```text
+-- retention قبل از index جزئی: Bitmap Index Scan + Sort
+Limit ... rows=500 actual time=13.011..13.104
+  -> Sort ... Sort Method: top-N heapsort Memory: 95kB
+       -> Bitmap Heap Scan on jobs ... rows=11569
+            -> Bitmap Index Scan on jobs_status_next_attempt_at_idx
+
+-- retention بعد از index جزئی
+Limit ... rows=500 actual time=0.062..0.294
+  -> Index Scan using jobs_retention_created_at_idx on jobs
+       Index Cond: (created_at < (now() - '30 days'::interval))
+       Execution Time: 0.362 ms
+
+-- dashboard
+Limit ... rows=20 actual time=0.058..0.073
+  -> Index Scan using jobs_user_id_created_at_idx on jobs
+       Index Cond: (user_id = '...'::uuid)
+       Execution Time: 0.114 ms
+```
+
+### خطا و log
+
+- `sweepOnce` خطای DB را برای تست/فراخوانی مستقیم propagate می‌کند.
+- `handleInterval` خطا را catch می‌کند و app را crash نمی‌کند؛ فقط یک log امن می‌نویسد: `retention_sweep_failed errorName=<name> durationMs=<n>`.
+- اجرای موفق log زیر را می‌نویسد: `retention_sweep deletedJobs=<n> batches=<n> durationMs=<n> cutoff=<ISO>`.
+- هیچ user ID، payload، email یا secret در این logها نوشته نمی‌شود.
+
+## ۱۶. Security review، audit و incident امنیتی (T65)
+
+گزارش کامل و شواهد: [`../reports/SAAS_SECURITY_REVIEW_FA.md`](../reports/SAAS_SECURITY_REVIEW_FA.md). این بخش فقط cadence و دستورهای عملیاتی امن را نگه می‌دارد.
+
+### Cadence پیشنهادی
+
+| بازه | کار |
+|---|---|
+| هر PR | پس از افزودن remote: اجرای workflow `CI` و سبز شدن check `ci-success`؛ جزئیات در [`SAAS_CI_FA.md`](SAAS_CI_FA.md) |
+| هر deploy | `docker compose config --quiet`، health، بررسی portها و headerها؛ اگر dependency تغییر کرده، audit دوباره |
+| ماهانه | `npm --prefix apps/api audit --omit=dev` و `npm --prefix apps/web audit --omit=dev`؛ بررسی لاگ‌های خطای 5xx و 429 |
+| هر فصل | بازبینی API keyهای فعال، rotate `JWT_ACCESS_SECRET`، revoke refresh tokenهای قدیمی، restore-test، بررسی cert و dependency update |
+| هر incident | revoke فوری credential، rotate secret مرتبط، بررسی log با `requestId`/`jobId`، ثبت زمان/دامنه/اقدام |
+
+- فقط runtime High/Critical blocker است؛ dev dependencyهای Moderate/Low برای اطلاع ثبت می‌شوند. `npm audit fix --force` بدون تست کامل ممنوع است.
+- `pip-audit` اختیاری است و در این host نصب نبود؛ اگر نصب شد، `python3 -m pip_audit -r requirements.txt` و `-r requirements-worker.txt` را جداگانه ثبت کنید.
+- اسکن image با Trivy/Snyk و image signing در T65 الزامی نیست و اگر ابزار نصب نبود، «اجرا نشد» ثبت می‌شود؛ PASS فرض نکنید.
+
+### بررسی سریع امنیتی
+
+```bash
+# فقط nginx باید published port داشته باشد
+docker compose --env-file infra/.env -f infra/compose.yml ps --format 'table {{.Service}}\t{{.Ports}}'
+for svc in api web worker postgres redis; do
+  docker inspect "signalo-$svc-1" --format '{{.Name}} {{json .HostConfig.PortBindings}}'
+done
+
+# non-root و read-only بودن worker
+for svc in api web worker; do
+  docker compose --env-file infra/.env -f infra/compose.yml exec -T "$svc" id -u
+done
+docker inspect signalo-worker-1 --format 'read_only={{.HostConfig.ReadonlyRootfs}} tmpfs={{json .HostConfig.Tmpfs}} security={{json .HostConfig.SecurityOpt}}'
+
+# headerهای بیرونی و CORS بسته
+curl -k -sSI https://localhost/ | grep -Ei 'strict-transport-security|x-content-type-options|x-frame-options|referrer-policy|permissions-policy|^server:'
+curl -k -sSI https://localhost/api/health | grep -Ei 'cache-control|content-security-policy|x-powered-by'
+curl -k -sS -D - -o /dev/null -H 'Origin: https://untrusted.example' https://localhost/api/health | grep -i access-control || echo 'CORS closed'
+
+# cookie فقط از مسیر register/login؛ مقدار آن را چاپ نکنید
+curl -k -sS -o /dev/null -D - -H 'Content-Type: application/json' \
+  --data '{"email":"security-check@example.com","password":"<test-password>"}' \
+  https://localhost/api/auth/register | grep -i '^set-cookie:' | sed -E 's/(signalo_refresh=)[^;]+/\1<redacted>/'
+```
+
+انتظار: `uid` غیر صفر، `read_only=true` برای worker، فقط nginx با `80/443`، HSTS/nosniff/DENY/Referrer/Permissions روی HTTPS، `cache-control: no-store` روی API، نبود `x-powered-by` و `access-control-allow-origin`، و cookie با `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. در محیط production سرویس API باید `NODE_ENV=production` داشته باشد؛ Compose این مقدار را صریح ست می‌کند.
+
+### Incident: لو رفتن token یا API key
+
+1. **API key:** با JWT یک session معتبر، key مشکوک را revoke کنید:
+   ```bash
+   curl -X DELETE -H "Authorization: Bearer $ACCESS_TOKEN" \
+     https://localhost/api/api-keys/<api-key-id>
+   ```
+   اگر JWT در دسترس نیست، در DB فقط با تأیید incident owner: `UPDATE api_keys SET revoked_at = now() WHERE revoked_at IS NULL AND prefix = '<prefix>';`
+2. **refresh token / session:** همه‌ی refresh tokenهای کاربر یا کل سیستم را revoke کنید:
+   ```sql
+   UPDATE refresh_tokens SET revoked_at = now() WHERE revoked_at IS NULL;
+   ```
+   سپس `JWT_ACCESS_SECRET` را rotate کنید تا access tokenهای فعلی حداکثر تا TTL کوتاه بی‌اعتبار شوند. access token عمداً stateless است و تا انقضا قابل revoke نیست.
+3. **secret infrastructure:** طبق بخش ۱۱ `POSTGRES_PASSWORD`، `REDIS_PASSWORD` یا TLS cert را rotate کنید. بعد از هر rotate health و login/forecast ساده را تست کنید.
+4. **بررسی log:** با `requestId` و `jobId`، بازه‌ی incident را در API/worker/nginx بررسی کنید. هیچ token، cookie، key، password یا payload حساس را در ticket کپی نکنید.
+5. **ثبت incident:** زمان شروع/کشف، منبع، credentialهای revoke‌شده، secretهای rotate‌شده، داده‌ی در معرض خطر و اقدامات بعدی را ثبت کنید. اگر داده‌ی کاربر در خطر است، تصمیم اطلاع‌رسانی را با owner بگیرید.
+
+## ۱۷. CI و security gate (T66)
+
+راهنمای کامل CI، jobها، cache/artifact، branch protection و محدودیت remote: [`SAAS_CI_FA.md`](SAAS_CI_FA.md). فایل workflow: [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+
+- jobهای مستقل: `python` (legacy/SaaS/contract)، `python-integration` (Redis واقعی)، `api` (Postgres/Redis + migrate/seed/auth e2e)، `web`، `audit` و `e2e` (Playwright + Compose). aggregator نهایی `ci-success` است.
+- `audit` فقط runtime dependencyهای High/Critical را gate می‌کند؛ Moderateهای dev مطابق T65 فقط informational هستند.
+- secret scan سبک روی فایل‌های tracked، private key header و کلید کامل `sgk_<prefix>_<secret>` را پیدا می‌کند و فقط نام فایل را چاپ می‌کند.
+- هیچ secret یا `infra/.env` در workflow نیست؛ `infra/.env` فقط داخل runner E2E ساخته می‌شود و artifact آپلود نمی‌شود.
+- **وضعیت فعلی:** repo remote ندارد و T66 در حالت **Prepared / External verification blocked** است. GitHub Actions و branch protection واقعی اجرا/تأیید نشده‌اند. پس از افزودن remote و سبز شدن اولین PR، check `ci-success` را required کنید.
+- **هشدار:** فعال‌سازی «Require a pull request before merging» commit مستقیم روی `main` را مسدود می‌کند؛ این تصمیم باید توسط مالک repo گرفته شود.
+
+معادل محلی سریع:
+
+```bash
+make test-all
+make test-db-up && make migrate-test && make test-api-auth && make test-db-down
+make test-e2e
+npm --prefix apps/api audit --omit=dev --audit-level=high
+npm --prefix apps/web audit --omit=dev --audit-level=high
+```
+
+## ۱۸. OpenAPI/Swagger (T67)
+
+OpenAPI در production پیش‌فرض **خاموش** است (`ENABLE_SWAGGER=false` در `infra/.env.example`). برای فعال‌سازی فقط در محیط قابل‌اعتماد یا برای onboarding مصرف‌کننده:
+
+```bash
+# در infra/.env
+ENABLE_SWAGGER=true
+
+docker compose --env-file infra/.env -f infra/compose.yml up -d --force-recreate api
+curl -k -fsS https://localhost/api/docs-json > /dev/null
+curl -k -fsS https://localhost/api/docs > /dev/null
+```
+
+برای غیرفعال کردن، مقدار را `false` کنید و دوباره API را recreate کنید؛ سپس هر دو مسیر باید `404` بدهند:
+
+```bash
+curl -k -o /dev/null -s -w '%{http_code}\n' https://localhost/api/docs
+curl -k -o /dev/null -s -w '%{http_code}\n' https://localhost/api/docs-json
+```
+
+- **هشدار:** routeهای docs با `SwaggerModule` خارج از guardهای Nest سرو می‌شوند. در حالت فعال، UI و JSON **عمومی** هستند و به JWT/API Key نیاز ندارند. این را در production فقط با تصمیم صریح فعال کنید و در صورت امکان دسترسی را در nginx یا شبکه محدود کنید.
+- OpenAPI از DTOها/controllerها تولید می‌شود و `contracts/v1` منبع حقیقت است؛ تست drift در `npm --prefix apps/api run test:e2e` اجرا می‌شود.
+- هیچ secret، token یا endpoint داخلی در spec نیست؛ با این حال JSON تولیدشده را قبل از انتشار عمومی بررسی کنید.
+- راهنمای مصرف‌کننده و مثال‌ها: [`SAAS_API_FA.md`](SAAS_API_FA.md).
+
+## ۱۹. خارج از scope
+
+- HA، replica، failover و multi-region
+- autoscaling و scale افقی API (تا P2 ممنوع)
+- PITR، WAL archiving و backup transaction log
+- backup/restore Redis و stream‌ها
+- backup رمزنگاری‌شده‌ی خودکار یا upload به object storage به‌عنوان بخشی از این repo
+- certbot/renewal خودکار
+- Prometheus/Grafana/ELK/Sentry و alerting سنگین
+- Swagger UI سفارشی سنگین، theme یا CSP جداگانه
+
+## ۲۰. پروفایل، ادمین و SMTP
+
+### ساخت و مدیریت ادمین
+
+```bash
+make admin-grant EMAIL=admin@example.com
+make admin-list
+make admin-revoke EMAIL=admin@example.com
+```
+
+- کاربر باید از قبل ثبت‌نام کرده باشد.
+- آخرین ادمین فعال قابل revoke نیست.
+- demote/disable ادمین از پنل هم فوری اثر می‌کند؛ `RolesGuard` نقش را از DB می‌خواند.
+
+### SMTP
+
+- `MAIL_MODE=disabled` فقط برای محیطی است که ایمیل نمی‌خواهد؛ endpointهای verification/reset با `503 EMAIL_NOT_CONFIGURED` پاسخ می‌دهند.
+- `MAIL_MODE=log` فقط local؛ پیام‌ها در `MAIL_OUTBOX_DIR` با mode 600 نوشته می‌شوند. در production ممنوع است.
+- production باید `MAIL_MODE=smtp` با `SMTP_HOST/PORT/SECURE/USER/PASSWORD/MAIL_FROM` باشد.
+- شکست ارسال ایمیل در register نباید حساب را rollback کند؛ در forgot/reset پاسخ عمومی 202 حفظ می‌شود. توکن یا لینک کامل هرگز در log چاپ نمی‌شود.
+- TTLها: verification ۲۴ ساعت، email change ۱ ساعت، password reset ۱ ساعت؛ همه single-use و hash‌شده.
+
+### پشتیبانی کاربر
+
+- برای قفل حساب از `/admin/users/[id]` → disable استفاده کنید؛ JwtAuthGuard وضعیت حساب را در هر درخواست از DB می‌خواند، بنابراین refresh/API key/job و access token جاری فوراً بسته می‌شوند.
+- resend verification و trigger reset رمز، رمز یا توکن را به ادمین نشان نمی‌دهد.
+- revoke همه نشست‌ها یا همه API keyهای کاربر از تب امنیت همان صفحه انجام می‌شود.
+- درخواست حذف حساب را می‌توانید از همان صفحه لغو کنید؛ این کار حساب را دوباره فعال می‌کند.
+- refund فقط ثبت داخلی است؛ بازپرداخت واقعی باید در پنل زرین‌پال/فرایند مالی انجام شود.
+
+### تغییر رفتار seed
+
+`apps/api/prisma/seed.sql` دیگر پلن‌های موجود را overwrite نمی‌کند. از این نسخه:
+- DB منبع حقیقت پلن‌هاست.
+- تغییر قیمت/سهمیه از `/admin/plans` انجام می‌شود.
+- روی DB خالی، seed همان `free` و `pro` اولیه را می‌سازد.
+- اگر عمداً می‌خواهید پلن‌ها را به مقدار اولیه برگردانید، این کار را دستی و پس از backup انجام دهید.

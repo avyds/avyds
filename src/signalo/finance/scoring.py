@@ -1,0 +1,2 @@
+def confidence(data_quality,source_agreement,historical_stability,user_fit,signal_agreement):
+ value=round(100*(.25*data_quality+.20*source_agreement+.20*historical_stability+.20*user_fit+.15*signal_agreement)); return {"overall":value,"data_quality":round(100*data_quality),"source_agreement":round(100*source_agreement),"historical_stability":round(100*historical_stability),"user_fit":round(100*user_fit),"signal_agreement":round(100*signal_agreement),"mode":"conservative" if value<50 else "standard"}

@@ -1,0 +1,1 @@
+def geopolitical_snapshot(): return {"geopolitical_risk_score":None,"status":"unknown","factors":["war","sanctions","military_escalation","shipping_disruption","oil_supply_risk","regional_instability","diplomatic_negotiations"]}

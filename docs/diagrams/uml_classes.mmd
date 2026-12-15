@@ -1,0 +1,37 @@
+classDiagram
+ class CandleCrawler {
+  +get_crypto_klines(symbol, interval, total_candles)
+  +get_yahoo_klines(symbol, interval, total_candles)
+  +get_klines(market, symbol, interval, total_candles)
+  +save_to_csv(df, path)
+ }
+ class MarketParser {
+  +load()
+  +technical(output)
+  +fundamental(output)
+  +candle_patterns(output)
+  +build_all(directory)
+ }
+ class MarketNewsAnalyzer {
+  +fetch_news(asset, market, limit_per_feed)
+  +market_mood(asset, market)
+  +score(asset, market)
+ }
+ class IndicatorPredictor {
+  +predict(raw, method)
+ }
+ class ForecastEngine {
+  +technical(method)
+  +fundamental(method)
+  +candle_pattern(method)
+  +all(methods, analyses)
+ }
+ class FastAPIApp {
+  +GET health
+  +POST predict
+ }
+ CandleCrawler --> MarketParser
+ MarketParser --> ForecastEngine
+ MarketNewsAnalyzer --> ForecastEngine
+ IndicatorPredictor --> ForecastEngine
+ FastAPIApp --> ForecastEngine
