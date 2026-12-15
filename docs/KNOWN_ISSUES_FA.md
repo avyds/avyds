@@ -39,10 +39,11 @@ Prisma خودش effect امن‌تری آورد، override حذف شود).
 
 ### ۴. محیط ممیزی بدون Docker؛ چند gate اجرا نشدند
 
-در محیط این ممیزی Docker/make در دسترس نبود، پس این موارد **تأییدنشده**‌اند (نه پاس، نه FAIL):
-`make test-api-auth` و migration/seed روی Postgres واقعی، `pytest -m integration` روی Redis واقعی،
-`make test-e2e` (Playwright روی Compose)، `make verify-db` و backup/restore واقعی.
-این‌ها در CI روی GitHub اجرا می‌شوند؛ نتیجه PR روی آن‌ها شاهد است.
+در محیط این ممیزی Docker/make در دسترس نبود، پس این موارد مستقیماً **تأییدنشده**‌ند (نه پاس، نه FAIL)
+و در CI روی GitHub اجرا شدند. دو نقص واقعی هم در مسیر CI پیدا و در همین branch رفع شد:
+(الف) انتظار کهنه `includeLlm` در `jobs.e2e-spec`، و (ب) فایل `infra/.env.example` که به‌خاطر
+الگوی `.env.*` در `.gitignore` هرگز وارد git نشده بود و `make env` را در checkout تازه
+می‌شکست — negation ‏`!.env.example` اضافه و فایل (فقط placeholder) track شد.
 
 ## P3 — بهبود و نگهداری
 
