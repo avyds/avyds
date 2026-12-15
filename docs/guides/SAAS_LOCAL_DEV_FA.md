@@ -1022,7 +1022,7 @@ WEB_PUBLIC_URL=https://localhost
 
 - `apps/api/src/modules/payments/zarinpal-payment.provider.spec.ts`: شکل request/verify، IRT، کدهای 100/101، خطای امن provider.
 - `apps/api/src/modules/payments/payments.service.spec.ts`: checkout، idempotency، NOK، verify ناموفق و فعال‌سازی تک‌باره.
-- `apps/api/test/payments.e2e-spec.ts` با provider جعلی و Postgres واقعی: checkout، callback، رسید، replay و عدم فعال‌سازی در لغو.
+- `apps/api/test/payments.e2e-spec.ts` با provider جعلی و Postgres واقعی: checkout، callback، رسید، replay، callbackهای موازی هم‌زمان روی یک Authority (تمدید دقیقاً یک‌باره؛ فعال‌سازی با `SELECT ... FOR UPDATE` روی ردیف payment سریال می‌شود) و عدم فعال‌سازی در لغو.
 - `npm --prefix apps/web run test` پیام‌های callback، قیمت تومانی و checkout صفحه پلن‌ها را پوشش می‌دهد.
 
 ## ۳۱. پروفایل، ادمین و ایمیل (نسخه جدید)

@@ -279,6 +279,80 @@ describe('Zarinpal payments (e2e, real Postgres)', () => {
     );
   });
 
+  it('extends the period exactly once under five parallel callbacks for one Authority', async () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const checkoutResponse = await checkout();
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { id: checkoutResponse.body.payment.id as string },
+    });
+
+    const before = Date.now();
+    const callbacks = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        request(app.getHttpServer())
+          .get('/api/payments/callback')
+          .query({ Authority: payment.authority, Status: 'OK' }),
+      ),
+    );
+
+    for (const callback of callbacks) {
+      expect(callback.status).toBe(302);
+      expect(callback.headers.location).toContain('payment=success');
+    }
+
+    const active = await prisma.subscription.findMany({
+      where: { userId, status: SubscriptionStatus.ACTIVE },
+    });
+    expect(active).toHaveLength(1);
+    expect(active[0]?.planId).toBe('pro');
+
+    // One payment grants one 30-day period: without per-payment
+    // serialization each concurrent callback would add another 30 days.
+    const firstEnd = active[0]?.currentPeriodEnd.getTime() ?? 0;
+    expect(firstEnd).toBeGreaterThan(before + 29 * DAY_MS);
+    expect(firstEnd).toBeLessThan(before + 31 * DAY_MS);
+
+    const paid = await prisma.payment.findUniqueOrThrow({
+      where: { id: payment.id },
+    });
+    expect(paid.status).toBe(PaymentStatus.PAID);
+    expect(paid.subscriptionId).toBe(active[0]?.id);
+
+    // A sequential replay still succeeds without re-extending.
+    const replay = await request(app.getHttpServer())
+      .get('/api/payments/callback')
+      .query({ Authority: payment.authority, Status: 'OK' });
+
+    expect(replay.status).toBe(302);
+    expect(replay.headers.location).toContain('payment=success');
+
+    const afterReplay = await prisma.subscription.findFirstOrThrow({
+      where: { userId, status: SubscriptionStatus.ACTIVE },
+    });
+    expect(afterReplay.currentPeriodEnd.getTime()).toBe(firstEnd);
+
+    // A second, distinct payment for the same plan extends again by 30 days.
+    const renewalCheckout = await checkout();
+    const renewalPayment = await prisma.payment.findUniqueOrThrow({
+      where: { id: renewalCheckout.body.payment.id as string },
+    });
+
+    await request(app.getHttpServer())
+      .get('/api/payments/callback')
+      .query({ Authority: renewalPayment.authority, Status: 'OK' });
+
+    const renewed = await prisma.subscription.findFirstOrThrow({
+      where: { userId, status: SubscriptionStatus.ACTIVE },
+    });
+    expect(renewed.id).toBe(active[0]?.id);
+    expect(renewed.currentPeriodEnd.getTime()).toBeGreaterThanOrEqual(
+      firstEnd + 29 * DAY_MS,
+    );
+    expect(renewed.currentPeriodEnd.getTime()).toBeLessThanOrEqual(
+      firstEnd + 31 * DAY_MS,
+    );
+  });
+
   it('marks a NOK callback canceled without activating a plan', async () => {
     const checkoutResponse = await checkout();
     const payment = await prisma.payment.findUniqueOrThrow({
