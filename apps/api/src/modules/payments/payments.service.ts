@@ -316,11 +316,22 @@ export class PaymentsService {
 
   /**
    * Activates or renews the plan for an already-PAID payment and links the
-   * subscription back to the payment. Idempotent: a payment that already has a
-   * subscription is returned without extending the period again.
+   * subscription back to the payment. Idempotent and serialized per payment
+   * via a row lock: a payment that already has a subscription is returned
+   * without extending the period again, even under concurrent callbacks.
    */
   private async activatePaidPayment(paymentId: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      // Serialize activation per payment: concurrent callbacks for the same
+      // Authority block here until the first transaction commits, then
+      // re-read subscriptionId under the lock and return without extending
+      // the period a second time. Lock order is payment -> plan (the plan
+      // row is locked inside activatePaidPlanInTransaction); no other path
+      // locks a plan before its payment, so this order cannot deadlock.
+      await tx.$queryRaw`
+        SELECT id FROM "payments" WHERE id = ${paymentId}::uuid FOR UPDATE
+      `;
+
       const payment = await tx.payment.findUnique({
         where: { id: paymentId },
         select: {

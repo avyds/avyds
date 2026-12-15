@@ -54,6 +54,7 @@ function makePayment(overrides: Partial<Payment> = {}): Payment {
 }
 
 interface TxMock {
+  $queryRaw: jest.Mock;
   payment: {
     updateMany: jest.Mock;
     update: jest.Mock;
@@ -111,6 +112,7 @@ describe('PaymentsService', () => {
 
   beforeEach(() => {
     tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: PAYMENT_ID }]),
       payment: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         update: jest.fn().mockResolvedValue({}),
@@ -488,6 +490,225 @@ describe('PaymentsService', () => {
       expect(
         subscriptionsService.activatePaidPlanInTransaction,
       ).not.toHaveBeenCalled();
+      // Activation re-reads the payment only after taking its row lock, so
+      // the loser of the race observes the winner's subscriptionId.
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.payment.findUnique.mock.invocationCallOrder.at(-1) ?? 0,
+      );
+    });
+
+    it('locks the payment row before activating a PAID payment that was never linked', async () => {
+      prisma.payment.findUnique.mockResolvedValue(
+        makePayment({
+          status: PaymentStatus.PAID,
+          refId: '201',
+          subscriptionId: null,
+        }),
+      );
+
+      await expect(service.handleCallback(AUTHORITY, 'OK')).resolves.toEqual({
+        outcome: 'success',
+        refId: '201',
+      });
+
+      expect(provider.verify).not.toHaveBeenCalled();
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+
+      const [strings, ...values] = tx.$queryRaw.mock.calls[0] as [
+        TemplateStringsArray,
+        ...unknown[],
+      ];
+      expect(strings.join('')).toContain('"payments"');
+      expect(strings.join('')).toContain('FOR UPDATE');
+      expect(values).toEqual([PAYMENT_ID]);
+      expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.payment.findUnique.mock.invocationCallOrder[0] ?? 0,
+      );
+      expect(
+        subscriptionsService.activatePaidPlanInTransaction,
+      ).toHaveBeenCalledTimes(1);
+      expect(tx.payment.update).toHaveBeenCalledWith({
+        where: { id: PAYMENT_ID },
+        data: { subscriptionId: 'subscription-1' },
+      });
+    });
+
+    it('extends exactly once under five parallel callbacks and again for a second payment', async () => {
+      // Stateful fake: the payment row is shared mutable state and the
+      // activation transaction's SELECT ... FOR UPDATE is a FIFO mutex, so
+      // a concurrent loser only re-reads subscriptionId after the winner
+      // commits — exactly like Postgres row locking. Without the lock in
+      // activatePaidPayment, all five callbacks would read null and each
+      // would call activatePaidPlanInTransaction.
+      const state = {
+        status: PaymentStatus.PENDING as PaymentStatus,
+        subscriptionId: null as string | null,
+        refId: null as string | null,
+      };
+      let nextSubscriptionId = 'subscription-1';
+      let lockAcquisitions = 0;
+
+      let lockTail: Promise<void> = Promise.resolve();
+      const acquirePaymentLock = (): Promise<() => void> => {
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const acquired = lockTail.then(() => release);
+        lockTail = lockTail.then(() => held);
+        return acquired;
+      };
+
+      const makeTx = (): { tx: TxMock; releaseLock: () => void } => {
+        let releaseLock: (() => void) | null = null;
+        const tx: TxMock = {
+          $queryRaw: jest.fn(async () => {
+            lockAcquisitions += 1;
+            releaseLock = await acquirePaymentLock();
+            return [{ id: PAYMENT_ID }];
+          }),
+          payment: {
+            updateMany: jest.fn(
+              (args: {
+                where: {
+                  status?: PaymentStatus | { in: PaymentStatus[] };
+                };
+                data: {
+                  status?: PaymentStatus;
+                  refId?: string | null;
+                };
+              }) => {
+                const wanted = args.where.status;
+                const allowed = wanted
+                  ? typeof wanted === 'object'
+                    ? wanted.in
+                    : [wanted]
+                  : undefined;
+
+                if (allowed?.includes(state.status)) {
+                  if (args.data.status) {
+                    state.status = args.data.status;
+                  }
+                  if ('refId' in args.data) {
+                    state.refId = args.data.refId ?? null;
+                  }
+                  return Promise.resolve({ count: 1 });
+                }
+
+                return Promise.resolve({ count: 0 });
+              },
+            ),
+            update: jest.fn((args: { data: { subscriptionId?: string } }) => {
+              if (args.data.subscriptionId) {
+                state.subscriptionId = args.data.subscriptionId;
+              }
+              return Promise.resolve({});
+            }),
+            findUnique: jest.fn(() =>
+              Promise.resolve({
+                id: PAYMENT_ID,
+                userId: USER_ID,
+                planId: 'pro',
+                status: state.status,
+                subscriptionId: state.subscriptionId,
+                refId: state.refId,
+              }),
+            ),
+          },
+          subscription: {
+            findUnique: jest.fn(() =>
+              Promise.resolve(
+                state.subscriptionId ? { id: state.subscriptionId } : null,
+              ),
+            ),
+          },
+        };
+
+        return {
+          tx,
+          releaseLock: () => {
+            releaseLock?.();
+            releaseLock = null;
+          },
+        };
+      };
+
+      prisma.$transaction.mockImplementation(
+        async (callback: (client: TxMock) => unknown) => {
+          const { tx: fakeTx, releaseLock } = makeTx();
+
+          try {
+            return await callback(fakeTx);
+          } finally {
+            releaseLock();
+          }
+        },
+      );
+      prisma.payment.findUnique.mockImplementation(() =>
+        Promise.resolve({
+          ...makePayment(),
+          status: state.status,
+          subscriptionId: state.subscriptionId,
+          refId: state.refId,
+        }),
+      );
+      // Code 101 (already verified) is treated as success by the provider.
+      provider.verify.mockResolvedValue({
+        ok: true,
+        code: 101,
+        refId: '201',
+      });
+      subscriptionsService.activatePaidPlanInTransaction.mockImplementation(
+        async () => {
+          // Widen the race window: without the payment row lock, every
+          // concurrent callback would pass the subscriptionId check.
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return { id: nextSubscriptionId };
+        },
+      );
+
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          service.handleCallback(AUTHORITY, 'OK'),
+        ),
+      );
+
+      expect(results).toEqual(
+        Array.from({ length: 5 }, () => ({
+          outcome: 'success',
+          refId: '201',
+        })),
+      );
+      expect(
+        subscriptionsService.activatePaidPlanInTransaction,
+      ).toHaveBeenCalledTimes(1);
+      expect(lockAcquisitions).toBe(5);
+      expect(state.subscriptionId).toBe('subscription-1');
+
+      // Sequential replay still succeeds without re-extending.
+      await expect(service.handleCallback(AUTHORITY, 'OK')).resolves.toEqual({
+        outcome: 'success',
+        refId: '201',
+      });
+      expect(
+        subscriptionsService.activatePaidPlanInTransaction,
+      ).toHaveBeenCalledTimes(1);
+
+      // A second, distinct payment for the same plan extends again.
+      state.status = PaymentStatus.PENDING;
+      state.subscriptionId = null;
+      state.refId = null;
+      nextSubscriptionId = 'subscription-2';
+
+      await expect(service.handleCallback(AUTHORITY, 'OK')).resolves.toEqual({
+        outcome: 'success',
+        refId: '201',
+      });
+      expect(
+        subscriptionsService.activatePaidPlanInTransaction,
+      ).toHaveBeenCalledTimes(2);
+      expect(state.subscriptionId).toBe('subscription-2');
     });
 
     it('does not resurrect a CANCELED payment from an OK replay', async () => {
