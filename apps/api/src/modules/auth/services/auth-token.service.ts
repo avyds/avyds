@@ -132,15 +132,59 @@ export class AuthTokenService {
   /**
    * Best-effort cleanup of expired rows. Retained used tokens are useful for a
    * short audit window, then removed by the daily auth maintenance sweeper.
+   * The cutoff is fixed at 7 days: rows whose expiresAt or usedAt is older
+   * than that are stale. When batchSize/maxBatches are given (the daily
+   * AuthRetentionSweeper always passes them), deletes run in bounded batches
+   * of selected ids with the stale predicate re-checked on delete, mirroring
+   * JobsRetentionSweeper; without options the historical single deleteMany
+   * behaviour is preserved.
    */
-  async deleteStale(now = new Date()): Promise<number> {
+  async deleteStale(
+    now = new Date(),
+    options: { batchSize?: number; maxBatches?: number } = {},
+  ): Promise<number> {
     const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const result = await this.prisma.authToken.deleteMany({
-      where: {
-        OR: [{ expiresAt: { lt: cutoff } }, { usedAt: { lt: cutoff } }],
-      },
-    });
+    const where: Prisma.AuthTokenWhereInput = {
+      OR: [{ expiresAt: { lt: cutoff } }, { usedAt: { lt: cutoff } }],
+    };
 
-    return result.count;
+    if (options.batchSize === undefined || options.maxBatches === undefined) {
+      const result = await this.prisma.authToken.deleteMany({ where });
+
+      return result.count;
+    }
+
+    const { batchSize, maxBatches } = options;
+    let deleted = 0;
+    let batches = 0;
+
+    while (batches < maxBatches) {
+      const rows = await this.prisma.authToken.findMany({
+        where,
+        select: { id: true },
+        orderBy: { createdAt: 'asc' },
+        take: batchSize,
+      });
+
+      if (rows.length === 0) {
+        break;
+      }
+
+      batches += 1;
+
+      const result = await this.prisma.authToken.deleteMany({
+        where: { id: { in: rows.map((row) => row.id) }, ...where },
+      });
+
+      deleted += result.count;
+
+      // A concurrent writer changed at least one selected row. Stop instead
+      // of spinning on the same rows; the next daily run picks up the rest.
+      if (result.count < rows.length) {
+        break;
+      }
+    }
+
+    return deleted;
   }
 }

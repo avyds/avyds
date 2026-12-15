@@ -49,6 +49,10 @@ describe('validateEnv', () => {
       FORECAST_RETENTION_DAYS: 30,
       FORECAST_RETENTION_BATCH_SIZE: 500,
       FORECAST_RETENTION_MAX_BATCHES: 20,
+      AUTH_RETENTION_ENABLED: true,
+      AUTH_RETENTION_BATCH_SIZE: 500,
+      AUTH_RETENTION_MAX_BATCHES: 20,
+      REFRESH_TOKEN_RETENTION_DAYS: 30,
       THROTTLE_ENABLED: true,
       ENABLE_SWAGGER: false,
       MAIL_MODE: 'disabled',
@@ -134,6 +138,10 @@ describe('validateEnv', () => {
       FORECAST_RETENTION_DAYS: 30,
       FORECAST_RETENTION_BATCH_SIZE: 500,
       FORECAST_RETENTION_MAX_BATCHES: 20,
+      AUTH_RETENTION_ENABLED: true,
+      AUTH_RETENTION_BATCH_SIZE: 500,
+      AUTH_RETENTION_MAX_BATCHES: 20,
+      REFRESH_TOKEN_RETENTION_DAYS: 30,
       THROTTLE_ENABLED: true,
       ENABLE_SWAGGER: true,
       MAIL_MODE: 'disabled',
@@ -579,6 +587,10 @@ describe('validateEnv', () => {
       FORECAST_RETENTION_DAYS: 30,
       FORECAST_RETENTION_BATCH_SIZE: 500,
       FORECAST_RETENTION_MAX_BATCHES: 20,
+      AUTH_RETENTION_ENABLED: true,
+      AUTH_RETENTION_BATCH_SIZE: 500,
+      AUTH_RETENTION_MAX_BATCHES: 20,
+      REFRESH_TOKEN_RETENTION_DAYS: 30,
     });
 
     expect(
@@ -635,6 +647,72 @@ describe('validateEnv', () => {
         validateEnv({ ...VALID_ENV, FORECAST_RETENTION_MAX_BATCHES: value }),
       ).toThrow(
         'FORECAST_RETENTION_MAX_BATCHES must be an integer between 1 and 1000',
+      );
+    },
+  );
+
+  it('defaults auth retention settings and accepts explicit values', () => {
+    expect(validateEnv({ ...VALID_ENV })).toMatchObject({
+      AUTH_RETENTION_ENABLED: true,
+      AUTH_RETENTION_BATCH_SIZE: 500,
+      AUTH_RETENTION_MAX_BATCHES: 20,
+      REFRESH_TOKEN_RETENTION_DAYS: 30,
+    });
+
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        AUTH_RETENTION_ENABLED: 'false',
+        AUTH_RETENTION_BATCH_SIZE: '1',
+        AUTH_RETENTION_MAX_BATCHES: '1000',
+        REFRESH_TOKEN_RETENTION_DAYS: '3650',
+      }),
+    ).toMatchObject({
+      AUTH_RETENTION_ENABLED: false,
+      AUTH_RETENTION_BATCH_SIZE: 1,
+      AUTH_RETENTION_MAX_BATCHES: 1000,
+      REFRESH_TOKEN_RETENTION_DAYS: 3650,
+    });
+  });
+
+  it.each(['yes', '1', 'TRUE', 'enabled'])(
+    'fails for invalid AUTH_RETENTION_ENABLED: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, AUTH_RETENTION_ENABLED: value }),
+      ).toThrow('AUTH_RETENTION_ENABLED must be true or false');
+    },
+  );
+
+  it.each(['0', '5001', 'abc', '2.5'])(
+    'fails for invalid AUTH_RETENTION_BATCH_SIZE: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, AUTH_RETENTION_BATCH_SIZE: value }),
+      ).toThrow(
+        'AUTH_RETENTION_BATCH_SIZE must be an integer between 1 and 5000',
+      );
+    },
+  );
+
+  it.each(['0', '1001', 'abc', '2.5'])(
+    'fails for invalid AUTH_RETENTION_MAX_BATCHES: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, AUTH_RETENTION_MAX_BATCHES: value }),
+      ).toThrow(
+        'AUTH_RETENTION_MAX_BATCHES must be an integer between 1 and 1000',
+      );
+    },
+  );
+
+  it.each(['0', '3651', 'abc', '2.5'])(
+    'fails for invalid REFRESH_TOKEN_RETENTION_DAYS: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, REFRESH_TOKEN_RETENTION_DAYS: value }),
+      ).toThrow(
+        'REFRESH_TOKEN_RETENTION_DAYS must be an integer between 1 and 3650',
       );
     },
   );

@@ -40,6 +40,13 @@ const DEFAULT_FORECAST_RETENTION_ENABLED = true;
 const DEFAULT_FORECAST_RETENTION_DAYS = 30;
 const DEFAULT_FORECAST_RETENTION_BATCH_SIZE = 500;
 const DEFAULT_FORECAST_RETENTION_MAX_BATCHES = 20;
+const DEFAULT_AUTH_RETENTION_ENABLED = true;
+const DEFAULT_AUTH_RETENTION_BATCH_SIZE = 500;
+const DEFAULT_AUTH_RETENTION_MAX_BATCHES = 20;
+// 30d equals the default REFRESH_TOKEN_TTL_DAYS: a revoked refresh token is
+// retained for at least its full would-be validity window after revocation,
+// so future reuse detection (#34) can spot replay of a rotated token.
+const DEFAULT_REFRESH_TOKEN_RETENTION_DAYS = 30;
 const DEFAULT_THROTTLE_ENABLED = true;
 const DEFAULT_ENABLE_SWAGGER = false;
 const DEFAULT_MAIL_MODE: MailMode = 'disabled';
@@ -92,6 +99,10 @@ export interface EnvConfig {
   FORECAST_RETENTION_DAYS: number;
   FORECAST_RETENTION_BATCH_SIZE: number;
   FORECAST_RETENTION_MAX_BATCHES: number;
+  AUTH_RETENTION_ENABLED: boolean;
+  AUTH_RETENTION_BATCH_SIZE: number;
+  AUTH_RETENTION_MAX_BATCHES: number;
+  REFRESH_TOKEN_RETENTION_DAYS: number;
   THROTTLE_ENABLED: boolean;
   ENABLE_SWAGGER: boolean;
   MAIL_MODE: MailMode;
@@ -733,6 +744,40 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     errors,
   );
 
+  const authRetentionEnabled = readStrictBoolean(
+    config,
+    'AUTH_RETENTION_ENABLED',
+    DEFAULT_AUTH_RETENTION_ENABLED,
+    errors,
+  );
+
+  const authRetentionBatchSize = readBoundedInteger(
+    config,
+    'AUTH_RETENTION_BATCH_SIZE',
+    DEFAULT_AUTH_RETENTION_BATCH_SIZE,
+    1,
+    5000,
+    errors,
+  );
+
+  const authRetentionMaxBatches = readBoundedInteger(
+    config,
+    'AUTH_RETENTION_MAX_BATCHES',
+    DEFAULT_AUTH_RETENTION_MAX_BATCHES,
+    1,
+    1000,
+    errors,
+  );
+
+  const refreshTokenRetentionDays = readBoundedInteger(
+    config,
+    'REFRESH_TOKEN_RETENTION_DAYS',
+    DEFAULT_REFRESH_TOKEN_RETENTION_DAYS,
+    1,
+    3650,
+    errors,
+  );
+
   if (errors.length > 0) {
     throw new Error(`Invalid environment configuration: ${errors.join('; ')}`);
   }
@@ -774,6 +819,10 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     FORECAST_RETENTION_DAYS: forecastRetentionDays,
     FORECAST_RETENTION_BATCH_SIZE: forecastRetentionBatchSize,
     FORECAST_RETENTION_MAX_BATCHES: forecastRetentionMaxBatches,
+    AUTH_RETENTION_ENABLED: authRetentionEnabled,
+    AUTH_RETENTION_BATCH_SIZE: authRetentionBatchSize,
+    AUTH_RETENTION_MAX_BATCHES: authRetentionMaxBatches,
+    REFRESH_TOKEN_RETENTION_DAYS: refreshTokenRetentionDays,
     THROTTLE_ENABLED: throttleEnabled,
     ENABLE_SWAGGER: enableSwagger,
     MAIL_MODE: mailMode,

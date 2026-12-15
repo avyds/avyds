@@ -550,6 +550,30 @@ FORECAST_RETENTION_MAX_BATCHES=20
 - jobهای `QUEUED` و `RUNNING` حتی اگر خیلی قدیمی باشند حذف نمی‌شوند؛ `JobsTimeoutSweeper` مستقل آن‌ها را `EXPIRED` می‌کند و در اجرای بعدی retention eligible می‌شوند.
 - اگر هنگام حذف، jobی به‌دلیل تغییر هم‌زمان وضعیت از شرط خارج شود، `deleteMany` آن را حذف نمی‌کند و sweep برای جلوگیری از loop متوقف می‌شود.
 
+### Retention توکن‌های احراز هویت (`AuthRetentionSweeper`، issue #14)
+
+`AuthRetentionSweeper` (ماژول auth) روزانه در **03:00 UTC** اجرا می‌شود و دقیقاً همان الگوی `JobsRetentionSweeper` را دارد: flag فعال‌سازی، batchهای محدود با سقف اجرا، لاگ امن (فقط نام خطا، بدون payload) و جلوگیری از هم‌پوشانی اجرا. حذف برگشت‌ناپذیر است؛ مثل job retention قبل از تغییر env یا اجرای دستی backup بگیرید.
+
+```text
+AUTH_RETENTION_ENABLED=true
+AUTH_RETENTION_BATCH_SIZE=500
+AUTH_RETENTION_MAX_BATCHES=20
+REFRESH_TOKEN_RETENTION_DAYS=30
+```
+
+| کلید | پیش‌فرض | بازه |
+|---|---|---|
+| `AUTH_RETENTION_ENABLED` | `true` | `true`/`false` |
+| `AUTH_RETENTION_BATCH_SIZE` | `500` | ۱ تا ۵۰۰۰ |
+| `AUTH_RETENTION_MAX_BATCHES` | `20` | ۱ تا ۱۰۰۰ |
+| `REFRESH_TOKEN_RETENTION_DAYS` | `30` | ۱ تا ۳۶۵۰ |
+
+- **AuthToken:** از `AuthTokenService.deleteStale()` موجود استفاده می‌شود؛ کات‌آف ثابت ۷ روزه روی `expires_at`/`used_at` است (ردیف‌های منقضی‌شده یا مصرف‌شده‌ی قدیمی‌تر از ۷ روز). سوییپر سقف batch را به آن پاس می‌دهد، پس حذف AuthToken هم bounded است.
+- **RefreshToken:** ردیف فقط وقتی حذف می‌شود که `revoked_at` آن قدیمی‌تر از `now - REFRESH_TOKEN_RETENTION_DAYS` باشد، یا هرگز revoke نشده باشد و `expires_at` آن قدیمی‌تر از همان cutoff باشد. سشن فعال (`revoked_at IS NULL` و `expires_at` در آینده) هرگز حذف نمی‌شود و توکنی که تازه revoke شده، حتی اگر `expires_at` خیلی قدیمی داشته باشد، تا پایان grace نگه داشته می‌شود.
+- **دلیل grace ‏۳۰ روزه:** پیش‌فرض `REFRESH_TOKEN_TTL_DAYS=30` است، پس توکن revoke‌شده دست‌کم به‌اندازه‌ی کل اعتبار بالقوه‌اش بعد از revoke نگه داشته می‌شود. این پنجره عمداً با تشخیص reuse آینده (issue #34) سازگار است: اگر حذف زودتر انجام می‌شد، replay توکن چرخیده دیگر قابل تشخیص نبود. اگر `REFRESH_TOKEN_TTL_DAYS` را بالا می‌برید، `REFRESH_TOKEN_RETENTION_DAYS` را پایین‌تر از آن نگذارید.
+- هر اجرا حداکثر `AUTH_RETENTION_MAX_BATCHES × AUTH_RETENTION_BATCH_SIZE` ردیف از هر جدول را در batchهای کنترل‌شده حذف می‌کند؛ batch بعدی فقط بعد از موفقیت batch قبلی انتخاب می‌شود و شرط حذف هنگام `deleteMany` دوباره بررسی می‌شود.
+- در تست‌های e2e مقدار `AUTH_RETENTION_ENABLED=false` در `setup-env.ts` و `setup-auth-env.ts` تنظیم شده تا cron هنگام تست اجرا نشود (مثل `FORECAST_RETENTION_ENABLED`). تست‌های واحد: `auth-retention.sweeper.spec.ts` و `auth-token.service.spec.ts`.
+
 ### بررسی وضعیت
 
 ```bash
