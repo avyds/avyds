@@ -123,16 +123,16 @@ prose نگهداری مستندات). `opencode.json` ساخته نشد چون �
 | e2e دیتابیس‌دار API | BLOCKED | نیازمند Postgres/Redis واقعی؛ در CI اجرا می‌شود |
 | ‏E2E مرورگر (Playwright روی Compose) | BLOCKED | نیازمند Docker؛ در CI اجرا می‌شود |
 | audit رانتایم Web ‏(high+) | PASS | ۰ آسیب‌پذیری |
-| audit رانتایم API ‏(high+) | FAIL (از قبل موجود) | ‏۴ high باقی (nodemailer/effect/prisma)؛ critical رفع شد — Issue ‏#1 |
+| audit رانتایم API ‏(high+) | PASS پس از اصلاح | ابتدا ۴ high ‏(nodemailer/effect/prisma) و ۱ critical ‏(cross-spawn)؛ هر پنج مورد در همین branch رفع شد (ارتقای nodemailer به ۱۰، override ‏effect به 3.22.6، bump ‏cross-spawn) و audit نهایی ۰ آسیب‌پذیری داد — Issue ‏#1 بسته شد |
 | اسکن secret فایل‌های tracked | PASS | بدون private key یا کلید `sgk_` کامل (مطابق الگوی CI) |
 | اجرای واقعی استک (compose/nginx/worker) | BLOCKED | Docker در محیط ممیزی موجود نبود؛ به‌هیچ‌وجه ادعای تأیید نمی‌شود |
 
 ## H. فعالیت گیت‌هاب
 
 - Branch: ‏`audit/improvements-2026-12-15`، کامیت `e7cece9` (+ کامیت همین گزارش).
-- PR ‏#4: https://github.com/avyds/avyds/pull/4 — به‌صورت عمدی تا سبز شدن گیت
-  `audit` ‏(Issue ‏#1) merge نمی‌شود؛ bypass انجام نشده است.
-- Issue ‏#1 (گیت audit وابستگی‌ها): https://github.com/avyds/avyds/issues/1
+- PR ‏#4: https://github.com/avyds/avyds/pull/4 — نخست تا سبز شدن گیت `audit`
+  merge نشد (بدون bypass)؛ پس از رفع وابستگی‌ها و سبز شدن کامل CI، merge شد.
+- Issue ‏#1 (گیت audit وابستگی‌ها): https://github.com/avyds/avyds/issues/1 — بسته شد.
 - Issue ‏#2 ‏(`update-deploy.sh`): https://github.com/avyds/avyds/issues/2
 - Issue ‏#3 (احراز هویت اپ‌های legacy): https://github.com/avyds/avyds/issues/3
 - CI روی PR در GitHub شاهد نهایی gateهای دیتابیس‌دار/E2E است؛ وضعیت لحظه‌ای
@@ -141,10 +141,10 @@ prose نگهداری مستندات). `opencode.json` ساخته نشد چون �
 ## I. کارهای باقی‌مانده
 
 همه موارد P2/P3 در [`KNOWN_ISSUES_FA.md`](../KNOWN_ISSUES_FA.md) با اولویت و
-مسیر رفع ثبت شده‌اند. مهم‌ترین‌ها: رفع گیت audit ‏(Issue ‏#1)، تصمیم درباره
-`update-deploy.sh` ‏(Issue ‏#2) و سطح شبکه legacy ‏(Issue ‏#3)، اجرای gateهای
-دیتابیس‌دار پس از در دسترس شدن Docker، و تصمیم محصولی درباره نشست اولیه در
-`register()` هنگام `REQUIRE_VERIFIED_EMAIL=true` ‏(بند ۱۲).
+مسیر رفع ثبت شده‌اند. گیت audit ‏(Issue ‏#1) در همین branch رفع و بسته شد.
+باقی‌مانده‌ها: تصمیم درباره `update-deploy.sh` ‏(Issue ‏#2) و سطح شبکه legacy
+‏(Issue ‏#3)، و تصمیم محصولی درباره نشست اولیه در `register()` هنگام
+`REQUIRE_VERIFIED_EMAIL=true` ‏(بند ۱۲).
 
 ## J. ارزیابی آمادگی (کیفی، مبتنی بر شواهد بالا)
 
@@ -154,4 +154,4 @@ prose نگهداری مستندات). `opencode.json` ساخته نشد چون �
 - **تست:** سه سوئیت اصلی (پایتون، API، وب) در این محیط سبز شدند؛ gateهای وابسته به Docker فقط در CI معنا پیدا می‌کنند.
 - **مستندات:** پس از این ممیزی، ایجنت و توسعه‌دهنده تازه با `AGENTS.md` + ایندکس docs می‌تواند بدون گشتن در کل مخزن شروع کند؛ چند سند تاریخی عمداً دست‌نخورده و برچسب‌دار باقی ماندند.
 - **محیط توسعه:** روی Docker کامل است (`make env/up`)؛ در محیط بدون Docker فقط مسیر host-side (پایتون + Node) قابل تأیید است — همین محدودیت در این گزارش BLOCKED علامت خورد.
-- **آمادگی استقرار:** تا سبز شدن گیت audit ‏(Issue ‏#1) و تعیین تکلیف `update-deploy.sh` ‏(Issue ‏#2)، merge این branch و استقرار از مسیر جدید توصیه نمی‌شود.
+- **آمادگی استقرار:** گیت audit سبز شد و branch merge شد. تعیین تکلیف `update-deploy.sh` ‏(Issue ‏#2) همچنان برای مسیر deploy سمت سرور لازم است و مانع merge نبود.

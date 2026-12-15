@@ -7,23 +7,21 @@
 
 ## P2 — مهم
 
-### ۱. گیت audit وابستگی‌ها قرمز است (API runtime)
+### ۱. گیت audit وابستگی‌ها — رفع شد (۲۰۲۶-۱۲-۱۵)
 
-در `npm --prefix apps/api audit --omit=dev --audit-level=high` چهار آسیب‌پذیری high باقی است:
+در ابتدا روی API چهار high وجود داشت: زنجیره advisoryهای `nodemailer@6.10.1`
+(رفع با ارتقای major به `^10.6.7`؛ سطح استفاده در `mail.service.ts` فقط
+`createTransport`/`sendMail` استاندارد است) و ‏`effect@3.21.0` زیر
+`@prisma/config@6.19.3` ‏(ReDoS با بازه `<=3.22.0`؛ چون Prisma همان نسخه را exact پین
+کرده بود، با override هدفمند `"effect": "3.22.6"` در `apps/api/package.json` رفع شد).
+آسیب‌پذیری critical ‏`cross-spawn` نیز با bump به `7.1.2` رفع شده بود.
 
-- `nodemailer@6.10.1`: زنجیره‌ای از advisoryها (تزریق دستور SMTP، دور زدن اعتبارسنجی دامنه،
-  DoSهای پارس) با بازه‌های تا `<=10.1.3`؛ رفع از طریق ارتقای major به `10.6.7`.
-- `effect@3.21.0` (و `prisma`/`@prisma/config@6.19.3` که آن را در بر می‌گیرند):
-  ‏ReDoS در `Schema.TemplateLiteral` با بازه `<=3.22.0`. ‏`@prisma/config` نسخه effect را
-  دقیقاً `3.21.0` پین کرده، پس `npm update effect` اثری ندارد.
+پس از این اصلاحات، `npm --prefix apps/api audit --omit=dev --audit-level=high`
+**۰ آسیب‌پذیری** گزارش می‌دهد و Web هم تمیز است. اعتبارسنجی runtime ‏override ‏effect
+با `prisma:generate` و gateهای CI (‏migrate/seed/e2e دیتابیس‌دار) انجام شده است.
 
-آسیب‌پذیری critical ‏`cross-spawn` در همین branch با bump امن به `7.1.2` رفع شد.
-Web در سطح high/critical تمیز است (۰ مورد).
-
-**مسیر رفع:** (الف) ارتقای `nodemailer` به major جدید + تست جریان‌های ایمیل با دیتابیس واقعی؛
-(ب) برای effect یا انتشار Prisma با effect بالاتر از `3.22.0` یا `overrides` هدفمند همراه با
-تست کامل `prisma generate/migrate` روی دیتابیس واقعی. تا آن زمان جاب `audit` و در نتیجه
-`ci-success` روی GitHub قرمز می‌ماند — این وضعیت عمداً bypass نشده است.
+**باقی‌مانده:** override پین ‏effect هنگام ارتقای Prisma بازبینی شود (اگر نسخه جدیدتر
+Prisma خودش effect امن‌تری آورد، override حذف شود).
 
 ### ۲. اپ‌های FastAPI قدیمی بدون احراز هویت‌اند
 
