@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ConfigDict
 
 from signalo.core.chart_artifacts import resolve_png_chart
+from signalo.paths import PathContainmentError, resolve_write_path
 from .core import PersonalFullRunService, ScanRequest, model_catalog
 
 app = FastAPI(
@@ -50,6 +51,16 @@ class FindSignalRequest(BaseModel):
     analysis_candles: int = Field(default=500, ge=80, le=20_000)
     chart_candles: int = Field(default=70, ge=15, le=300)
     output_dir: str | None = None
+
+
+def _contained_output_dir(value: str | None) -> str | None:
+    """Resolve a client output_dir under OUTPUTS_DIR, or None to keep the service default."""
+    if not value:
+        return None
+    try:
+        return str(resolve_write_path(value))
+    except PathContainmentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def _decorate_signals(signals: list[dict[str, Any]], output_dir: str | None, job_id: str) -> list[dict[str, Any]]:
@@ -93,8 +104,10 @@ def models() -> dict[str, Any]:
 
 @app.post("/scans", status_code=status.HTTP_202_ACCEPTED, tags=["scans"])
 def start_scan(body: ScanRequestBody) -> dict[str, Any]:
+    data = body.model_dump()
+    data["output_dir"] = _contained_output_dir(data.get("output_dir"))
     try:
-        record = service.start_scan(ScanRequest(**body.model_dump()))
+        record = service.start_scan(ScanRequest(**data))
         return {"job": _public_job(record)}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -142,8 +155,10 @@ def cancel_scan(job_id: str) -> dict[str, Any]:
 
 @app.post("/signals/find", tags=["signals"])
 def find_signal(body: FindSignalRequest) -> dict[str, Any]:
+    data = body.model_dump()
+    data["output_dir"] = _contained_output_dir(data.get("output_dir"))
     try:
-        result = service.find_signal(**body.model_dump())
+        result = service.find_signal(**data)
         chart_id = _register_single_chart(result.get("chart_path"), result.get("output_dir"))
         result["chart_status"] = "available" if chart_id else "missing"
         result["chart_url"] = f"/charts/{chart_id}" if chart_id else None

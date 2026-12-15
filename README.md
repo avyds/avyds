@@ -96,6 +96,8 @@ python -m signalo.runners.fasttest
 # API پیش‌بینی
 uvicorn signalo.app:app --host 0.0.0.0 --port 8000
 # POST /predict  |  GET /health
+# مسیرهای این API محدودند: raw_csv فقط زیر data/samples یا data/outputs،
+# output_dir فقط زیر data/outputs (پیش‌فرض: data/outputs/<app>)؛ بقیه ‎422‎
 
 # API مالی شخصی
 uvicorn signalo.api.fastapi_managment:app --host 0.0.0.0 --port 8001

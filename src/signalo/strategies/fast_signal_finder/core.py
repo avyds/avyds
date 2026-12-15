@@ -21,7 +21,7 @@ from typing import Any, Protocol
 import requests
 from signalo.core.chart_artifacts import resolve_png_chart
 
-from signalo.paths import REPO_ROOT
+from signalo.paths import OUTPUTS_DIR, REPO_ROOT
 ROOT = REPO_ROOT
 BINANCE_TICKER_24H_URL = "https://api.binance.com/api/v3/ticker/24hr"
 DEFAULT_SIGNAL_TARGET = 3
@@ -287,7 +287,7 @@ class FastSignalFinderService:
         timeframes = list(self.available_models[request.model])
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
         output_root = Path(request.output_dir) if request.output_dir else (
-            self.project_root / "fast_signal_finder" / "runs" / f"{_slug(request.model)}_{stamp}_{uuid.uuid4().hex[:6]}"
+            OUTPUTS_DIR / "fast_signal_finder" / "runs" / f"{_slug(request.model)}_{stamp}_{uuid.uuid4().hex[:6]}"
         )
         if not output_root.is_absolute():
             output_root = self.project_root / output_root

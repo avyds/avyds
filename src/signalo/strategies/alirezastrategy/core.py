@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from signalo.paths import REPO_ROOT, SAMPLE_CRYPTO_CSV
+from signalo.paths import OUTPUTS_DIR, REPO_ROOT, SAMPLE_CRYPTO_CSV
 ROOT = REPO_ROOT
 from signalo.core.data_pipeline import CandleCrawler, _normalise_ohlcv, safe_slug, unique_path  # noqa: E402
 from signalo.core.newsSentiments import MarketNewsAnalyzer  # noqa: E402
@@ -50,7 +50,7 @@ class StrategyRequest:
     # (<SYMBOL>_<TF>_<UTC date_time>.csv) and the final chart/report are saved next to them.
     save_data: bool = True
     save_chart: bool = True
-    output_dir: str = "results/alirezastrategy"
+    output_dir: str = str(OUTPUTS_DIR / "alirezastrategy")
     run_id: str | None = None  # optional custom stamp; default is the UTC run date/time
     preset: str = "body"  # body | shadow | relaxed
 
