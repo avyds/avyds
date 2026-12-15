@@ -4,6 +4,20 @@
 # `make env`; without infra/.env, Compose fails fast on the required variables.
 # Never commit infra/.env.
 #
+# Per-service secret isolation (#13): there is deliberately NO `env_file`
+# anywhere below. The single infra/.env stays the Compose interpolation
+# source (`--env-file infra/.env`, as every script/Makefile target already
+# passes it), and each service receives only the variables it actually
+# reads, listed explicitly under `environment:`. Adding a runtime variable
+# to a service means adding one line to its allowlist here. Optional
+# variables use `:-<default>` with the same default the code applies when
+# the variable is unset (apps/api/src/config/env.validation.ts for the API,
+# src/signalo/saas/settings.py for the worker), so an older infra/.env that
+# predates a variable keeps booting with identical behaviour. Variables
+# that are only used for Compose interpolation itself (host ports, the
+# postgres/redis service credentials, test/E2E loopback ports) are never
+# injected into api/worker/migrate containers.
+#
 # Only nginx publishes ports (T51). api/web/worker/postgres/redis/migrate are
 # reachable only from inside the Compose networks.
 
@@ -71,8 +85,12 @@ services:
       # no egress to package registries. Leave unset (default network) normally.
       network: ${COMPOSE_BUILD_NETWORK:-default}
     image: signalo-api:local
-    env_file:
-      - .env
+    # Allowlist derived from apps/api/src/config/env.validation.ts (every
+    # validated key) plus the two path keys read via ConfigService in
+    # result-contract.validator.ts / strategies.service.ts. The API is the
+    # ONLY service that reads JWT_*, SMTP_*, ZARINPAL_* and the billing/mail
+    # flags; it never receives LLM_* (worker-only), POSTGRES_PASSWORD or
+    # REDIS_PASSWORD (both already embedded in the URLs below).
     environment:
       # This stack always terminates TLS at nginx. Pin production here so
       # Secure cookies and production-only guards cannot silently fall back to
@@ -82,6 +100,57 @@ services:
       CONTRACTS_DIR: /app/contracts/v1
       STRATEGY_CATALOG_PATH: /app/config/strategy_catalog.json
       HOME: /tmp
+      PORT: ${PORT:-3001}
+      LOG_LEVEL: ${LOG_LEVEL:-log}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
+      JWT_ACCESS_TTL_SECONDS: ${JWT_ACCESS_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      BILLING_MODE: ${BILLING_MODE:-disabled}
+      ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+      ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-true}
+      ZARINPAL_CALLBACK_URL: ${ZARINPAL_CALLBACK_URL:-http://localhost:3001/api/payments/callback}
+      WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
+      THROTTLE_ENABLED: ${THROTTLE_ENABLED:-true}
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+      MAIL_MODE: ${MAIL_MODE:-disabled}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@signalo.local}
+      MAIL_OUTBOX_DIR: ${MAIL_OUTBOX_DIR:-data/mail-outbox}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_VERIFICATION_TTL_MINUTES: ${EMAIL_VERIFICATION_TTL_MINUTES:-1440}
+      EMAIL_CHANGE_TTL_MINUTES: ${EMAIL_CHANGE_TTL_MINUTES:-60}
+      PASSWORD_RESET_TTL_MINUTES: ${PASSWORD_RESET_TTL_MINUTES:-60}
+      REQUIRE_VERIFIED_EMAIL: ${REQUIRE_VERIFIED_EMAIL:-false}
+      FORECAST_JOBS_STREAM: ${FORECAST_JOBS_STREAM:-forecast:jobs}
+      FORECAST_POLL_AFTER_MS: ${FORECAST_POLL_AFTER_MS:-1500}
+      FORECAST_PUBLISH_GRACE_SECONDS: ${FORECAST_PUBLISH_GRACE_SECONDS:-5}
+      FORECAST_JOB_TIMEOUT_SECONDS: ${FORECAST_JOB_TIMEOUT_SECONDS:-900}
+      FORECAST_SWEEPER_ENABLED: ${FORECAST_SWEEPER_ENABLED:-true}
+      FORECAST_RESULTS_STREAM: ${FORECAST_RESULTS_STREAM:-forecast:results}
+      FORECAST_DLQ_STREAM: ${FORECAST_DLQ_STREAM:-forecast:dlq}
+      FORECAST_RESULTS_CONSUMER_GROUP: ${FORECAST_RESULTS_CONSUMER_GROUP:-forecast-api}
+      # Empty is meaningful here: validateEnv maps it to '' and the consumer
+      # then derives `api-<hostname>` itself (same as an unset variable).
+      FORECAST_RESULTS_CONSUMER_NAME: ${FORECAST_RESULTS_CONSUMER_NAME:-}
+      FORECAST_RESULTS_CONSUMER_ENABLED: ${FORECAST_RESULTS_CONSUMER_ENABLED:-true}
+      FORECAST_RESULTS_BLOCK_MS: ${FORECAST_RESULTS_BLOCK_MS:-5000}
+      FORECAST_RESULTS_CLAIM_IDLE_MS: ${FORECAST_RESULTS_CLAIM_IDLE_MS:-60000}
+      FORECAST_MAX_RESULT_BYTES: ${FORECAST_MAX_RESULT_BYTES:-524288}
+      FORECAST_RETRY_ENABLED: ${FORECAST_RETRY_ENABLED:-true}
+      FORECAST_MAX_ATTEMPTS: ${FORECAST_MAX_ATTEMPTS:-3}
+      FORECAST_RETRY_BASE_SECONDS: ${FORECAST_RETRY_BASE_SECONDS:-5}
+      FORECAST_RETRY_MAX_SECONDS: ${FORECAST_RETRY_MAX_SECONDS:-300}
+      FORECAST_RESULTS_TRIM_ENABLED: ${FORECAST_RESULTS_TRIM_ENABLED:-true}
+      FORECAST_RESULTS_TRIM_EVERY: ${FORECAST_RESULTS_TRIM_EVERY:-100}
+      FORECAST_RETENTION_ENABLED: ${FORECAST_RETENTION_ENABLED:-true}
+      FORECAST_RETENTION_DAYS: ${FORECAST_RETENTION_DAYS:-30}
+      FORECAST_RETENTION_BATCH_SIZE: ${FORECAST_RETENTION_BATCH_SIZE:-500}
+      FORECAST_RETENTION_MAX_BATCHES: ${FORECAST_RETENTION_MAX_BATCHES:-20}
     depends_on:
       postgres:
         condition: service_healthy
@@ -187,12 +256,39 @@ services:
       dockerfile: infra/docker/worker.Dockerfile
       network: ${COMPOSE_BUILD_NETWORK:-default}
     image: signalo-worker:local
-    env_file:
-      - .env
+    # Allowlist derived from src/signalo/saas/settings.py `Settings.from_env`
+    # (REDIS_URL, FORECAST_* stream/consumer/heartbeat/data/news tuning,
+    # LLM_*), plus src/signalo/core/data_pipeline.py WALLEX_CANDLE_URL /
+    # NOBITEX_CANDLE_URL (read at import time; full URL defaults are kept so
+    # an unset variable never becomes an empty URL) and the uppercase
+    # HTTP_PROXY/HTTPS_PROXY/NO_PROXY names Python `requests` honours for
+    # outbound market/news/LLM calls (documented in infra/.env.example).
+    # The worker never receives DATABASE_URL, JWT_*, SMTP_*, ZARINPAL_*,
+    # POSTGRES_PASSWORD or REDIS_PASSWORD; REDIS_URL already embeds the
+    # Redis credential. Lowercase proxy names are intentionally not passed:
+    # an empty lowercase value would shadow a configured uppercase one in
+    # `requests`, and .env.example documents the uppercase names only.
     environment:
+      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      FORECAST_JOBS_STREAM: ${FORECAST_JOBS_STREAM:-forecast:jobs}
+      FORECAST_RESULTS_STREAM: ${FORECAST_RESULTS_STREAM:-forecast:results}
+      FORECAST_DLQ_STREAM: ${FORECAST_DLQ_STREAM:-forecast:dlq}
+      # settings.py reads FORECAST_CONSUMER_GROUP; infra/.env keeps the
+      # FORECAST_WORKER_* name so it cannot collide with the API group above.
       FORECAST_CONSUMER_GROUP: ${FORECAST_WORKER_CONSUMER_GROUP:-forecast-workers}
+      FORECAST_CONSUMER_NAME: ${FORECAST_CONSUMER_NAME:-}
+      FORECAST_BLOCK_MS: ${FORECAST_BLOCK_MS:-5000}
+      FORECAST_CLAIM_IDLE_MS: ${FORECAST_CLAIM_IDLE_MS:-60000}
+      FORECAST_CLAIM_INTERVAL_SECONDS: ${FORECAST_CLAIM_INTERVAL_SECONDS:-30}
+      FORECAST_HEARTBEAT_KEY: ${FORECAST_HEARTBEAT_KEY:-}
+      FORECAST_HEARTBEAT_TTL_SECONDS: ${FORECAST_HEARTBEAT_TTL_SECONDS:-30}
+      FORECAST_HEARTBEAT_INTERVAL_SECONDS: ${FORECAST_HEARTBEAT_INTERVAL_SECONDS:-10}
       FORECAST_DATA_MODE: ${FORECAST_DATA_MODE:-live}
+      FORECAST_FIXTURE_CSV: ${FORECAST_FIXTURE_CSV:-}
       FORECAST_NEWS_MODE: ${FORECAST_NEWS_MODE:-live}
+      FORECAST_NEWS_TIMEOUT_SECONDS: ${FORECAST_NEWS_TIMEOUT_SECONDS:-12}
+      FORECAST_RESULT_SERIES_LIMIT: ${FORECAST_RESULT_SERIES_LIMIT:-300}
+      FORECAST_MAX_RESULT_BYTES: ${FORECAST_MAX_RESULT_BYTES:-524288}
       FORECAST_LOG_LEVEL: ${FORECAST_LOG_LEVEL:-INFO}
       LLM_ENABLED: ${LLM_ENABLED:-false}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
@@ -200,6 +296,11 @@ services:
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
       LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-600}
+      WALLEX_CANDLE_URL: ${WALLEX_CANDLE_URL:-https://api.wallex.ir/v1/udf/history}
+      NOBITEX_CANDLE_URL: ${NOBITEX_CANDLE_URL:-https://api.nobitex.ir/market/udf/history}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,postgres,redis,api,web,nginx}
       HOME: /tmp
       TMPDIR: /tmp
     depends_on:
@@ -222,9 +323,12 @@ services:
   migrate:
     image: signalo-api:local
     profiles: ["tools"]
-    env_file:
-      - .env
+    # Only what `prisma migrate deploy` + the SQL seed read: schema.prisma
+    # resolves DATABASE_URL from the process env and seed.sql needs nothing.
+    # The E2E overlay adds its SEED_E2E_DATA / E2E_* keys explicitly. The
+    # migrate container must not inherit JWT/SMTP/Zarinpal/LLM secrets.
     environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       HOME: /tmp
     depends_on:
       postgres:
