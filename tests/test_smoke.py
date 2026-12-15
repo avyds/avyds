@@ -1,15 +1,17 @@
 import os
-import tempfile
 
 from fastapi.testclient import TestClient
 
+import signalo.paths as paths_module
 from signalo.app import app
 from signalo.cli import run_prediction
 from signalo.paths import SAMPLE_CRYPTO_CSV
 
 
-def test_smoke_end_to_end():
-    out = tempfile.mkdtemp(prefix="smoke_")
+def test_smoke_end_to_end(tmp_path, monkeypatch):
+    # Client output paths must stay under OUTPUTS_DIR; point it at tmp_path.
+    monkeypatch.setattr(paths_module, "OUTPUTS_DIR", tmp_path / "outputs")
+    out = str(tmp_path / "outputs" / "smoke")
     r = run_prediction(raw_csv=str(SAMPLE_CRYPTO_CSV), output_dir=out, candles=500,
                        analysis="technical,indicator", method="ml", session="tokyo")
     assert len(r["models"]) == 2
@@ -20,7 +22,3 @@ def test_smoke_end_to_end():
                                              "candles": 500, "analysis": "candle", "method": "dl"})
     assert response.status_code == 200, response.text
     print("SMOKE_OK", len(r["models"]), response.status_code)
-
-
-if __name__ == "__main__":
-    test_smoke_end_to_end()

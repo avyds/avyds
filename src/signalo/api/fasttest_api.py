@@ -3,6 +3,8 @@ from threading import Lock
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from signalo.paths import PathContainmentError, default_output_dir, resolve_write_path
+
 router = APIRouter(prefix="/fasttest", tags=["fasttest-final"])
 _state = {"status": "IDLE", "last_result": None, "error": None}
 _lock = Lock()
@@ -13,7 +15,7 @@ class FastTestRunRequest(BaseModel):
     strategy: str = ""
     max_rows: int = 2000
     simulations: int = 1000
-    output_dir: str = "data/outputs"
+    output_dir: str | None = None
 
 @router.get("/status")
 def status():
@@ -23,12 +25,16 @@ def status():
 @router.post("/run")
 def run_fasttest(req: FastTestRunRequest):
     try:
+        output_dir = str(resolve_write_path(req.output_dir or default_output_dir("fasttest")))
+    except PathContainmentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
         from signalo.runners.fasttest_final import argparse, run
         args = argparse.Namespace(
             fresh=False, resume=True, quiet=True, verbose=False, market="crypto",
             market_mode="MANUAL", asset=req.asset, strategy=req.strategy,
             timeframe=req.timeframe, top=10, max_assets=1, max_rows=req.max_rows,
-            output_dir=req.output_dir, train_window=120, test_window=30,
+            output_dir=output_dir, train_window=120, test_window=30,
             step=30, simulations=req.simulations,
         )
         with _lock:

@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from signalo.core.chart_artifacts import resolve_png_chart
+from signalo.paths import PathContainmentError, resolve_write_path
 from .core import FastScanRequest, FastSignalFinderService
 
 app = FastAPI(
@@ -57,8 +58,14 @@ def models() -> dict[str, Any]:
 
 @app.post("/scans", status_code=status.HTTP_202_ACCEPTED, tags=["scans"])
 def start_scan(body: FastScanRequestBody) -> dict[str, Any]:
+    data = body.model_dump()
+    if data.get("output_dir"):
+        try:
+            data["output_dir"] = str(resolve_write_path(data["output_dir"]))
+        except PathContainmentError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     try:
-        job = service.start_scan(FastScanRequest(**body.model_dump()))
+        job = service.start_scan(FastScanRequest(**data))
         return {"job": job.public()}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

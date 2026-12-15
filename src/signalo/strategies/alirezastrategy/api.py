@@ -7,6 +7,8 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from signalo.paths import PathContainmentError, default_output_dir, resolve_read_path, resolve_write_path
+
 from .core import StrategyRequest, StrategyService
 
 app = FastAPI(title="Alireza Fibonacci Order Block Strategy", version="1.0.0")
@@ -32,7 +34,7 @@ class AnalyzeRequest(BaseModel):
     chart_candles: int = Field(70, ge=15, le=300)
     save_data: bool = True
     save_chart: bool = True
-    output_dir: str = "results/alirezastrategy"
+    output_dir: str | None = None
 
 
 @app.get("/health")
@@ -42,8 +44,17 @@ def health() -> dict[str, str]:
 
 @app.post("/strategy/analyze")
 async def analyze(request: AnalyzeRequest) -> dict[str, Any]:
+    data = request.model_dump()
     try:
-        payload = StrategyRequest(**request.model_dump())
+        data["output_dir"] = str(resolve_write_path(data.get("output_dir") or default_output_dir("alirezastrategy")))
+        if data.get("raw_csv"):
+            data["raw_csv"] = str(resolve_read_path(data["raw_csv"]))
+        if data.get("chart_path"):
+            data["chart_path"] = str(resolve_write_path(data["chart_path"]))
+    except PathContainmentError as exc:
+        raise HTTPException(status_code=422, detail={"status": "WARNING", "error": str(exc)}) from exc
+    try:
+        payload = StrategyRequest(**data)
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(_executor, _service.analyze, payload)
     except Exception as exc:

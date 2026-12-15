@@ -282,11 +282,13 @@ target نهایی از میانهٔ پیش‌بینی‌های معتبر مدل
   "futures": false,
   "leverage": 1,
   "raw_csv": null,
-  "output_dir": "."
+  "output_dir": "data/outputs/predict"
 }
 ```
 
 خروجی شامل `market`، `symbol`، `timeframe`، تعداد کندل دریافت‌شده، `news`، دیکشنری `models`، جدول `test_accuracy`، قیمت فعلی و target و شیء `risk` است.
+
+مسیرهای `raw_csv` و `output_dir` در مرز API محدود می‌شوند (#11): `raw_csv` فقط زیر `data/samples` یا `data/outputs` و `output_dir` فقط زیر `data/outputs` (با دنبال‌کردن symlink)؛ مسیر بیرون از این ریشه‌ها با HTTP 422 رد می‌شود و پیش‌فرض `output_dir` برابر `data/outputs/predict` است.
 
 ## 9. ساختار خروجی مدل
 

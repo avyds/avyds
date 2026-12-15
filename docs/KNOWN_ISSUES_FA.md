@@ -26,9 +26,11 @@ Prisma خودش effect امن‌تری آورد، override حذف شود).
 ### ۲. اپ‌های FastAPI قدیمی بدون احراز هویت‌اند
 
 اپ‌های legacy (`signalo.app`، `fastapi_managment`، `fastapi_combined` و APIهای استراتژی‌ها)
-هیچ auth/CORS/rate-limit ندارند و `POST /predict` مسیرهای `raw_csv` (خواندن) و `output_dir`
-(نوشتن) را از کلاینت می‌گیرد. **فقط روی loopback اجرا شوند**؛ در معرض شبکه عمومی قرار نگیرند.
-تصمیم آینده (محدودسازی مسیرها به زیر `data/` یا حذف این اپ‌ها) نیازمند تأیید محصول است.
+هیچ auth/CORS/rate-limit ندارند. از #11 به بعد، مسیرهای کلاینتی `raw_csv`/`output_dir`/`chart_path`
+در مرز API با `resolve_under` در `signalo/paths.py` (با دنبال‌کردن symlink) محدود شده‌اند:
+خواندن فقط زیر `data/samples` یا `data/outputs` و نوشتن فقط زیر `data/outputs` با پیش‌فرض
+`data/outputs/<app>`؛ نقض با HTTP 422 رد می‌شود. بااین‌حال **فقط روی loopback اجرا شوند**؛
+در معرض شبکه عمومی قرار نگیرند. احراز هویت این اپ‌ها موضوع #3 و تصمیم آینده است.
 
 ### ۳. `scripts/update-deploy.sh` مستند نشده و به overlay ناموجود ارجاع می‌دهد
 
