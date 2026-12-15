@@ -2,7 +2,7 @@
 #
 # The build context is the repository root because the API needs contracts/v1
 # at runtime. No secrets are passed as build args; runtime configuration comes
-# from the Compose env_file.
+# from the per-service Compose `environment:` allowlist (#13).
 
 FROM node:22-bookworm-slim AS base
 

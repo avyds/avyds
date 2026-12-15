@@ -441,18 +441,36 @@ main() {
 
   check_image_proxy_leak
 
+  # Runtime containers must take their environment only from infra/.env
+  # interpolation (#13 allowlists), never from this script's exported
+  # temporary build proxy: Compose gives the shell precedence over
+  # --env-file, so strip the proxy names for every runtime invocation.
+  # The build above keeps them (build args only; check_image_proxy_leak
+  # still guards the images).
   log "Applying database migrations and seed"
-  "${COMPOSE[@]}" --profile tools run --rm migrate
+  env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+    -u ALL_PROXY -u all_proxy -u FTP_PROXY -u ftp_proxy \
+    -u NO_PROXY -u no_proxy \
+    "${COMPOSE[@]}" --profile tools run --rm migrate
 
   log "Starting the stack and waiting for healthchecks"
-  if ! "${COMPOSE[@]}" up -d --wait --wait-timeout 300; then
+  if ! env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+    -u ALL_PROXY -u all_proxy -u FTP_PROXY -u ftp_proxy \
+    -u NO_PROXY -u no_proxy \
+    "${COMPOSE[@]}" up -d --wait --wait-timeout 300; then
     die "Stack did not become healthy; inspect with: docker compose --env-file $ENV_FILE -f $COMPOSE_FILE ps / logs"
   fi
 
   log "Verifying nginx and API health"
-  "${COMPOSE[@]}" exec -T nginx \
+  env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+    -u ALL_PROXY -u all_proxy -u FTP_PROXY -u ftp_proxy \
+    -u NO_PROXY -u no_proxy \
+    "${COMPOSE[@]}" exec -T nginx \
     curl -fsSk --noproxy '*' https://127.0.0.1/healthz >/dev/null
-  "${COMPOSE[@]}" exec -T api \
+  env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+    -u ALL_PROXY -u all_proxy -u FTP_PROXY -u ftp_proxy \
+    -u NO_PROXY -u no_proxy \
+    "${COMPOSE[@]}" exec -T api \
     node -e "fetch('http://127.0.0.1:3001/api/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
   info "nginx and API are healthy"
 

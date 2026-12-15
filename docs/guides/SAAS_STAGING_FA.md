@@ -78,6 +78,13 @@ chmod 600 infra/.env
 رمزهای دیتابیس/Redis/JWT را `make env` به‌صورت تصادفی تولید می‌کند؛ همان‌ها در
 `DATABASE_URL` و `REDIS_URL` فایل env تزریق می‌شوند و نباید دستی دست‌کاری شوند.
 
+از issue #13 همین یک `infra/.env` روی سرور بدون هیچ تغییر دستی سر جایش می‌ماند
+و merge آن روی سرور قدیمی قدم دستی نمی‌خواهد: فایل فقط منبع interpolation
+کامپوز است و هر کانتینر فقط allowlist خودش را از `infra/compose.yml` می‌گیرد
+(`LLM_*` فقط worker، SMTP/JWT/Zarinpal فقط api، ‏`migrate` فقط `DATABASE_URL`).
+کلید اختیاری‌ای که در env قدیمی سرور نباشد با همان پیش‌فرض کد کار می‌کند.
+جزئیات allowlistها در [`SAAS_LOCAL_DEV_FA.md`](SAAS_LOCAL_DEV_FA.md) بخش «محیط و secretها» است.
+
 > توصیه امنیتی: چون رمز SMTP و توکن LLM خارج از کانال امن (چت) منتقل شده‌اند، بعد از
 > اولین تست موفق، هر دو را rotate کنید و مقدار جدید را فقط در `infra/.env` سرور
 > بگذارید (`docker compose ... up -d worker` برای LLM و restart سرویس `api` برای SMTP).

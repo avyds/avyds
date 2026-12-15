@@ -387,6 +387,8 @@ docker compose --env-file infra/.env -f infra/compose.yml logs --since=30m --no-
 
 همه‌ی secretها فقط در `infra/.env` (یا secret manager) هستند. بعد از هر تغییر، سرویس‌های وابسته را restart کنید و health را چک کنید. هیچ secret را در ticket، chat یا log ننویسید.
 
+از issue #13 کامپوز `env_file` ندارد؛ `infra/.env` فقط منبع interpolation است و هر سرویس فقط allowlist خودش را در `environment:` می‌گیرد (api: کلیدهای `env.validation.ts`؛ worker: `settings.py` و `LLM_*`؛ migrate: فقط `DATABASE_URL`). پس تغییر هر secret فقط سرویسِ داخل allowlist خودش را recreate می‌کند — مثلاً `JWT_ACCESS_SECRET` فقط api، `LLM_API_KEY` فقط worker و `DATABASE_URL` فقط api و migrate؛ مقصد restart هر بخش پایین همان allowlist است. برای بررسی نام متغیرهای هر کانتینر بدون چاپ مقدار: `docker inspect` روی `Config.Env` یا `docker compose config` و فیلتر روی نام کلیدها.
+
 ### `JWT_ACCESS_SECRET`
 
 1. مقدار جدید را در secret manager/`infra/.env` بگذارید (مثلاً با `openssl rand -hex 32`). مقدار را در shell history یا terminal مشترک چاپ نکنید.
