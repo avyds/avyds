@@ -27,9 +27,10 @@ import {
   ApiErrorResponse,
   ApiStandardErrors,
 } from '../../common/swagger/api-errors.decorator';
-import { ApiAuth } from '../../common/swagger/api-auth.decorator';
+import { ApiAuth, ApiJwtAuth } from '../../common/swagger/api-auth.decorator';
 import { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtOnly } from '../auth/decorators/jwt-only.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { ListPaymentsQueryDto } from './dto/list-payments-query.dto';
@@ -78,12 +79,13 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Post('checkout')
+  @JwtOnly()
   @HttpCode(HttpStatus.CREATED)
-  @ApiAuth()
+  @ApiJwtAuth()
   @ApiOperation({
     summary: 'Create a Zarinpal checkout',
     description:
-      'Creates a pending payment for a paid plan and returns the Zarinpal sandbox/production redirect URL. The plan stays unchanged until the callback verifies the payment.',
+      'Creates a pending payment for a paid plan and returns the Zarinpal sandbox/production redirect URL. Requires a Bearer JWT, not an API key. The plan stays unchanged until the callback verifies the payment.',
   })
   @ApiBody({ type: CreatePaymentDto })
   @ApiCreatedResponse({

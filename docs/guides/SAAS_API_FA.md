@@ -52,8 +52,9 @@ API سه scheme دارد:
 
 قواعد:
 
-- routeهای `/api/me`، `/api/me/usage`، `/api/subscriptions` و `/api/forecast` هر دو روش `bearer` یا `api-key` را می‌پذیرند.
+- routeهای خواندنی `/api/me` (GET)، `/api/me/usage`، `GET /api/subscriptions`، `GET /api/payments`، `GET /api/payments/{paymentId}` و `/api/forecast` هر دو روش `bearer` یا `api-key` را می‌پذیرند.
 - `/api/api-keys` و `/api/api-keys/{id}` **فقط** `bearer` را می‌پذیرند. ارسال `X-API-Key` به این routeها `403` با کد `FORBIDDEN` برمی‌گرداند تا یک key لو رفته نتواند key جدید بسازد.
+- `POST /api/subscriptions` و `POST /api/payments/checkout` هم **فقط** `bearer` را می‌پذیرند؛ ارسال `X-API-Key` به این دو `403` با کد `FORBIDDEN` برمی‌گرداند تا یک key لو رفته نتواند با فعال‌کردن پلن رایگان اشتراک پرداختی را لغو کند یا checkout شروع کند. خواندن تاریخچه‌ی اشتراک/پرداخت با API key همچنان مجاز است.
 - ارسال هم‌زمان `Authorization` و `X-API-Key` در یک درخواست `401` می‌دهد.
 - `refresh` و `logout` فقط cookie را می‌خوانند؛ access token در body پاسخ refresh برمی‌گردد و refresh token خام هرگز در body/URL قرار نمی‌گیرد. این دو route با `bearer` کار نمی‌کنند.
 - routeهای `auth/register`، `auth/login`، `plans` و `health` عمومی‌اند و در spec هیچ security requirement ندارند.
@@ -200,7 +201,7 @@ curl -k https://localhost/api/plans
 
 پاسخ usage شامل `planId`، `periodStart`/`periodEnd`، `daily` (با `resetsAt`)، `monthly`، `concurrent` و `maxCandles` است. مرزها UTC هستند. در پاسخ `GET /api/plans` قیمت پلن‌ها با فیلد `priceToman` و `currency: "IRT"` (تومان) برمی‌گردد.
 
-`POST /api/subscriptions` با body `{"planId":"free"}` پلن رایگان را فعال/تأیید می‌کند. پلن پرداختی وقتی `BILLING_MODE=disabled` است با `501` و کد `PAYMENT_PROVIDER_NOT_CONFIGURED` رد می‌شود. برای خرید پلن پرداختی در حالت `BILLING_MODE=zarinpal`:
+`POST /api/subscriptions` با body `{"planId":"free"}` پلن رایگان را فعال/تأیید می‌کند و `POST /payments/checkout` خرید پلن پرداختی را شروع می‌کند؛ هر دو فقط با Bearer JWT کار می‌کنند و `X-API-Key` برای آن‌ها `403 FORBIDDEN` می‌گیرد (فعال‌سازی اشتباه می‌تواند اشتراک پرداختی فعال را لغو کند). پلن پرداختی وقتی `BILLING_MODE=disabled` است با `501` و کد `PAYMENT_PROVIDER_NOT_CONFIGURED` رد می‌شود. برای خرید پلن پرداختی در حالت `BILLING_MODE=zarinpal`:
 
 ```bash
 curl -k -X POST https://localhost/api/payments/checkout \
