@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { SubscriptionStatus } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
@@ -244,6 +245,78 @@ describe('API keys (e2e, real Postgres)', () => {
     await expect(
       prisma.apiKey.count({ where: { userId: userA.id } }),
     ).resolves.toBe(1);
+  });
+
+  it('rejects billing mutations with X-API-Key while JWT and reads still work', async () => {
+    const activeBefore = await prisma.subscription.findMany({
+      where: { userId: userA.id, status: SubscriptionStatus.ACTIVE },
+    });
+    expect(activeBefore).toHaveLength(1);
+
+    const activate = await request(app.getHttpServer())
+      .post('/api/subscriptions')
+      .set('X-API-Key', createdA.key)
+      .send({ planId: 'free' });
+
+    expect(activate.status).toBe(403);
+    expectErrorEnvelope(
+      activate.body,
+      'FORBIDDEN',
+      'api key authentication is not allowed for this endpoint',
+    );
+    publicResponseBodies.push(activate.body);
+
+    const checkout = await request(app.getHttpServer())
+      .post('/api/payments/checkout')
+      .set('X-API-Key', createdA.key)
+      .send({ planId: 'pro' });
+
+    expect(checkout.status).toBe(403);
+    expectErrorEnvelope(
+      checkout.body,
+      'FORBIDDEN',
+      'api key authentication is not allowed for this endpoint',
+    );
+    publicResponseBodies.push(checkout.body);
+
+    await expect(
+      prisma.payment.count({ where: { userId: userA.id } }),
+    ).resolves.toBe(0);
+
+    const activeAfter = await prisma.subscription.findMany({
+      where: { userId: userA.id, status: SubscriptionStatus.ACTIVE },
+    });
+    expect(activeAfter).toHaveLength(1);
+    expect(activeAfter[0]?.id).toBe(activeBefore[0]?.id);
+    expect(activeAfter[0]?.planId).toBe(activeBefore[0]?.planId);
+
+    const history = await request(app.getHttpServer())
+      .get('/api/subscriptions')
+      .set('X-API-Key', createdA.key);
+
+    expect(history.status).toBe(200);
+    expect(Array.isArray(history.body.subscriptions)).toBe(true);
+    publicResponseBodies.push(history.body);
+
+    const payments = await request(app.getHttpServer())
+      .get('/api/payments')
+      .set('X-API-Key', createdA.key);
+
+    expect(payments.status).toBe(200);
+    expect(payments.body).toMatchObject({ payments: [], nextCursor: null });
+    publicResponseBodies.push(payments.body);
+
+    const jwtActivate = await request(app.getHttpServer())
+      .post('/api/subscriptions')
+      .set('Authorization', `Bearer ${userA.accessToken}`)
+      .send({ planId: 'free' });
+
+    expect(jwtActivate.status).toBe(200);
+    expect(jwtActivate.body.subscription).toMatchObject({
+      id: activeBefore[0]?.id,
+      plan: expect.objectContaining({ id: 'free' }),
+    });
+    publicResponseBodies.push(jwtActivate.body);
   });
 
   it('authenticates protected reads with X-API-Key', async () => {

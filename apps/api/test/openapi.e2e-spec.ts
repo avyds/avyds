@@ -256,12 +256,10 @@ describe('OpenAPI document (e2e)', () => {
     );
   });
 
-  it('allows bearer or api-key on user-scoped endpoints', () => {
+  it('allows bearer or api-key on user-scoped read endpoints', () => {
     for (const path of [
       '/api/me/usage',
-      '/api/subscriptions',
       '/api/payments',
-      '/api/payments/checkout',
       '/api/payments/{paymentId}',
     ]) {
       for (const operation of Object.values(document.paths[path])) {
@@ -274,6 +272,23 @@ describe('OpenAPI document (e2e)', () => {
     expect(hasSecurity(document.paths['/api/me'].get, 'api-key')).toBe(true);
     expect(hasSecurity(document.paths['/api/me'].patch, 'bearer')).toBe(true);
     expect(hasSecurity(document.paths['/api/me'].patch, 'api-key')).toBe(false);
+
+    expect(
+      hasSecurity(document.paths['/api/subscriptions'].get, 'bearer'),
+    ).toBe(true);
+    expect(
+      hasSecurity(document.paths['/api/subscriptions'].get, 'api-key'),
+    ).toBe(true);
+  });
+
+  it('restricts subscription activation and checkout to bearer JWT', () => {
+    const activate = document.paths['/api/subscriptions'].post;
+    expect(hasSecurity(activate, 'bearer')).toBe(true);
+    expect(hasSecurity(activate, 'api-key')).toBe(false);
+
+    const checkout = document.paths['/api/payments/checkout'].post;
+    expect(hasSecurity(checkout, 'bearer')).toBe(true);
+    expect(hasSecurity(checkout, 'api-key')).toBe(false);
   });
 
   it('documents the admin surface as bearer-JWT only', () => {

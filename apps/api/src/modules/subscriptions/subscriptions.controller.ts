@@ -8,13 +8,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ApiAuth } from '../../common/swagger/api-auth.decorator';
+import { ApiAuth, ApiJwtAuth } from '../../common/swagger/api-auth.decorator';
 import {
   ApiErrorResponse,
   ApiStandardErrors,
 } from '../../common/swagger/api-errors.decorator';
 import { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtOnly } from '../auth/decorators/jwt-only.decorator';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionSummary } from './subscriptions.types';
@@ -41,12 +42,12 @@ const SUBSCRIPTION_EXAMPLE = {
 };
 
 @ApiTags('subscriptions')
-@ApiAuth()
 @Controller('subscriptions')
 export class SubscriptionsController {
   constructor(private readonly subscriptionsService: SubscriptionsService) {}
 
   @Get()
+  @ApiAuth()
   @ApiOperation({
     summary: 'List subscription history',
     description:
@@ -76,11 +77,13 @@ export class SubscriptionsController {
   }
 
   @Post()
+  @JwtOnly()
   @HttpCode(HttpStatus.OK)
+  @ApiJwtAuth()
   @ApiOperation({
     summary: 'Activate a plan',
     description:
-      'Activates the free plan for the current user. Paid plans use POST /api/payments/checkout when BILLING_MODE=zarinpal; manual billing is limited to non-production.',
+      'Activates the free plan for the current user. Requires a Bearer JWT, not an API key, so a leaked key cannot cancel a paid plan. Paid plans use POST /api/payments/checkout when BILLING_MODE=zarinpal; manual billing is limited to non-production.',
   })
   @ApiBody({ type: CreateSubscriptionDto })
   @ApiOkResponse({
