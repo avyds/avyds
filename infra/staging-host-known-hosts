@@ -1,0 +1,10 @@
+# Pinned SSH host keys for signalo.avyd.ir:9011 (public keys, not secrets).
+# scripts/verify-staging-host-key.sh compares ssh-keyscan output against
+# this file before every CD connect and fails closed on any mismatch
+# (no TOFU). Values obtained by ssh-keyscan 2026-12-16 (three consistent
+# observations: by name twice, by IP once); ed25519 fingerprint
+# SHA256:o7R8otsutiOigDHVxLnDHvIvmo81OJ49q1mxM6aHkuw.
+# Rotation: docs/guides/SAAS_STAGING_FA.md section 6.
+[signalo.avyd.ir]:9011 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCq3Z3ktMnkDKi00dyMccMi6IU3QjEFINv6j8fWY1snhBojwTi/UcUH0ZA4ass7PDmvILaBvR5R9+JMOUkA73CnhbhFkijYRzkLwIX/9e/NWWXvc2PaQGRCOBZjVrU97GgpQxio0VaBeYd3XdSXFb4k5P0nORhXxg9LomEu3+MuP3tAiAWyUnhafFmiW6qn48EUjAVx2eXdPQVKsqja1wd+fTqqUqE7j9dh5F/El7/FL1FvmgGTN7Y/nYep2NT7Ji6I9+s6R0gPUpFoXrDcAJ6JIyPDmLCK21BzYGLhA3mXocudXJ/QOyj6Y1nLykVHR4OUONzDb+QbM9+bUkZeilabafu/7jrocjLulpAhmkD57QsDg3LS59PJyakWPPTpQdEjgdzpJUY9mY5epNI1KSMZDYj7ubamoYZRb99PTZ+fwmf+Et0Eg9GTf7E+IHznETO7D7+4hmxatjlBhojmU93a6ZlImFz83xv0gCb+ppzfvgeqxr5tPyBffTjBM85UumU=
+[signalo.avyd.ir]:9011 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFTRByNXUD6PA8rLcFUJTWfwX/nklevjvRp8O+zDnU7cWejLWNUJdmNWTCtkxLBrO63d+0RgNnCjiCtjKnwZE7U=
+[signalo.avyd.ir]:9011 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEKqlquTzzxWV6yRBXWUzB66Zi/hxPWNDQoyB0ZMLNc+
