@@ -55,7 +55,7 @@ test.describe("marketing and blog", () => {
     await page.goto("/blog");
 
     await expect(
-      page.getByRole("heading", { name: blogMessages.blogTitle }),
+      page.getByRole("heading", { name: blogMessages.blogTitle, exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "به سیگنالو خوش آمدید" }),
