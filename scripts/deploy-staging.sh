@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Deploy the signalo.avyd.ir staging stack on the server itself.
+#
+# Used by scripts/staging-host-setup.sh (one-time) and by the GitHub Actions
+# CD workflow (.github/workflows/deploy-staging.yml) over SSH. It assumes the
+# host nginx vhost and infra/.env already exist (host-setup owns those); this
+# script only updates code and rebuilds/restarts containers:
+#
+#   git fetch + ff-only pull  ->  backup (if postgres is running)
+#   -> build api/web/worker   ->  migrate + seed
+#   -> up --wait (staging overlay: host nginx in front, loopback ports)
+#   -> health checks
+#
+# Environment overrides:
+#   DEPLOY_DIR          checkout to deploy (default /root/srv/signalo)
+#   DEPLOY_BRANCH       branch to deploy (default main)
+#   ALLOW_FETCH_FAIL=1  warn instead of failing when git fetch fails
+#                       (first run from a local copy before the server has a
+#                       working GitHub deploy key; never set this for CI)
+#
+# The script never prints infra/.env contents or any other secret.
+set -euo pipefail
+
+deploy_dir="${DEPLOY_DIR:-/root/srv/signalo}"
+branch="${DEPLOY_BRANCH:-main}"
+
+# --- update code, then re-exec -------------------------------------------
+# Re-exec after the pull: when this file itself is replaced by the pull, the
+# already-running bash keeps reading the old in-memory script, which can
+# corrupt execution halfway through.
+if [[ "${1:-}" != "--run-deploy" ]]; then
+  if [[ ! -d "$deploy_dir/.git" ]]; then
+    echo "error: $deploy_dir is not a git checkout; run scripts/staging-host-setup.sh first" >&2
+    exit 1
+  fi
+  cd "$deploy_dir"
+  # Prefer the read-only server deploy key for GitHub fetches when present.
+  if [[ -f /root/.ssh/signalo-server-github ]]; then
+    export GIT_SSH_COMMAND="ssh -i /root/.ssh/signalo-server-github -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+  fi
+  if git fetch origin "$branch"; then
+    git checkout "$branch"
+    git pull --ff-only origin "$branch"
+  elif [[ "${ALLOW_FETCH_FAIL:-0}" == "1" ]]; then
+    echo "warning: git fetch failed; deploying the local checkout as-is (ALLOW_FETCH_FAIL=1)" >&2
+  else
+    echo "error: git fetch failed; refusing to deploy an unknown tree" >&2
+    exit 1
+  fi
+  exec bash "$deploy_dir/scripts/deploy-staging.sh" --run-deploy
+fi
+
+cd "$deploy_dir"
+
+env_file="infra/.env"
+compose_files=(-f infra/compose.yml -f infra/compose.staging.yml)
+compose_cmd=(docker compose --env-file "$env_file" "${compose_files[@]}")
+
+if [[ ! -f "$env_file" ]]; then
+  echo "error: missing $env_file; create it on the server (see docs/guides/SAAS_STAGING_FA.md), never commit it" >&2
+  exit 1
+fi
+
+echo "==> validating compose configuration"
+"${compose_cmd[@]}" config --quiet
+
+# --- backup before migrate (only when postgres is already running) -------
+if [[ -n "$("${compose_cmd[@]}" ps -q postgres 2>/dev/null || true)" ]]; then
+  echo "==> backing up postgres before migration"
+  BACKUP_DIR="${BACKUP_DIR:-/root/srv/signalo-backups}" ./scripts/db-backup.sh
+else
+  echo "==> postgres not running yet; skipping pre-deploy backup"
+fi
+
+echo "==> building images (api, web, worker)"
+"${compose_cmd[@]}" build api web worker
+
+echo "==> starting data plane"
+"${compose_cmd[@]}" up -d --wait postgres redis
+
+echo "==> applying migrations and idempotent seed"
+"${compose_cmd[@]}" --profile tools run --rm migrate
+
+echo "==> starting full staging stack"
+"${compose_cmd[@]}" up -d --wait
+
+echo "==> health checks"
+api_ready="http://127.0.0.1:${API_LOOPBACK_PORT:-13001}/api/health/ready"
+web_login="http://127.0.0.1:${WEB_LOOPBACK_PORT:-13000}/login"
+curl -fsS -o /dev/null "$api_ready"
+echo "ok: $api_ready"
+curl -fsS -o /dev/null "$web_login"
+echo "ok: $web_login"
+
+# Public checks go through the host nginx vhost. Warn only: on the very
+# first run the operator may still need certbot/reload (host-setup does it).
+if curl -fsS -o /dev/null "https://signalo.avyd.ir/healthz" 2>/dev/null; then
+  echo "ok: https://signalo.avyd.ir/healthz"
+else
+  echo "warning: https://signalo.avyd.ir/healthz not reachable yet (host nginx/certbot pending?)" >&2
+fi
+if curl -fsS -o /dev/null "https://signalo.avyd.ir/api/health/ready" 2>/dev/null; then
+  echo "ok: https://signalo.avyd.ir/api/health/ready"
+else
+  echo "warning: https://signalo.avyd.ir/api/health/ready not reachable yet" >&2
+fi
+
+echo "deploy-staging: done ($(git rev-parse --short HEAD 2>/dev/null || echo unknown))"
