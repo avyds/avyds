@@ -134,7 +134,8 @@ curl -fsS https://signalo.avyd.ir/api/health/ready
 - پیکربندی سمت GitHub (Settings → Secrets and variables → Actions):
   - secret به نام `STAGING_SSH_KEY`: کلید خصوصی متناظر با `infra/staging-ci.pub`
     (مقدار آن هرگز در repo/log نمی‌آید).
-  - variableهای `STAGING_HOST` (= `signalo.avyd.ir`) و `STAGING_USER` (= `root`).
+  - variableهای `STAGING_HOST` (= `signalo.avyd.ir`)، `STAGING_USER` (= `root`) و
+    `STAGING_PORT` (= `9011`؛ sshd این سرور روی 22 گوش نمی‌دهد و UFW پورت 9011 را باز کرده است).
   - variable به نام `STAGING_DEPLOY_ENABLED`: وقتی روی `true` باشد deploy خودکار
     بعد از CI فعال می‌شود؛ تا قبل از انجام setup بخش ۴ آن را فعال نکنید (dispatch
     دستی همیشه کار می‌کند).

@@ -12,6 +12,8 @@ name: Deploy Staging
 # Actions), set up by scripts/staging-host-setup.sh + docs/guides/SAAS_STAGING_FA.md:
 #   secret  STAGING_SSH_KEY          private SSH key for the staging host
 #   var     STAGING_HOST             e.g. signalo.avyd.ir
+#   var     STAGING_PORT             SSH port (default 9011; this server's
+#                                    sshd does not listen on 22)
 #   var     STAGING_USER             e.g. root
 #   var     STAGING_DEPLOY_ENABLED   "true" enables the automatic
 #                                    post-CI deploy; anything else (or unset)
@@ -47,6 +49,7 @@ jobs:
     timeout-minutes: 60
     env:
       STAGING_HOST: ${{ vars.STAGING_HOST || 'signalo.avyd.ir' }}
+      STAGING_PORT: ${{ vars.STAGING_PORT || '9011' }}
       STAGING_USER: ${{ vars.STAGING_USER || 'root' }}
     steps:
       - name: Install SSH key
@@ -69,14 +72,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ssh-keyscan -T 15 -t ed25519,ecdsa,rsa "$STAGING_HOST" >> ~/.ssh/known_hosts
+          ssh-keyscan -T 30 -p "$STAGING_PORT" -t ed25519,ecdsa,rsa "$STAGING_HOST" >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
       - name: Deploy on staging server
         shell: bash
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/signalo-staging-ci \
+          ssh -i ~/.ssh/signalo-staging-ci -p "$STAGING_PORT" \
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=30 \
