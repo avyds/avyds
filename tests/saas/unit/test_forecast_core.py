@@ -35,6 +35,9 @@ EXPECTED_KEYS = {
     "risk",
     "leverage_analysis",
     "quality_gate",
+    # Always present; None unless LLM was explicitly requested
+    # (forecast-result schema allows llm: null; see test_llm_wiring).
+    "llm",
 }
 
 

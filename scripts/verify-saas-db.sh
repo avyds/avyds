@@ -32,16 +32,17 @@ compose_cmd=(
   -f "$compose_test_file"
 )
 
-internal_url="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${postgres_test_db}"
-
 fail() {
   printf 'DB_VERIFY_FAILED: %s\n' "$*" >&2
   exit 1
 }
 
 psql_db() {
-  "${compose_cmd[@]}" exec -T postgres \
-    psql "$internal_url" -X -q -t -A -v ON_ERROR_STOP=1 "$@"
+  # PGPASSWORD is passed by name only (value taken from the host environment),
+  # so the secret never appears in a process argument list.
+  "${compose_cmd[@]}" exec -T -e PGPASSWORD postgres \
+    psql -h postgres -U "$POSTGRES_USER" -d "$postgres_test_db" \
+    -X -q -t -A -v ON_ERROR_STOP=1 "$@"
 }
 
 scalar() {

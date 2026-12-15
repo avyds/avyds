@@ -4,7 +4,10 @@ import argparse
 import json
 from pathlib import Path
 
-from cycle_runner import load_profiles, run_cycle, run_forever
+try:
+    from .cycle_runner import load_profiles, run_cycle, run_forever
+except ImportError:  # direct script execution (python scheduler.py)
+    from cycle_runner import load_profiles, run_cycle, run_forever
 
 
 def main() -> int:

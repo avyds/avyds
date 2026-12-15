@@ -125,4 +125,25 @@ describe('BlogService', () => {
       }),
     ).rejects.toMatchObject({ status: 400 });
   });
+
+  it('counts only published posts in tag counts', async () => {
+    prisma.blogTag.findMany.mockResolvedValue([
+      { id: 'tag-1', slug: 'btc', name: 'BTC', _count: { posts: 2 } },
+    ]);
+
+    await expect(service.listTags()).resolves.toEqual([
+      { id: 'tag-1', slug: 'btc', name: 'BTC', count: 2 },
+    ]);
+    expect(prisma.blogTag.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: {
+          _count: {
+            select: {
+              posts: { where: { post: { status: 'PUBLISHED' } } },
+            },
+          },
+        },
+      }),
+    );
+  });
 });

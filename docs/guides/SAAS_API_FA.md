@@ -314,3 +314,9 @@ curl -k -fsS https://localhost/api/docs | head
 - تاریخچه کاربر: `GET /api/subscriptions` و `GET /api/payments?limit=&cursor=` (پاسخ `{payments,nextCursor}`). `PaymentSummary` شامل `planName` و `subscriptionId` است.
 - همه‌ی مسیرهای `/api/admin/*` فقط Bearer JWT با نقش `ADMIN` را می‌پذیرند؛ `X-API-Key` با `403 FORBIDDEN` رد می‌شود. لیست‌ها `{items,nextCursor}` و `limit=1..100` دارند. فهرست کامل endpointها و invariantها در [`SAAS_ADMIN_FA.md`](SAAS_ADMIN_FA.md).
 - خطاها همان envelope v1 هستند. کدهای ادمین شامل `CANNOT_MODIFY_SELF`، `LAST_ADMIN`، `PLAN_HAS_ACTIVE_SUBSCRIPTIONS`، `PAYMENT_NOT_REFUNDABLE` و `JOB_NOT_RETRYABLE` است.
+
+## ۱۱. بلاگ
+
+- مسیرهای عمومی بدون احراز هویت: `GET /api/blog/posts?limit=&offset=&tag=&q=`، `GET /api/blog/posts/:slug` و `GET /api/blog/tags` (فقط پست‌های منتشرشده؛ `count` تگ‌ها هم فقط منتشرشده‌ها را می‌شمارد).
+- مسیرهای مدیریت فقط با JWT نقش `ADMIN`: `GET/POST /api/admin/blog/posts`، `GET/PATCH/DELETE /api/admin/blog/posts/:id`، `POST /api/admin/blog/tags` و `DELETE /api/admin/blog/tags/:id`؛ همه در audit با اکشن‌های `BLOG_*` ثبت می‌شوند.
+- جزئیات کامل (قواعد slug و تگ، seed، رفتار فرانت و RSS): [`SAAS_BLOG_FA.md`](SAAS_BLOG_FA.md).

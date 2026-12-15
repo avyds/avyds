@@ -14,6 +14,13 @@ env/
 # Env / secrets
 .env
 .env.*
+*.pem
+*.key
+
+# Local coding-agent state (never commit)
+.opencode/
+.claude/
+.cursor/
 
 # Editable-install artifacts (recreated by `pip install -e .`)
 src/signalo.egg-info/
@@ -58,6 +65,7 @@ Thumbs.db
 htmlcov/
 
 # SaaS app artifacts (future apps/api, apps/web)
+node_modules/
 apps/*/node_modules/
 apps/*/.next/
 apps/*/dist/

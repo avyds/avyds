@@ -160,6 +160,7 @@ export interface CreateForecastRequest {
   analysis: ForecastAnalysis[];
   method: ForecastMethod[];
   candles: number;
+  session?: ForecastSession;
   strategy?: string;
   includeLlm?: boolean;
 }

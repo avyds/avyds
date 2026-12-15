@@ -58,7 +58,9 @@
 | `apps/api/test/openapi.e2e-spec.ts` | تست تولید spec، security routeها، نمونه‌ها، نبود secret/internal route و drift با `contracts/v1/forecast-request.schema.json` |
 | `apps/api/src/modules/api-keys` | ساخت/فهرست/revoke کلید API؛ ذخیره فقط prefix و SHA-256 secret؛ احراز هویت با `X-API-Key` |
 | `apps/api/src/modules/rate-limit` | `ApiThrottlerGuard` سراسری، `RedisThrottlerStorage` با fail-open و سقف‌های login/register/forecast؛ tracker per-user برای احراز هویت‌شده و per-IP برای routeهای عمومی |
-| `apps/api/src/modules/auth/guards/auth.guard.ts` + `decorators/jwt-only.decorator.ts` | guard ترکیبی JWT/API Key؛ routeهای `@JwtOnly()` مثل مدیریت API key فقط با Bearer JWT قابل استفاده‌اند و `X-API-Key` در آن‌ها `403` می‌گیرد |
+| `apps/api/src/modules/auth/guards/auth.guard.ts` + `decorators/jwt-only.decorator.ts` | guard ترکیبی JWT/API Key؛ routeهای `@JwtOnly()` مثل مدیریت API key فقط با Bearer JWT قابل استفاده‌اند و `X-API-Key` در آن‌ها `403` می‌گیرد؛ وقتی `REQUIRE_VERIFIED_EMAIL=true` باشد ورود و refresh برای ایمیل تأییدنشده با `403 EMAIL_NOT_VERIFIED` رد می‌شود |
+| `apps/api/src/modules/blog` | بلاگ: مسیر عمومی فقط پست‌های منتشرشده، شمارش تگ فقط منتشرشده‌ها؛ CRUD ادمین با audit (`BLOG_*`) — راهنما: [`guides/SAAS_BLOG_FA.md`](guides/SAAS_BLOG_FA.md) |
+| `apps/api/src/modules/mail` | ایمیل تراکنشی (verification/reset/email-change) با حالت‌های `disabled`/`log`/`smtp`؛ `log` در production رد می‌شود و خروجی آن فایل‌های با مجوز محدود زیر `MAIL_OUTBOX_DIR` است |
 | `apps/api/test/security.e2e-spec.ts` | تست امنیتی cross-cutting: cache-control، JSON خراب/نوع اشتباه، عدم auth با cookie/query و envelope امن (T65) |
 | `apps/api/src/modules/jobs/retry-policy.ts` | تصمیم retry و محاسبه backoff نمایی با سقف؛ `attempt` صفر-based |
 | `apps/api/src/modules/jobs/stream-trim.ts` | trim ایمن `forecast:results` فقط بدون pending و بعد از ACK آخرین entry تحویل‌شده؛ مقایسه ID با BigInt |
@@ -100,20 +102,22 @@
 3. **بک‌تست چنداستراتژی**: `runners.fasttest_final2` → `core.strategy_registry` + `intelligence.walk_forward/monte_carlo` + `core.cost_model/ranking/robustness` → `core.result_store`
 4. **مالی**: `api.fastapi_managment` → `finance.engine.analyze_finances` → `config/knowledge_base`
 
-## وضعیت تست‌ها (آخرین تأیید: T67 — ۲۰۲۶-۱۱-۱۷)
+## وضعیت تست‌ها (آخرین تأیید: ممیزی ۲۰۲۶-۱۲-۱۵)
 
 | suite | نتیجه تأییدشده |
 |---|---|
-| `pytest -q` | ۱۹۳ passed، ۱ skip شرطی (ماژول integration بدون `TEST_REDIS_URL`) در ۸۳۸٫۶۴ ثانیه |
-| `pytest src/signalo/strategies -q` | ۲۱۶ passed (T53؛ در T65 تغییری در Python نداشتیم) |
-| `pytest -q tests/saas` | ۱۷۰ passed، ۱ skip شرطی؛ integration با Redis واقعی: ۶ passed (T53) |
-| `python3 scripts/validate_contracts.py` | ۶ schema، ۸ fixture معتبر و ۱۸ fixture نامعتبر؛ ۲۶ بررسی سبز |
-| API | lint و build سبز؛ ۳۲۱ unit test و ۲۵ e2e mock (۱۱ app + ۱۴ openapi) در T67؛ ۸۴ e2e با Postgres/Redis واقعی (T67، بدون تغییر نسبت به T65) |
-| Web | ۱۳۶ test در ۲۰ فایل، lint/typecheck/build standalone سبز |
-| E2E | ۴ تست Playwright (Chromium) در ۲۱.۵ ثانیه؛ cleanup کامل |
-| `make test-all` | PASS (exit 0)؛ Python ۱۹۳ passed + ۱ skip، contract ۸۲ + ۲۶ validator، web ۱۳۶ |
+| `pytest -q` | در اجرای پایه ۲۵۹ passed، ۱ failed (کلید `llm` در `EXPECTED_KEYS`؛ اصلاح شد و فایل مربوط ۱۲/۱۲ سبز شد)، ۱ skip (integration بدون `TEST_REDIS_URL`) در ۸۰۰ ثانیه؛ کندی عمدتاً آموزش مدل در تست‌های یکپارچه است |
+| `pytest src/signalo/strategies -q` | ۲۱۶ passed در ۳۴٫۷ ثانیه |
+| `python3 scripts/validate_contracts.py` | ۶ schema، ۱۱ fixture معتبر و ۱۸ fixture نامعتبر؛ ۲۹ بررسی سبز |
+| API (`apps/api`) | پس از `prisma:generate`: lint سبز، typecheck سبز، unit ‏۳۸۴ تست در ۲۹ suite سبز، e2e mock ‏۲۷ تست در ۲ suite سبز، build سبز. e2e با Postgres/Redis واقعی در این محیط اجرا نشد (Docker ناموجود) — BLOCKED |
+| Web (`apps/web`) | `npm run verify` (lint + typecheck + vitest + build standalone) سبز |
+| E2E (Playwright روی Compose) | در این محیط اجرا نشد (Docker ناموجود) — BLOCKED |
+| audit وابستگی | Web ‏runtime در سطح high/critical صفر؛ API ‏runtime ‏۴ مورد high باقی (critical ‏`cross-spawn` رفع شد) — جزئیات در [`KNOWN_ISSUES_FA.md`](KNOWN_ISSUES_FA.md) |
 
-شمارش تست‌های collect‌شده: `pytest --collect-only -q` → ۱۹۳، `pytest src/signalo/strategies --collect-only -q` → ۲۱۶، `pytest --collect-only -q tests/saas` → ۱۷۰. جزئیات دستورها و خروجی‌ها در [`reports/SAAS_LAYER_REPORT_FA.md`](reports/SAAS_LAYER_REPORT_FA.md) ثبت شده است.
+سوئیت پیش‌فرض `pytest` فقط `tests/` را شامل می‌شود (integration با marker حذف شده).
+تست‌های داخلی استراتژی‌ها زیر `src/signalo/strategies/` فقط با مسیر صریح جمع می‌شوند؛
+فایل‌های `test.py` همان‌جا تست pytest نیستند، اسکریپت CLI دستی‌اند.
+جزئیات ممیزی و شواهد: [`reports/PROJECT_AUDIT_2026-12-15_FA.md`](reports/PROJECT_AUDIT_2026-12-15_FA.md).
 
 قراردادهای اعمال‌شده در استراتژی alireza: بدون جهت HTF leg ساخته نمی‌شود،
 فیبوناچی چارت فقط وقتی HTF با leg هم‌جهت باشد، گیت directionality اکیداً

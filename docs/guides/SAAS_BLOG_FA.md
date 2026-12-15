@@ -1,0 +1,47 @@
+# راهنمای بلاگ سیگنالو (SaaS)
+
+بلاگ هم مسیر عمومی (خواندن پست‌های منتشرشده) دارد و هم مسیر ادمین (مدیریت کامل).
+منبع داده Postgres است (`BlogPost`، `BlogTag`، `BlogPostTag` در
+`apps/api/prisma/schema.prisma`)؛ فرانت در `apps/web/src/app/(marketing)/blog/`.
+
+## ۱. مسیرهای عمومی (بدون احراز هویت)
+
+| مسیر | توضیح |
+|---|---|
+| `GET /api/blog/posts?limit=&offset=&tag=&q=` | فقط پست‌های `PUBLISHED`، مرتب بر اساس `publishedAt desc`؛ فیلتر `tag` با slug تگ و `q` روی عنوان/excerpt. خروجی `{posts,total}` |
+| `GET /api/blog/posts/:slug` | یک پست منتشرشده با slug؛ پیش‌نویس‌ها 404 می‌گیرند |
+| `GET /api/blog/tags` | لیست تگ‌ها با `count` = تعداد پست‌های **منتشرشده** هر تگ (پیش‌نویس‌ها شمرده نمی‌شوند) |
+
+## ۲. مسیرهای ادمین (`ADMIN` + فقط JWT؛ API key رد می‌شود)
+
+| مسیر | توضیح |
+|---|---|
+| `GET /api/admin/blog/posts?status=&limit=&offset=` | لیست همه پست‌ها با فیلتر وضعیت اختیاری |
+| `POST /api/admin/blog/posts` | ساخت پست؛ slug باید با `^[a-z0-9]+(?:-[a-z0-9]+)*$` سازگار و یکتا باشد؛ حداکثر ۱۰ تگ و تگ‌ها باید از قبل ساخته شده باشند |
+| `GET /api/admin/blog/posts/:id` | دریافت یک پست با هر وضعیتی |
+| `PATCH /api/admin/blog/posts/:id` | ویرایش؛ انتشار (`status=PUBLISHED`) فقط یک بار `publishedAt` را ست می‌کند |
+| `DELETE /api/admin/blog/posts/:id` | حذف پست (و لینک‌های تگ آن) |
+| `POST /api/admin/blog/tags` | ساخت تگ جدید (slug یکتا) |
+| `DELETE /api/admin/blog/tags/:id` | حذف تگ |
+
+همه عملیات‌های مدیریتی در `AdminAuditLog` با اکشن‌های `BLOG_*` ثبت می‌شوند.
+فرانت ادمین: `/admin/blog` در `apps/web` (همچنین `/blog`، `/blog/[slug]`،
+`/blog/tag/[tag]` و RSS در `/blog/rss.xml` عمومی‌اند).
+
+## ۳. نمایش در وب
+
+- صفحات بازاریابی ابتدا از API می‌خوانند (`API_INTERNAL_URL` در سرور با
+  `revalidate: 60`) و در صورت خطای fetch به محتوای استاتیک داخلی
+  (`apps/web/src/lib/blog-data.ts`) برمی‌گردند تا build/outage فرانت را نشکند.
+  **هشدار:** تاریخ‌های کپی استاتیک ممکن است از seed دیتابیس عقب بمانند.
+- Markdown با `react-markdown` + `remark-gfm` رندر می‌شود؛ HTML خام رندر نمی‌شود
+  (`rehype-raw` استفاده نشده است).
+
+## ۴. Seed
+
+`apps/api/prisma/seed.sql` دو تگ و دو پست منتشرشده نمونه اضافه می‌کند (idempotent،
+با `ON CONFLICT DO NOTHING`). در استقرار تازه این‌ها تنها محتوای بلاگ‌اند تا ادمین
+محتوای واقعی بسازد.
+
+تست‌ها: `apps/api/src/modules/blog/blog.service.spec.ts` (واحد) و
+`apps/api/test/blog.e2e-spec.ts` (با دیتابیس واقعی در `make test-api-auth`).
