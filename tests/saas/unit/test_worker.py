@@ -31,15 +31,22 @@ class FakeStreams:
     def __init__(self) -> None:
         self.added: list[tuple[str, str]] = []
         self.dlq: list[str] = []
+        self.dlq_maxlens: list[int | None] = []
         self.ack_calls: list[tuple[str, str, str]] = []
         self.heartbeat_calls: list[tuple[str, int]] = []
         self.ensure_calls: list[tuple[str, str]] = []
         self.claim_messages: list[StreamMessage] = []
         self.read_messages: list[StreamMessage] = []
+        self.trim_calls: list[tuple[str, str]] = []
+        self.pending = 1
+        self.last_delivered_id: str | None = "1-0"
+        self.stream_length_value = 0
         self.add_error: Exception | None = None
         self.add_fail_on_call: int | None = None
         self.dlq_error: Exception | None = None
         self.ack_error: Exception | None = None
+        self.trim_error: Exception | None = None
+        self.stream_length_error: Exception | None = None
         self.closed = False
 
     def add(self, stream: str, payload: str) -> str:
@@ -52,9 +59,10 @@ class FakeStreams:
         self.added.append((stream, payload))
         return f"{len(self.added)}-0"
 
-    def add_dlq(self, payload: str) -> str:
+    def add_dlq(self, payload: str, *, maxlen: int | None = None) -> str:
         if self.dlq_error is not None:
             raise self.dlq_error
+        self.dlq_maxlens.append(maxlen)
         self.dlq.append(payload)
         return f"{len(self.dlq)}-0"
 
@@ -63,6 +71,23 @@ class FakeStreams:
         if self.ack_error is not None:
             raise self.ack_error
         return 1
+
+    def pending_count(self, stream: str, group: str) -> int | None:
+        return self.pending
+
+    def group_last_delivered_id(self, stream: str, group: str) -> str | None:
+        return self.last_delivered_id
+
+    def trim_before(self, stream: str, min_id: str) -> int:
+        if self.trim_error is not None:
+            raise self.trim_error
+        self.trim_calls.append((stream, min_id))
+        return 1
+
+    def stream_length(self, stream: str) -> int:
+        if self.stream_length_error is not None:
+            raise self.stream_length_error
+        return self.stream_length_value
 
     def heartbeat(self, key: str, ttl_seconds: int) -> None:
         self.heartbeat_calls.append((key, ttl_seconds))
@@ -623,3 +648,125 @@ def test_run_forever_exits_cleanly_when_stop_event_is_set(
     assert not thread.is_alive()
     assert streams.closed is True
     assert streams.heartbeat_calls
+
+
+def test_dlq_write_uses_configured_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fakes(monkeypatch)
+    streams = FakeStreams()
+    worker = Worker(_settings(dlq_maxlen=250), streams=streams)
+
+    worker.process_message(_message("{not-json"))
+
+    assert streams.dlq_maxlens == [250]
+
+
+def test_dlq_length_alerts_near_and_at_capacity(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _install_fakes(monkeypatch)
+    streams = FakeStreams()
+    worker = Worker(_settings(dlq_maxlen=100, dlq_alert_at=80), streams=streams)
+
+    streams.stream_length_value = 79
+    with caplog.at_level("WARNING"):
+        worker.process_message(_message("{not-json"))
+    assert "dlq_near_capacity" not in caplog.text
+
+    streams.stream_length_value = 80
+    with caplog.at_level("WARNING"):
+        worker.process_message(_message("{not-json"))
+    assert "dlq_near_capacity" in caplog.text
+
+    caplog.clear()
+    streams.stream_length_value = 100
+    with caplog.at_level("ERROR"):
+        worker.process_message(_message("{not-json"))
+    assert "dlq_capacity_reached" in caplog.text
+
+
+def test_dlq_length_check_failure_does_not_break_dlq_or_ack(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fakes(monkeypatch)
+    streams = FakeStreams()
+    streams.stream_length_error = RedisError("xlen failed")
+    worker = Worker(_settings(), streams=streams)
+
+    worker.process_message(_message("{not-json"))
+
+    assert len(streams.dlq) == 1
+    assert len(streams.ack_calls) == 1
+
+
+def test_ack_trims_jobs_stream_only_after_newest_delivered_ack(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fakes(monkeypatch)
+    streams = FakeStreams()
+    streams.pending = 0
+    streams.last_delivered_id = "1-0"
+    worker = Worker(
+        _settings(jobs_trim_enabled=True, jobs_trim_every=1),
+        streams=streams,
+    )
+
+    worker.process_message(_message(JOB_PAYLOAD))
+
+    assert streams.trim_calls == [("forecast:jobs", "1-1")]
+
+
+def test_ack_never_trims_while_entries_are_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fakes(monkeypatch)
+    streams = FakeStreams()
+    streams.pending = 1
+    worker = Worker(
+        _settings(jobs_trim_enabled=True, jobs_trim_every=1),
+        streams=streams,
+    )
+
+    worker.process_message(_message(JOB_PAYLOAD))
+
+    assert streams.ack_calls
+    assert streams.trim_calls == []
+
+
+def test_trim_failure_does_not_break_processing_or_ack(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _install_fakes(monkeypatch)
+    streams = FakeStreams()
+    streams.pending = 0
+    streams.trim_error = RedisError("xtrim failed")
+    worker = Worker(
+        _settings(jobs_trim_enabled=True, jobs_trim_every=1),
+        streams=streams,
+    )
+
+    with caplog.at_level("WARNING"):
+        assert worker.process_message(_message(JOB_PAYLOAD)) is True
+
+    assert streams.ack_calls
+    assert "stream_trim_failed" in caplog.text
+
+
+def test_trim_disabled_skips_jobs_stream_inspection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_fakes(monkeypatch)
+    streams = FakeStreams()
+    streams.pending = 0
+    worker = Worker(
+        _settings(jobs_trim_enabled=False, jobs_trim_every=1),
+        streams=streams,
+    )
+
+    worker.process_message(_message(JOB_PAYLOAD))
+
+    assert streams.ack_calls
+    assert streams.trim_calls == []

@@ -34,6 +34,8 @@ function buildConfig(
     FORECAST_RETRY_MAX_SECONDS: 300,
     FORECAST_RESULTS_TRIM_ENABLED: false,
     FORECAST_RESULTS_TRIM_EVERY: 100,
+    FORECAST_DLQ_MAXLEN: 10000,
+    FORECAST_DLQ_ALERT_AT: 8000,
     ...overrides,
   };
 
@@ -85,13 +87,24 @@ function message(payload: string | null, id = '1-0'): StreamMessage {
 }
 
 function readDlqPayload(xadd: jest.Mock): Record<string, unknown> {
-  const call = xadd.mock.calls[0] as [string, string, string, string];
+  const call = xadd.mock.calls[0] as [
+    string,
+    string,
+    string,
+    number,
+    string,
+    string,
+    string,
+  ];
 
   expect(call[0]).toBe('forecast:dlq');
-  expect(call[1]).toBe('*');
-  expect(call[2]).toBe('payload');
+  expect(call[1]).toBe('MAXLEN');
+  expect(call[2]).toBe('~');
+  expect(call[3]).toBe(10000);
+  expect(call[4]).toBe('*');
+  expect(call[5]).toBe('payload');
 
-  return JSON.parse(call[3]) as Record<string, unknown>;
+  return JSON.parse(call[6]) as Record<string, unknown>;
 }
 
 describe('ForecastResultConsumer', () => {
@@ -107,17 +120,19 @@ describe('ForecastResultConsumer', () => {
   };
   let xadd: jest.Mock;
   let xack: jest.Mock;
+  let xlen: jest.Mock;
   let validate: jest.Mock;
   let extractJobId: jest.Mock;
   let logger: Logger;
   let warn: jest.Mock;
+  let error: jest.Mock;
   let releaseUsage: jest.Mock;
 
   function createService(
     overrides: Partial<Record<string, unknown>> = {},
   ): ForecastResultConsumer {
     const redisService = {
-      getClient: () => ({ xadd, xack }),
+      getClient: () => ({ xadd, xack, xlen }),
     };
     const validator = {
       validate,
@@ -173,12 +188,14 @@ describe('ForecastResultConsumer', () => {
 
     xadd = jest.fn().mockResolvedValue('1-0');
     xack = jest.fn().mockResolvedValue(1);
+    xlen = jest.fn().mockResolvedValue(0);
 
     validate = jest.fn();
     extractJobId = jest.fn();
     warn = jest.fn();
+    error = jest.fn();
     releaseUsage = jest.fn().mockResolvedValue(undefined);
-    logger = { warn } as unknown as Logger;
+    logger = { warn, error } as unknown as Logger;
 
     service = createService();
   });
@@ -204,6 +221,58 @@ describe('ForecastResultConsumer', () => {
       '1-0',
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('caps the DLQ with an approximate MAXLEN from the env policy', async () => {
+    service = createService({ FORECAST_DLQ_MAXLEN: 250 });
+
+    await service.processMessage(message('{bad-json'));
+
+    const call = xadd.mock.calls[0] as unknown[];
+    expect(call.slice(0, 5)).toEqual(['forecast:dlq', 'MAXLEN', '~', 250, '*']);
+  });
+
+  it('warns near the DLQ cap and errors once it is reached', async () => {
+    service = createService({
+      FORECAST_DLQ_MAXLEN: 100,
+      FORECAST_DLQ_ALERT_AT: 80,
+    });
+
+    xlen.mockResolvedValue(79);
+    await service.processMessage(message('{bad-json'));
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('dlq_near_capacity'),
+    );
+
+    xlen.mockResolvedValue(80);
+    await service.processMessage(message('{bad-json'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('dlq_near_capacity'),
+    );
+
+    xlen.mockResolvedValue(100);
+    await service.processMessage(message('{bad-json'));
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('dlq_capacity_reached'),
+    );
+  });
+
+  it('does not fail the DLQ write or ACK when the length check fails', async () => {
+    xlen.mockRejectedValue(new Error('xlen down'));
+
+    await expect(service.processMessage(message('{bad-json'))).resolves.toBe(
+      true,
+    );
+
+    expect(xadd).toHaveBeenCalled();
+    expect(xack).toHaveBeenCalledWith(
+      'forecast:results',
+      'forecast-api',
+      '1-0',
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('dlq_length_check_failed'),
+    );
   });
 
   it('moves an oversized payload to the DLQ and ACKs it', async () => {

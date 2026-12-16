@@ -71,6 +71,22 @@ def _float(
         raise ValueError(f"{name} must be a number") from None
 
 
+def _bool(
+    env: Mapping[str, str],
+    name: str,
+    default: bool,
+) -> bool:
+    raw = _text(env, name)
+    if raw is None:
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{name} must be true or false")
+
+
 @dataclass(frozen=True)
 class Settings:
     """Validated worker configuration."""
@@ -95,6 +111,10 @@ class Settings:
     news_timeout_seconds: float = 12.0
     result_series_limit: int = 300
     max_result_bytes: int = 524288
+    jobs_trim_enabled: bool = True
+    jobs_trim_every: int = 100
+    dlq_maxlen: int = 10000
+    dlq_alert_at: int | None = None
     log_level: str = "INFO"
     llm_enabled: bool = False
     llm_base_url: str = "https://api.openai.com/v1"
@@ -171,6 +191,24 @@ class Settings:
             raise ValueError(
                 "FORECAST_MAX_RESULT_BYTES must be greater than zero"
             )
+        if not 1 <= self.jobs_trim_every <= 10000:
+            raise ValueError(
+                "FORECAST_JOBS_TRIM_EVERY must be between 1 and 10000"
+            )
+        if not 1 <= self.dlq_maxlen <= 10_000_000:
+            raise ValueError(
+                "FORECAST_DLQ_MAXLEN must be between 1 and 10000000"
+            )
+        alert_at = self.dlq_alert_at
+        if alert_at is None:
+            # Default tracks the configured cap so changing only MAXLEN never
+            # produces a threshold above it.
+            alert_at = max(1, self.dlq_maxlen * 4 // 5)
+        if not 1 <= alert_at <= self.dlq_maxlen:
+            raise ValueError(
+                "FORECAST_DLQ_ALERT_AT must be between 1 and FORECAST_DLQ_MAXLEN"
+            )
+        object.__setattr__(self, "dlq_alert_at", alert_at)
 
         llm_base_url = str(self.llm_base_url or "").strip().rstrip("/") or "https://api.openai.com/v1"
         object.__setattr__(self, "llm_base_url", llm_base_url)
@@ -205,6 +243,13 @@ class Settings:
 
         fixture_raw = _text(source, "FORECAST_FIXTURE_CSV")
         fixture_csv = Path(fixture_raw) if fixture_raw is not None else None
+
+        dlq_maxlen = _int(source, "FORECAST_DLQ_MAXLEN", 10000)
+        dlq_alert_at = (
+            _int(source, "FORECAST_DLQ_ALERT_AT", 0)
+            if _text(source, "FORECAST_DLQ_ALERT_AT") is not None
+            else None
+        )
 
         return cls(
             redis_url=_text(source, "REDIS_URL") or "",
@@ -247,6 +292,12 @@ class Settings:
             max_result_bytes=_int(
                 source, "FORECAST_MAX_RESULT_BYTES", 524288
             ),
+            jobs_trim_enabled=_bool(
+                source, "FORECAST_JOBS_TRIM_ENABLED", True
+            ),
+            jobs_trim_every=_int(source, "FORECAST_JOBS_TRIM_EVERY", 100),
+            dlq_maxlen=dlq_maxlen,
+            dlq_alert_at=dlq_alert_at,
             log_level=(
                 _text(source, "FORECAST_LOG_LEVEL", "INFO") or "INFO"
             ).upper(),

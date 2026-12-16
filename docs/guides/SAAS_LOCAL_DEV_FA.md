@@ -885,9 +885,9 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T api \
 - replay در حالت عادی idempotent است: بعد از `XDEL` اجرای دوباره همان entry را نمی‌بیند. اگر بین `XADD`/`XDEL` پروسه crash کند، ممکن است پیام duplicate شود؛ worker با `jobId` و result consumer با attempt/status idempotent هستند و دوباره‌کاری مخرب ندارند.
 - خطای اتصال یا خطای غیرمنتظره exit code غیرصفر می‌دهد و فقط `event=dlq_requeue_failed` و `errorName` را چاپ می‌کند.
 
-### trim ایمن result stream
+### trim ایمن streamها
 
-API فقط مالک ACK روی `FORECAST_RESULTS_STREAM` است؛ بنابراین فقط همین stream را trim می‌کند. `forecast:jobs` هرگز از سمت API trim نمی‌شود، چون ACK آن در worker است و trim می‌تواند پیام pending worker را از بین ببرد.
+API مالک ACK روی `FORECAST_RESULTS_STREAM` است؛ بنابراین همین stream را trim می‌کند. `forecast:jobs` هرگز از سمت API trim نمی‌شود، چون ACK آن در worker است و trim می‌تواند پیام pending worker را از بین ببرد. از issue #32 خود worker با همین الگوریتم `forecast:jobs` را trim می‌کند و `forecast:dlq` هم سقف `MAXLEN ~` و alert دارد؛ سیاست کامل در بخش ۲۴ راهنمای عملیات (`SAAS_OPERATIONS_FA.md`) آمده است.
 
 - بعد از هر ACK موفق یک counter داخلی زیاد می‌شود و فقط هر `FORECAST_RESULTS_TRIM_EVERY` پیام (پیش‌فرض ۱۰۰) یک بار شرط trim بررسی می‌شود.
 - قبل از trim، `XPENDING` گرفته می‌شود؛ اگر هر pending وجود داشته باشد trim انجام نمی‌شود.
@@ -906,12 +906,17 @@ FORECAST_RETRY_BASE_SECONDS=5
 FORECAST_RETRY_MAX_SECONDS=300
 FORECAST_RESULTS_TRIM_ENABLED=true
 FORECAST_RESULTS_TRIM_EVERY=100
+FORECAST_JOBS_TRIM_ENABLED=true
+FORECAST_JOBS_TRIM_EVERY=100
+FORECAST_DLQ_MAXLEN=10000
+FORECAST_DLQ_ALERT_AT=
 ```
 
 - `FORECAST_MAX_ATTEMPTS` بین ۱ تا ۱۰ است.
 - `FORECAST_RETRY_BASE_SECONDS` بین ۱ تا ۳۶۰۰ است.
 - `FORECAST_RETRY_MAX_SECONDS` بین base و ۸۶۴۰۰ است؛ مقدار کمتر از base در startup رد می‌شود.
-- `FORECAST_RESULTS_TRIM_EVERY` بین ۱ تا ۱۰۰۰۰ است.
+- `FORECAST_RESULTS_TRIM_EVERY` و `FORECAST_JOBS_TRIM_EVERY` بین ۱ تا ۱۰۰۰۰ هستند.
+- `FORECAST_DLQ_MAXLEN` بین ۱ تا ۱۰۰۰۰۰۰۰ است و `FORECAST_DLQ_ALERT_AT` (اختیاری) بین ۱ تا همان سقف؛ خالی یعنی ۸۰٪ سقف.
 - در `apps/api/test/setup-env.ts` و `setup-auth-env.ts` مقدارهای تست صریح ست شده‌اند.
 
 > هشدار: T62 فقط retry/backoff، DLQ replay و stream trim است. backup/restore در T63 (بخش ۲۷) و retention دیتابیس در T64 (بخش ۲۸) اضافه شدند.

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PaymentStatus, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { RedisService } from '../../../infra/redis/redis.service';
+import { dlqCapacityLevel, logDlqCapacity } from '../../jobs/dlq-cap';
 import type { AdminOverview } from '../types/admin.types';
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
@@ -30,6 +31,8 @@ export class AdminOverviewService {
     const expiringBefore = new Date(now.getTime() + EXPIRING_WINDOW);
     const jobsStream = this.config.getOrThrow<string>('FORECAST_JOBS_STREAM');
     const dlqStream = this.config.getOrThrow<string>('FORECAST_DLQ_STREAM');
+    const dlqMaxlen = this.config.getOrThrow<number>('FORECAST_DLQ_MAXLEN');
+    const dlqAlertAt = this.config.getOrThrow<number>('FORECAST_DLQ_ALERT_AT');
 
     const [
       usersTotal,
@@ -107,6 +110,15 @@ export class AdminOverviewService {
       this.streamLength(dlqStream),
     ]);
 
+    if (dlqStreamLength !== null) {
+      logDlqCapacity(
+        dlqCapacityLevel(dlqStreamLength, dlqMaxlen, dlqAlertAt),
+        { stream: dlqStream, maxlen: dlqMaxlen },
+        this.logger,
+        dlqStreamLength,
+      );
+    }
+
     return {
       users: {
         total: usersTotal,
@@ -157,10 +169,21 @@ export class AdminOverviewService {
   } | null> {
     const jobsStream = this.config.getOrThrow<string>('FORECAST_JOBS_STREAM');
     const dlqStream = this.config.getOrThrow<string>('FORECAST_DLQ_STREAM');
+    const dlqMaxlen = this.config.getOrThrow<number>('FORECAST_DLQ_MAXLEN');
+    const dlqAlertAt = this.config.getOrThrow<number>('FORECAST_DLQ_ALERT_AT');
     const [jobsStreamLength, dlqLength] = await Promise.all([
       this.streamLength(jobsStream),
       this.streamLength(dlqStream),
     ]);
+
+    if (dlqLength !== null) {
+      logDlqCapacity(
+        dlqCapacityLevel(dlqLength, dlqMaxlen, dlqAlertAt),
+        { stream: dlqStream, maxlen: dlqMaxlen },
+        this.logger,
+        dlqLength,
+      );
+    }
 
     if (jobsStreamLength === null && dlqLength === null) {
       return null;

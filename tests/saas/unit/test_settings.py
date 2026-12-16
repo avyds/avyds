@@ -48,6 +48,10 @@ def test_defaults_are_applied() -> None:
     assert settings.news_timeout_seconds == 12.0
     assert settings.result_series_limit == 300
     assert settings.max_result_bytes == 524288
+    assert settings.jobs_trim_enabled is True
+    assert settings.jobs_trim_every == 100
+    assert settings.dlq_maxlen == 10000
+    assert settings.dlq_alert_at == 8000
     assert settings.log_level == "INFO"
 
 
@@ -116,11 +120,46 @@ def test_invalid_modes_are_rejected(name: str, value: str) -> None:
         ("FORECAST_RESULT_SERIES_LIMIT", "301"),
         ("FORECAST_MAX_RESULT_BYTES", "0"),
         ("FORECAST_MAX_RESULT_BYTES", "lots"),
+        ("FORECAST_JOBS_TRIM_ENABLED", "sometimes"),
+        ("FORECAST_JOBS_TRIM_EVERY", "0"),
+        ("FORECAST_JOBS_TRIM_EVERY", "10001"),
+        ("FORECAST_DLQ_MAXLEN", "0"),
+        ("FORECAST_DLQ_ALERT_AT", "0"),
     ],
 )
 def test_invalid_numbers_are_rejected(name: str, value: str) -> None:
     with pytest.raises(ValueError, match=name):
         Settings.from_env(_env(**{name: value}))
+
+
+def test_dlq_alert_default_follows_configured_maxlen() -> None:
+    settings = Settings.from_env(_env(FORECAST_DLQ_MAXLEN="1000"))
+
+    assert settings.dlq_maxlen == 1000
+    assert settings.dlq_alert_at == 800
+
+
+def test_dlq_alert_must_not_exceed_maxlen() -> None:
+    with pytest.raises(ValueError, match="FORECAST_DLQ_ALERT_AT"):
+        Settings.from_env(
+            _env(FORECAST_DLQ_MAXLEN="100", FORECAST_DLQ_ALERT_AT="101")
+        )
+
+
+def test_jobs_trim_and_dlq_policy_accept_explicit_values() -> None:
+    settings = Settings.from_env(
+        _env(
+            FORECAST_JOBS_TRIM_ENABLED="false",
+            FORECAST_JOBS_TRIM_EVERY="7",
+            FORECAST_DLQ_MAXLEN="500",
+            FORECAST_DLQ_ALERT_AT="450",
+        )
+    )
+
+    assert settings.jobs_trim_enabled is False
+    assert settings.jobs_trim_every == 7
+    assert settings.dlq_maxlen == 500
+    assert settings.dlq_alert_at == 450
 
 
 def test_repr_and_str_never_expose_redis_url() -> None:

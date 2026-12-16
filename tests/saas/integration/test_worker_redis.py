@@ -164,6 +164,26 @@ def test_job_fixture_runs_from_jobs_to_results(
     ) == 0
 
 
+def test_acked_jobs_are_trimmed_when_nothing_is_pending(
+    redis_client,
+    namespace: str,
+) -> None:
+    settings = _settings(namespace, jobs_trim_every=1)
+    producer = StreamsClient.from_url(
+        settings.redis_url,
+        dlq_stream=settings.dlq_stream,
+    )
+    try:
+        producer.add(settings.jobs_stream, _job_payload())
+        assert _run_once(settings) == 1
+    finally:
+        producer.close()
+
+    # The single entry was delivered, ACKed and is now provably safe to trim.
+    assert redis_client.xlen(settings.jobs_stream) == 0
+    assert redis_client.xlen(settings.results_stream) == 2
+
+
 def test_claim_after_crash_processes_pending_message(
     redis_client,
     namespace: str,

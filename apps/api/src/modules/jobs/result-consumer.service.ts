@@ -15,6 +15,7 @@ import {
   ResultContractValidator,
   type ResultEnvelopePayload,
 } from './result-contract.validator';
+import { addToDlq, alertIfDlqNearCapacity } from './dlq-cap';
 import { computeRetryDelayMs, shouldScheduleRetry } from './retry-policy';
 import { ResultsStreamTrimmer } from './stream-trim';
 
@@ -163,6 +164,8 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
   private readonly maxAttempts: number;
   private readonly retryBaseSeconds: number;
   private readonly retryMaxSeconds: number;
+  private readonly dlqMaxlen: number;
+  private readonly dlqAlertAt: number;
   private readonly trimmer: ResultsStreamTrimmer;
 
   constructor(
@@ -196,6 +199,8 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
     this.retryMaxSeconds = config.getOrThrow<number>(
       'FORECAST_RETRY_MAX_SECONDS',
     );
+    this.dlqMaxlen = config.getOrThrow<number>('FORECAST_DLQ_MAXLEN');
+    this.dlqAlertAt = config.getOrThrow<number>('FORECAST_DLQ_ALERT_AT');
     this.trimmer = new ResultsStreamTrimmer(
       () => redisService.getClient(),
       {
@@ -593,9 +598,22 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
       failedAt: new Date().toISOString(),
     };
 
-    await this.redisService
-      .getClient()
-      .xadd(this.dlqStream, '*', 'payload', JSON.stringify(entry));
+    const client = this.redisService.getClient();
+
+    await addToDlq(
+      client,
+      { stream: this.dlqStream, maxlen: this.dlqMaxlen },
+      JSON.stringify(entry),
+    );
+    await alertIfDlqNearCapacity(
+      client,
+      {
+        stream: this.dlqStream,
+        maxlen: this.dlqMaxlen,
+        alertAt: this.dlqAlertAt,
+      },
+      this.logger,
+    );
   }
 
   private async ack(messageId: string): Promise<void> {

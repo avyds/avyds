@@ -277,6 +277,10 @@ services:
       FORECAST_RETRY_MAX_SECONDS: ${FORECAST_RETRY_MAX_SECONDS:-300}
       FORECAST_RESULTS_TRIM_ENABLED: ${FORECAST_RESULTS_TRIM_ENABLED:-true}
       FORECAST_RESULTS_TRIM_EVERY: ${FORECAST_RESULTS_TRIM_EVERY:-100}
+      # Empty ALERT_AT tracks 80% of MAXLEN inside validateEnv, so raising
+      # only the cap can never produce a threshold above it.
+      FORECAST_DLQ_MAXLEN: ${FORECAST_DLQ_MAXLEN:-10000}
+      FORECAST_DLQ_ALERT_AT: ${FORECAST_DLQ_ALERT_AT:-}
       FORECAST_RETENTION_ENABLED: ${FORECAST_RETENTION_ENABLED:-true}
       FORECAST_RETENTION_DAYS: ${FORECAST_RETENTION_DAYS:-30}
       FORECAST_RETENTION_BATCH_SIZE: ${FORECAST_RETENTION_BATCH_SIZE:-500}
@@ -516,6 +520,14 @@ services:
       FORECAST_NEWS_TIMEOUT_SECONDS: ${FORECAST_NEWS_TIMEOUT_SECONDS:-12}
       FORECAST_RESULT_SERIES_LIMIT: ${FORECAST_RESULT_SERIES_LIMIT:-300}
       FORECAST_MAX_RESULT_BYTES: ${FORECAST_MAX_RESULT_BYTES:-524288}
+      # The worker owns the forecast:jobs consumer group, so it also owns
+      # pending-safe trimming of that stream (the API owns forecast:results).
+      FORECAST_JOBS_TRIM_ENABLED: ${FORECAST_JOBS_TRIM_ENABLED:-true}
+      FORECAST_JOBS_TRIM_EVERY: ${FORECAST_JOBS_TRIM_EVERY:-100}
+      # DLQ is written by both the worker and the API result consumer; both
+      # apply the same cap and alert policy.
+      FORECAST_DLQ_MAXLEN: ${FORECAST_DLQ_MAXLEN:-10000}
+      FORECAST_DLQ_ALERT_AT: ${FORECAST_DLQ_ALERT_AT:-}
       FORECAST_LOG_LEVEL: ${FORECAST_LOG_LEVEL:-INFO}
       LLM_ENABLED: ${LLM_ENABLED:-false}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}

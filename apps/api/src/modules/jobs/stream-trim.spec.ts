@@ -167,4 +167,25 @@ describe('ResultsStreamTrimmer', () => {
 
     expect(xtrim).not.toHaveBeenCalled();
   });
+
+  it('is stream-agnostic: the same guards hold for forecast:jobs', async () => {
+    const jobsGroup = 'forecast-workers';
+    xinfo.mockResolvedValue(groupsResponse('123-5', jobsGroup));
+    const trimmer = new ResultsStreamTrimmer(
+      () => ({ xpending, xinfo, xtrim }),
+      {
+        stream: 'forecast:jobs',
+        group: jobsGroup,
+        enabled: true,
+        every: 1,
+      },
+      { warn },
+    );
+
+    await trimmer.recordAck('123-5');
+
+    expect(xpending).toHaveBeenCalledWith('forecast:jobs', jobsGroup);
+    expect(xinfo).toHaveBeenCalledWith('GROUPS', 'forecast:jobs');
+    expect(xtrim).toHaveBeenCalledWith('forecast:jobs', 'MINID', '123-6');
+  });
 });
