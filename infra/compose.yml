@@ -57,13 +57,24 @@ services:
     # The official entrypoint starts as root, chowns/chmods the data dir and
     # drops privileges to the postgres user (su/setpriv) before exec'ing the
     # server. Booting with cap_drop: [ALL] alone fails at
-    # `chown: ... Operation not permitted` / `failed switching to 'postgres'`;
-    # these three are the minimal set that boots and initializes (verified).
+    # `chown: ... Operation not permitted` / `failed switching to 'postgres'`.
+    # On an EXISTING volume PGDATA is postgres-owned mode 0700 (initdb
+    # tightened the image's world-traversable dir), so the root entrypoint's
+    # `find "$PGDATA" ... -exec chown` cannot even traverse it without
+    # DAC_OVERRIDE (fatal: `find: ... Permission denied`, restart loop) and
+    # its `chmod 00700 "$PGDATA"` / `chmod 03775 /run/postgresql` need FOWNER
+    # (`chmod: Operation not permitted` without it). Fresh-volume boots mask
+    # both: the image dir is mode 1777 until initdb runs. Verified on an
+    # existing volume: caps-only fails, limits/pids-only boots,
+    # +DAC_OVERRIDE boots (chmod errors remain), +DAC_OVERRIDE+FOWNER is
+    # clean and SELECT works (#28 follow-up).
     cap_drop: ["ALL"]
     cap_add:
       - CHOWN
       - SETUID
       - SETGID
+      - DAC_OVERRIDE
+      - FOWNER
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-signalo}
       POSTGRES_USER: ${POSTGRES_USER:-signalo}
@@ -99,11 +110,19 @@ services:
     # to redis via setpriv/su. cap_drop: [ALL] alone fails with
     # `setpriv: setresuid failed: Operation not permitted`; without CHOWN it
     # fails on any root-owned file in the volume (#28 boot probes).
+    # On an EXISTING volume `appendonlydir` is redis-owned mode 0700 (the
+    # server's umask 0077), so the root entrypoint's `find . ... -exec chown`
+    # cannot traverse ./appendonlydir without DAC_OVERRIDE (fatal:
+    # `find: ./appendonlydir: Permission denied`). FOWNER alone does not fix
+    # traversal (verified); DAC_OVERRIDE alone boots clean on the existing
+    # volume with data intact, so FOWNER is deliberately not added (#28
+    # follow-up).
     cap_drop: ["ALL"]
     cap_add:
       - CHOWN
       - SETUID
       - SETGID
+      - DAC_OVERRIDE
     command:
       - redis-server
       - --appendonly
