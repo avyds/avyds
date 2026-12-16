@@ -110,6 +110,7 @@ export const adminMessages = {
   overviewNoRecentAudit: "رویدادی ثبت نشده است.",
   overviewNoRecentPayments: "پرداختی ثبت نشده است.",
   overviewRecentAuditHint: "۶ رویداد آخر",
+  overviewAuditLoadError: "دریافت آخرین رویدادهای مدیریتی ممکن نشد. دوباره تلاش کنید.",
 
   usersTitle: "کاربران",
   usersLead: "جست‌وجو، فیلتر و مدیریت حساب کاربران.",

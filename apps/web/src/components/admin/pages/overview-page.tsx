@@ -20,9 +20,12 @@ export function AdminOverviewPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [audit, setAudit] = useState<AdminAuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [auditLoading, setAuditLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [auditNonce, setAuditNonce] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,20 +37,15 @@ export function AdminOverviewPage() {
       setForbidden(false);
 
       try {
-        const [nextOverview, auditItems] = await Promise.all([
-          adminApi.getOverview({ signal: controller.signal }),
-          adminApi
-            .listAudit({ limit: 6 }, { signal: controller.signal })
-            .then((page) => page.items)
-            .catch(() => [] as AdminAuditEntry[]),
-        ]);
+        const nextOverview = await adminApi.getOverview({
+          signal: controller.signal,
+        });
 
         if (!active) {
           return;
         }
 
         setOverview(nextOverview);
-        setAudit(auditItems);
       } catch (requestError: unknown) {
         if (!active) {
           return;
@@ -75,6 +73,56 @@ export function AdminOverviewPage() {
       controller.abort();
     };
   }, [nonce]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    void (async () => {
+      setAuditLoading(true);
+      setAuditError(null);
+      setForbidden(false);
+
+      try {
+        const page = await adminApi.listAudit(
+          { limit: 6 },
+          { signal: controller.signal },
+        );
+
+        if (!active) {
+          return;
+        }
+
+        setAudit(page.items);
+      } catch (requestError: unknown) {
+        if (!active) {
+          return;
+        }
+
+        setAudit([]);
+
+        if (isAdminForbidden(requestError)) {
+          setForbidden(true);
+        } else {
+          setAuditError(
+            getAdminErrorMessage(
+              requestError,
+              adminMessages.overviewAuditLoadError,
+            ),
+          );
+        }
+      } finally {
+        if (active) {
+          setAuditLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [nonce, auditNonce]);
 
   if (forbidden) {
     return <AdminAccessDenied />;
@@ -298,6 +346,9 @@ export function AdminOverviewPage() {
               caption={adminMessages.overviewRecentAudit}
               rows={audit}
               getRowKey={(entry) => entry.id}
+              loading={auditLoading}
+              errorMessage={auditError}
+              onRetry={() => setAuditNonce((current) => current + 1)}
               emptyMessage={adminMessages.overviewNoRecentAudit}
               columns={[
                 {
