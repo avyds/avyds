@@ -63,7 +63,7 @@ const navigation: AdminNavItem[] = [
 ];
 
 const activeLinkClasses =
-  "bg-ink text-paper shadow-[0_10px_24px_-14px_rgba(20,24,21,0.9)]";
+  "bg-ink text-paper shadow-raise";
 const idleLinkClasses = "text-muted hover:bg-ink/5 hover:text-ink";
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -97,7 +97,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <BrandLink />
 
-          <span className="hidden items-center gap-1.5 rounded-full border border-line bg-canvas/80 px-3 py-1 text-[11px] font-bold text-ink-soft sm:inline-flex">
+          <span className="hidden items-center gap-1.5 rounded-full border border-line bg-canvas/80 px-3 py-1 text-caption font-bold text-ink-soft sm:inline-flex">
             <ShieldCheckIcon className="h-3.5 w-3.5 text-mint-700" />
             {adminMessages.title}
           </span>
@@ -106,7 +106,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <span className="flex items-center gap-2 rounded-full border border-line bg-paper/80 p-1 sm:py-1 sm:pe-3 sm:ps-1">
               <span
                 aria-hidden="true"
-                className="grid h-7 w-7 place-items-center rounded-full bg-ink text-[11px] font-black text-mint-300"
+                className="grid h-7 w-7 place-items-center rounded-full bg-ink text-caption font-black text-mint-300"
               >
                 {(user?.email ?? "A").charAt(0).toUpperCase()}
               </span>

@@ -26,9 +26,9 @@ function getDirectionTone(direction: string): {
       };
     case "short":
       return {
-        pill: "border-red-200 bg-red-50 text-red-800",
-        dot: "bg-red-500",
-        bar: "bg-red-400",
+        pill: "border-danger-200 bg-danger-50 text-danger-800",
+        dot: "bg-danger-500",
+        bar: "bg-danger-400",
       };
     default:
       return {
@@ -123,14 +123,14 @@ export function AdvisorCard({ result }: { result: ForecastResult }) {
           >
             <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
             {directionLabel}
-            <span className="text-[11px] font-semibold opacity-70">
+            <span className="text-caption font-semibold opacity-70">
               {formatPercent(confidence)}
             </span>
           </span>
         </div>
 
         <div className="mt-4">
-          <div className="flex items-center justify-between text-[11px] text-muted">
+          <div className="flex items-center justify-between text-caption text-muted">
             <span>{messages.forecastAdvisorConfidence}</span>
             <span className="font-bold text-ink-soft">{formatPercent(confidence)}</span>
           </div>
@@ -173,8 +173,8 @@ export function AdvisorCard({ result }: { result: ForecastResult }) {
             ) : null}
 
             {llm.risks.length > 0 ? (
-              <div className="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-4">
-                <h3 className="text-xs font-black text-amber-900">
+              <div className="rounded-2xl border border-warning-200/70 bg-warning-50/40 p-4">
+                <h3 className="text-xs font-black text-warning-900">
                   {messages.forecastAdvisorRisks}
                 </h3>
                 <ul className="mt-2 space-y-2">
@@ -183,7 +183,7 @@ export function AdvisorCard({ result }: { result: ForecastResult }) {
                       key={index}
                       className="flex items-start gap-2 text-sm leading-6 text-ink-soft"
                     >
-                      <AlertIcon className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                      <AlertIcon className="mt-1 h-3.5 w-3.5 shrink-0 text-warning-600" />
                       <span>{risk}</span>
                     </li>
                   ))}

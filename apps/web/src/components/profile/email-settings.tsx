@@ -65,10 +65,10 @@ export function EmailVerificationCard() {
           {user.email}
         </span>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-bold ${
             isVerified
               ? "bg-mint-100 text-mint-900"
-              : "bg-amber-100 text-amber-900"
+              : "bg-warning-100 text-warning-900"
           }`}
         >
           <span
@@ -110,7 +110,7 @@ export function EmailVerificationCard() {
       ) : null}
 
       {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+        <p role="alert" className="mt-3 text-sm font-medium text-danger-700">
           {error}
         </p>
       ) : null}
@@ -252,11 +252,11 @@ export function EmailChangeForm() {
         {formError ? (
           <p
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800"
+            className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
           >
             <span
               aria-hidden="true"
-              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
             />
             {formError}
           </p>

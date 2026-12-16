@@ -101,7 +101,7 @@ function DetailRow({
 }) {
   return (
     <div className="rounded-xl border border-line bg-canvas/50 px-3 py-2">
-      <dt className="text-[11px] font-semibold text-muted">{label}</dt>
+      <dt className="text-caption font-semibold text-muted">{label}</dt>
       <dd className="mt-1 break-words text-xs font-medium text-ink-soft">
         {children}
       </dd>
@@ -690,13 +690,13 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
       {detailError ? (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
         >
           <p>{detailError}</p>
           <button
             type="button"
             onClick={() => setRefreshNonce((current) => current + 1)}
-            className="self-start rounded-xl bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800 sm:self-auto"
+            className="self-start rounded-xl bg-danger-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-danger-800 sm:self-auto"
           >
             {adminMessages.retry}
           </button>
@@ -711,7 +711,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-[11px] font-bold tracking-wide text-muted">
+                <p className="text-caption font-bold tracking-wide text-muted">
                   {adminMessages.userDetailEmail}
                 </p>
                 <h2
@@ -732,10 +732,10 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                   kind="user"
                 />
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-caption font-semibold ${
                     detail.user.emailVerifiedAt
                       ? "border-mint-200 bg-mint-50 text-mint-900"
-                      : "border-amber-200 bg-amber-50 text-amber-900"
+                      : "border-warning-200 bg-warning-50 text-warning-900"
                   }`}
                 >
                   {detail.user.emailVerifiedAt
@@ -790,7 +790,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                     setDialogError(null);
                     setDialog({ kind: "disable" });
                   }}
-                  className="rounded-xl bg-red-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-800"
+                  className="rounded-xl bg-danger-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-danger-800"
                 >
                   {adminMessages.userDetailDisable}
                 </button>
@@ -869,7 +869,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
           {actionError ? (
             <p
               role="alert"
-              className="rounded-2xl border border-red-200 bg-red-50/80 px-4 py-3 text-xs font-medium text-red-800"
+              className="rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-xs font-medium text-danger-800"
             >
               {actionError}
             </p>
@@ -957,7 +957,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       <option value="ADMIN">{adminMessages.roleAdmin}</option>
                     </select>
                   </Field>
-                  <p className="text-[11px] leading-6 text-muted">
+                  <p className="text-caption leading-6 text-muted">
                     {adminMessages.userDetailRoleHint}
                   </p>
                   <button
@@ -1042,7 +1042,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                               setDialogError(null);
                               setDialog({ kind: "cancelSubscription" });
                             }}
-                            className="font-semibold text-red-700 underline-offset-4 hover:text-red-900 hover:underline"
+                            className="font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
                           >
                             {adminMessages.userSubscriptionCancel}
                           </button>
@@ -1061,7 +1061,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                     <h2 className="text-sm font-bold text-ink">
                       {adminMessages.userSubscriptionGrant}
                     </h2>
-                    <p className="text-[11px] leading-6 text-muted">
+                    <p className="text-caption leading-6 text-muted">
                       {adminMessages.userSubscriptionGrantHint}
                     </p>
                     <Field label={adminMessages.userSubscriptionPlan}>
@@ -1106,7 +1106,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                     {grantError ? (
                       <p
                         role="alert"
-                        className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+                        className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
                       >
                         {grantError}
                       </p>
@@ -1130,7 +1130,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                     <h2 className="text-sm font-bold text-ink">
                       {adminMessages.userSubscriptionExtend}
                     </h2>
-                    <p className="text-[11px] leading-6 text-muted">
+                    <p className="text-caption leading-6 text-muted">
                       {adminMessages.userSubscriptionExtendHint}
                     </p>
                     <Field label={adminMessages.userSubscriptionPeriodEnd}>
@@ -1157,7 +1157,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                     {extendError ? (
                       <p
                         role="alert"
-                        className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+                        className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
                       >
                         {extendError}
                       </p>
@@ -1199,7 +1199,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       render: (payment) => (
                         <span
                           dir="ltr"
-                          className="font-mono text-[11px]"
+                          className="font-mono text-caption"
                           title={payment.id}
                         >
                           {payment.id.slice(0, 8)}…
@@ -1229,7 +1229,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       id: "refId",
                       header: adminMessages.paymentsColumnRefId,
                       render: (payment) => (
-                        <span dir="ltr" className="font-mono text-[11px]">
+                        <span dir="ltr" className="font-mono text-caption">
                           {payment.refId ?? adminMessages.notAvailable}
                         </span>
                       ),
@@ -1276,7 +1276,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                 {usageError ? (
                   <div
                     role="alert"
-                    className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-3 text-xs text-red-800 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-xs text-danger-800 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <p>{adminMessages.userUsageLoadError}</p>
                     <button
@@ -1321,7 +1321,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       render: (job) => (
                         <span
                           dir="ltr"
-                          className="font-mono text-[11px] font-bold"
+                          className="font-mono text-caption font-bold"
                         >
                           {job.symbol ?? adminMessages.notAvailable}
                         </span>
@@ -1347,7 +1347,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       id: "error",
                       header: adminMessages.jobsColumnError,
                       render: (job) => (
-                        <span dir="ltr" className="text-[11px] text-red-700">
+                        <span dir="ltr" className="text-caption text-danger-700">
                           {job.errorCode ??
                             job.error?.code ??
                             adminMessages.notAvailable}
@@ -1385,7 +1385,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                 {securityError ? (
                   <div
                     role="alert"
-                    className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-3 text-xs text-red-800 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-xs text-danger-800 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <p>{adminMessages.userTabLoadError}</p>
                     <button
@@ -1415,7 +1415,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                           render: (session) => (
                             <span
                               dir="ltr"
-                              className="block max-w-64 truncate text-[11px]"
+                              className="block max-w-64 truncate text-caption"
                               title={session.userAgent ?? undefined}
                             >
                               {session.userAgent ??
@@ -1479,7 +1479,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                           id: "prefix",
                           header: adminMessages.userApiKeyPrefix,
                           render: (apiKey) => (
-                            <span dir="ltr" className="font-mono text-[11px]">
+                            <span dir="ltr" className="font-mono text-caption">
                               {apiKey.prefix}
                             </span>
                           ),
@@ -1501,7 +1501,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                           header: adminMessages.userApiKeyRevokedAt,
                           render: (apiKey) =>
                             apiKey.revokedAt ? (
-                              <span className="font-semibold text-red-700">
+                              <span className="font-semibold text-danger-700">
                                 {adminMessages.userApiKeyRevoked} —{" "}
                                 {formatDate(apiKey.revokedAt)}
                               </span>
@@ -1561,7 +1561,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       render: (entry) => (
                         <span
                           dir="ltr"
-                          className="font-mono text-[11px] text-muted"
+                          className="font-mono text-caption text-muted"
                         >
                           {getAuditTargetLabel(entry.targetType)}
                           {entry.targetId ? ` / ${entry.targetId}` : ""}

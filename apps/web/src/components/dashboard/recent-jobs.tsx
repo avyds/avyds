@@ -13,7 +13,7 @@ const createdAtFormatter = new Intl.DateTimeFormat("fa-IR", {
 });
 
 const headerCellClasses =
-  "whitespace-nowrap px-4 py-3.5 text-right text-[11px] font-bold tracking-wide text-muted";
+  "whitespace-nowrap px-4 py-3.5 text-right text-caption font-bold tracking-wide text-muted";
 const bodyCellClasses =
   "whitespace-nowrap px-4 py-4 text-sm text-ink-soft";
 
@@ -32,7 +32,7 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
         </div>
 
         <div className="relative">
-          <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-ink text-mint-300 shadow-[0_18px_35px_-20px_rgba(20,24,21,0.8)]">
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-ink text-mint-300 shadow-pop">
             <ChartIcon className="h-7 w-7" />
           </div>
           <p className="mt-5 text-base font-bold text-ink">

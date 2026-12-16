@@ -44,9 +44,9 @@ function UsageBar({ label, used, limit, resetsAt }: UsageBarProps) {
   const percent = getPercent(used, limit);
   const barColor =
     percent >= 100
-      ? "bg-red-500"
+      ? "bg-danger-500"
       : percent >= 80
-        ? "bg-amber-500"
+        ? "bg-warning-500"
         : "bg-gradient-to-l from-mint-600 to-mint-400";
 
   return (
@@ -76,11 +76,11 @@ function UsageBar({ label, used, limit, resetsAt }: UsageBarProps) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-ink-soft">
+        <span className="text-caption font-bold text-ink-soft">
           {percent.toLocaleString("fa-IR")}٪
         </span>
         {resetsAt ? (
-          <span className="inline-flex items-center gap-1 text-[11px] text-muted">
+          <span className="inline-flex items-center gap-1 text-caption text-muted">
             <ClockIcon className="h-3.5 w-3.5" />
             {messages.dailyResetsAt}:{" "}
             <time dir="ltr" dateTime={resetsAt}>
@@ -112,12 +112,12 @@ export function UsageMeter({ usage }: { usage: UsageSummary }) {
               <SparkIcon className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">
+              <p className="text-caption font-bold uppercase tracking-[0.16em] text-muted">
                 {messages.plan}
               </p>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-xl font-black tracking-tight text-ink">
                 <span>{getPlanLabel(usage.planId)}</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-100 px-2.5 py-0.5 text-[10px] font-bold text-mint-900">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-100 px-2.5 py-0.5 text-2xs font-bold text-mint-900">
                   <span
                     aria-hidden="true"
                     className="h-1.5 w-1.5 rounded-full bg-mint-500"
@@ -130,7 +130,7 @@ export function UsageMeter({ usage }: { usage: UsageSummary }) {
 
           <dl className="flex flex-wrap items-center gap-x-8 gap-y-4">
             <div>
-              <dt className="text-[11px] font-semibold text-muted">
+              <dt className="text-caption font-semibold text-muted">
                 {messages.billingPeriod}
               </dt>
               <dd className="mt-1 flex flex-wrap items-center gap-1 text-sm font-medium text-ink-soft">
@@ -146,7 +146,7 @@ export function UsageMeter({ usage }: { usage: UsageSummary }) {
               </dd>
             </div>
             <div className="sm:border-s sm:border-line sm:ps-8">
-              <dt className="text-[11px] font-semibold text-muted">
+              <dt className="text-caption font-semibold text-muted">
                 {messages.maxCandles}
               </dt>
               <dd

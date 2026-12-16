@@ -62,7 +62,7 @@ export default function ContactPage() {
       <JsonLd />
       <section
         aria-labelledby="contact-hero"
-        className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10"
+        className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10"
       >
         <div className="relative max-w-3xl">
           <p className="eyebrow">
@@ -78,7 +78,7 @@ export default function ContactPage() {
           >
             خوشحال می‌شویم از شما بشنویم
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-[15px] sm:leading-9">
+          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-subtitle sm:leading-9">
             پشتیبانی سیگنالو ایمیلی است: کافی است به آدرس زیر پیام دهید. برای
             اینکه سریع‌تر به نتیجه برسید، اول چک‌لیست «قبل از پیام» همین صفحه
             را مرور کنید.
@@ -103,7 +103,7 @@ export default function ContactPage() {
           راه‌های ارتباطی
         </h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <article className="flex flex-col rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+          <article className="flex flex-col rounded-card border border-line bg-paper p-6 shadow-card sm:p-8">
             <h3 className="text-lg font-black text-ink">ایمیل پشتیبانی</h3>
             <p className="mt-1 text-xs leading-6 text-muted">
               تنها کانال رسمی ارتباط با تیم سیگنالو
@@ -114,7 +114,7 @@ export default function ContactPage() {
             >
               support@signalo.local
             </p>
-            <p className="mt-3 flex items-start gap-2 text-[13px] leading-7 text-muted">
+            <p className="mt-3 flex items-start gap-2 text-body leading-7 text-muted">
               <ClockIcon className="mt-1 h-4 w-4 shrink-0 text-mint-700" />
               معمولاً زیر ۲۴ ساعت کاری پاسخ می‌دهیم؛ روزهای کاری ما شنبه تا
               چهارشنبه است.
@@ -128,12 +128,12 @@ export default function ContactPage() {
             </a>
           </article>
 
-          <article className="flex flex-col rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+          <article className="flex flex-col rounded-card border border-line bg-paper p-6 shadow-card sm:p-8">
             <h3 className="text-lg font-black text-ink">پاسخ‌های فوری</h3>
             <p className="mt-1 text-xs leading-6 text-muted">
               بدون انتظار برای پاسخ‌گویی
             </p>
-            <ul className="mt-4 space-y-2.5 text-[13px] leading-7 text-muted">
+            <ul className="mt-4 space-y-2.5 text-body leading-7 text-muted">
               {[
                 "سهمیه‌ها، قیمت و پرداخت: صفحه سؤالات متداول",
                 "آموزش خواندن گزارش و مفاهیم بازار: بلاگ سیگنالو",
@@ -159,7 +159,7 @@ export default function ContactPage() {
 
       <section
         aria-labelledby="contact-before"
-        className="mt-10 rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+        className="mt-10 rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8"
       >
         <h2 id="contact-before" className="section-heading text-2xl">
           قبل از پیام، این سه مورد را بررسی کنید
@@ -172,7 +172,7 @@ export default function ContactPage() {
           {checklist.map((item, i) => (
             <li
               key={item}
-              className="flex items-start gap-3 rounded-2xl border border-line bg-canvas/40 p-4 text-[13px] leading-7 text-muted"
+              className="flex items-start gap-3 rounded-2xl border border-line bg-canvas/40 p-4 text-body leading-7 text-muted"
             >
               <span
                 aria-hidden="true"
@@ -203,7 +203,7 @@ export default function ContactPage() {
             <ClockIcon className="h-5 w-5 text-mint-700" />
             ساعات پاسخ‌گویی
           </p>
-          <p className="mt-2 text-[13px] leading-7 text-muted">
+          <p className="mt-2 text-body leading-7 text-muted">
             شنبه تا چهارشنبه، معمولاً زیر ۲۴ ساعت کاری. پیام‌هایی که پنجشنبه،
             جمعه یا ایام تعطیل می‌رسند، در اولین روز کاری بعد بررسی می‌شوند.
           </p>
@@ -213,7 +213,7 @@ export default function ContactPage() {
             <ShieldCheckIcon className="h-5 w-5 text-mint-700" />
             مراقب کلاهبرداری باشید
           </p>
-          <p className="mt-2 text-[13px] leading-7 text-muted">
+          <p className="mt-2 text-body leading-7 text-muted">
             تیم سیگنالو هرگز رمز عبور، کد تایید یا اطلاعات بانکی شما را
             نمی‌خواهد. فقط به ایمیل رسمی بالا اعتماد کنید و به پیام‌های مشکوک
             پاسخ ندهید.
@@ -223,7 +223,7 @@ export default function ContactPage() {
 
       <section
         aria-labelledby="contact-cta"
-        className="mt-8 rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10"
+        className="mt-8 rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10"
       >
         <h2
           id="contact-cta"

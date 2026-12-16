@@ -34,17 +34,17 @@ export function JobProgress({ status, error }: JobProgressProps) {
     return (
       <div
         role="alert"
-        className="space-y-2 rounded-2xl border border-red-200 bg-red-50/80 px-5 py-4 text-sm text-red-800"
+        className="space-y-2 rounded-2xl border border-danger-200 bg-danger-50/80 px-5 py-4 text-sm text-danger-800"
       >
         <p className="flex items-center gap-2.5 font-bold">
           <span
             aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-red-500"
+            className="h-1.5 w-1.5 rounded-full bg-danger-500"
           />
           {messages.forecastResultFailed}
         </p>
         {error ? (
-          <p className="flex flex-wrap items-center gap-2 ps-4 text-red-700">
+          <p className="flex flex-wrap items-center gap-2 ps-4 text-danger-700">
             <span>{messages.forecastResultErrorCode}:</span>
             <code
               dir="ltr"
@@ -62,16 +62,16 @@ export function JobProgress({ status, error }: JobProgressProps) {
     return (
       <div
         role="alert"
-        className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-5 py-4 text-sm text-amber-900"
+        className="space-y-3 rounded-2xl border border-warning-200 bg-warning-50/80 px-5 py-4 text-sm text-warning-900"
       >
         <p className="flex items-center gap-2.5 font-bold">
           <span
             aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-amber-500"
+            className="h-1.5 w-1.5 rounded-full bg-warning-500"
           />
           {messages.forecastResultExpired}
         </p>
-        <p className="ps-4 text-amber-800">
+        <p className="ps-4 text-warning-800">
           {messages.forecastResultExpiredDescription}
         </p>
         <Link href="/forecast/new" className="btn-primary px-4 py-2 text-xs">

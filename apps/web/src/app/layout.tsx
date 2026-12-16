@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/vazirmatn";
 import { AuthProvider } from "@/providers/auth-provider";
+import { chartTokens } from "@/lib/chart-tokens";
 import { messages } from "@/lib/messages";
 import "./globals.css";
 
@@ -30,7 +31,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f4f3ed",
+  // Metadata is serialized outside the CSS cascade, so it needs a literal.
+  themeColor: chartTokens.brand.canvas,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

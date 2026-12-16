@@ -76,7 +76,7 @@ export function ConfirmDialog({
 
   const confirmClasses =
     tone === "danger"
-      ? "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+      ? "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-danger-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       : "btn-primary px-5 py-2.5 text-sm";
 
   const isDanger = tone === "danger";
@@ -120,18 +120,18 @@ export function ConfirmDialog({
           aria-hidden="true"
           className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${
             isDanger
-              ? "border-red-200 bg-red-50/70"
+              ? "border-danger-200 bg-danger-50/70"
               : "border-mint-200 bg-mint-50"
           }`}
         >
           <span
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg font-black text-white ${
-              isDanger ? "bg-red-600" : "bg-mint-600"
+              isDanger ? "bg-danger-600" : "bg-mint-600"
             }`}
           >
             {isDanger ? "!" : "✓"}
           </span>
-          <p className="text-[13px] leading-6 text-ink-soft">
+          <p className="text-body leading-6 text-ink-soft">
             {description ?? adminMessages.details}
           </p>
         </div>
@@ -168,7 +168,7 @@ export function ConfirmDialog({
               <p
                 id={`${reasonId}-error`}
                 role="alert"
-                className="flex items-center gap-1.5 text-xs font-bold text-red-700"
+                className="flex items-center gap-1.5 text-xs font-bold text-danger-700"
               >
                 <span aria-hidden="true">⚠</span>
                 {validationError}
@@ -180,9 +180,9 @@ export function ConfirmDialog({
         {error ? (
           <p
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-[13px] font-medium leading-7 text-red-800"
+            className="flex items-start gap-2 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-body font-medium leading-7 text-danger-800"
           >
-            <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-600" />
+            <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-600" />
             {error}
           </p>
         ) : null}

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function NewForecastPage() {
   return (
     <section aria-labelledby="new-forecast-title" className="space-y-8">
-      <div className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+      <div className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 hidden w-1/3 sm:block"

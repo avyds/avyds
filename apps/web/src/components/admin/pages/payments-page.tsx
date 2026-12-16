@@ -34,7 +34,7 @@ function DetailRow({
 }) {
   return (
     <div className="rounded-xl border border-line bg-canvas/50 px-3 py-2">
-      <dt className="text-[11px] font-semibold text-muted">{label}</dt>
+      <dt className="text-caption font-semibold text-muted">{label}</dt>
       <dd className="mt-1 break-words text-xs font-medium text-ink-soft">
         {children}
       </dd>
@@ -208,7 +208,7 @@ export function AdminPaymentsPage() {
 
       <p
         role="note"
-        className="rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs leading-6 text-amber-900"
+        className="rounded-2xl border border-warning-200 bg-warning-50/80 px-4 py-3 text-xs leading-6 text-warning-900"
       >
         {adminMessages.paymentRefundDescription}
       </p>
@@ -376,7 +376,7 @@ export function AdminPaymentsPage() {
             id: "refId",
             header: adminMessages.paymentsColumnRefId,
             render: (payment) => (
-              <span dir="ltr" className="font-mono text-[11px]">
+              <span dir="ltr" className="font-mono text-caption">
                 {payment.refId ?? adminMessages.notAvailable}
               </span>
             ),
@@ -420,7 +420,7 @@ export function AdminPaymentsPage() {
                       setRefundError(null);
                       setRefundTarget(payment);
                     }}
-                    className="font-semibold text-red-700 underline-offset-4 hover:text-red-900 hover:underline"
+                    className="font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
                   >
                     {adminMessages.paymentRefund}
                   </button>
@@ -451,7 +451,7 @@ export function AdminPaymentsPage() {
         {!detailLoading && detailError ? (
           <p
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+            className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
           >
             {detailError}
           </p>
@@ -460,7 +460,7 @@ export function AdminPaymentsPage() {
         {!detailLoading && !detailError && paymentDetail ? (
           <dl className="grid gap-2 sm:grid-cols-2">
             <DetailRow label={adminMessages.paymentDetailId}>
-              <span dir="ltr" className="font-mono text-[11px]">
+              <span dir="ltr" className="font-mono text-caption">
                 {paymentDetail.id}
               </span>
             </DetailRow>
@@ -478,7 +478,7 @@ export function AdminPaymentsPage() {
                 adminMessages.notAvailable}
             </DetailRow>
             <DetailRow label={adminMessages.paymentDetailSubscription}>
-              <span dir="ltr" className="font-mono text-[11px]">
+              <span dir="ltr" className="font-mono text-caption">
                 {paymentDetail.subscriptionId ?? adminMessages.notAvailable}
               </span>
             </DetailRow>

@@ -136,7 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     aria-current={isActive ? "page" : undefined}
                     className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors duration-200 ${
                       isActive
-                        ? "bg-ink text-paper shadow-[0_10px_24px_-14px_rgba(20,24,21,0.9)]"
+                        ? "bg-ink text-paper shadow-raise"
                         : "text-muted hover:bg-ink/5 hover:text-ink"
                     }`}
                   >
@@ -164,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   <span
                     aria-hidden="true"
-                    className="grid h-7 w-7 place-items-center rounded-full bg-mint-100 text-[11px] font-black uppercase text-mint-900"
+                    className="grid h-7 w-7 place-items-center rounded-full bg-mint-100 text-caption font-black uppercase text-mint-900"
                   >
                     {avatarLabel}
                   </span>
@@ -189,7 +189,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </p>
                       <p
                         dir="ltr"
-                        className="mt-0.5 truncate text-[11px] text-muted"
+                        className="mt-0.5 truncate text-caption text-muted"
                         title={user?.email}
                       >
                         {user?.email}
@@ -242,12 +242,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {showVerificationBanner ? (
-        <div className="border-b border-amber-200 bg-amber-50/90">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="border-b border-warning-200 bg-warning-50/90">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 text-sm text-warning-900 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <p className="flex items-start gap-2.5 font-medium">
               <span
                 aria-hidden="true"
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500"
               />
               {profileMessages.emailVerificationBanner}
             </p>
@@ -258,7 +258,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               ) : null}
               {resendError ? (
-                <span role="alert" className="text-xs font-semibold text-red-700">
+                <span role="alert" className="text-xs font-semibold text-danger-700">
                   {resendError}
                 </span>
               ) : null}
@@ -269,7 +269,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }}
                 disabled={isResending}
                 aria-busy={isResending}
-                className="shrink-0 rounded-lg border border-amber-300 bg-paper px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+                className="shrink-0 rounded-lg border border-warning-300 bg-paper px-3 py-1.5 text-xs font-bold text-warning-900 transition-colors hover:bg-warning-100 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isResending
                   ? profileMessages.resendingVerification
@@ -304,7 +304,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </p>
           <p
             dir="ltr"
-            className="text-[10px] font-bold uppercase tracking-[0.32em] text-muted"
+            className="text-2xs font-bold uppercase tracking-[0.32em] text-muted"
           >
             Signalo
           </p>

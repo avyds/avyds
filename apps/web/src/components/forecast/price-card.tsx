@@ -12,13 +12,13 @@ export function PriceCard({ result }: { result: ForecastResult }) {
     price.changePct > 0
       ? "text-mint-300"
       : price.changePct < 0
-        ? "text-red-300"
+        ? "text-danger-300"
         : "text-paper";
 
   return (
     <section
       aria-labelledby="price-card-title"
-      className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 text-paper shadow-[0_24px_60px_-30px_rgba(20,24,21,0.55)] sm:p-6"
+      className="relative overflow-hidden rounded-3xl border border-ink/10 bg-ink p-5 text-paper shadow-deep sm:p-6"
     >
       <div
         aria-hidden="true"
@@ -39,7 +39,7 @@ export function PriceCard({ result }: { result: ForecastResult }) {
           </h2>
           <span
             aria-hidden="true"
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-mint-200/80"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-2xs font-bold uppercase tracking-widest text-mint-200/80"
           >
             {messages.forecastMarket}
           </span>

@@ -168,7 +168,7 @@ export function BlogTagManager() {
             placeholder="news"
             className="input-surface py-2 text-xs"
           />
-          <span className="text-[11px] font-normal text-muted">
+          <span className="text-caption font-normal text-muted">
             {adminMessages.blogTagSlugHint}
           </span>
         </label>
@@ -184,7 +184,7 @@ export function BlogTagManager() {
       {formError ? (
         <p
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+          className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
         >
           {formError}
         </p>
@@ -194,7 +194,7 @@ export function BlogTagManager() {
         <Loading label={adminMessages.loading} />
       ) : error ? (
         <div className="rounded-2xl border border-line bg-paper p-5 text-center">
-          <p role="alert" className="text-sm font-medium text-red-700">
+          <p role="alert" className="text-sm font-medium text-danger-700">
             {error}
           </p>
           <button
@@ -221,12 +221,12 @@ export function BlogTagManager() {
               <span>{tag.name}</span>
               <span
                 dir="ltr"
-                className="rounded-full bg-canvas px-2 py-0.5 font-mono text-[11px] text-muted"
+                className="rounded-full bg-canvas px-2 py-0.5 font-mono text-caption text-muted"
               >
                 {tag.slug}
               </span>
               {typeof tag.count === "number" ? (
-                <span className="text-[11px] font-normal text-muted">
+                <span className="text-caption font-normal text-muted">
                   {tag.count.toLocaleString("fa-IR")}{" "}
                   {adminMessages.blogTagPostsCount}
                 </span>
@@ -238,7 +238,7 @@ export function BlogTagManager() {
                   setDeleteTarget(tag);
                 }}
                 aria-label={`${adminMessages.blogTagDelete}: ${tag.name}`}
-                className="grid h-6 w-6 place-items-center rounded-full text-muted transition-colors hover:bg-red-50 hover:text-red-700"
+                className="grid h-6 w-6 place-items-center rounded-full text-muted transition-colors hover:bg-danger-50 hover:text-danger-700"
               >
                 <span aria-hidden="true" className="text-sm leading-none">
                   ×

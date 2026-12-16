@@ -109,7 +109,7 @@ export function ProfilePlanSummary() {
       {!isLoading && error ? (
         <div
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
         >
           <p>{error}</p>
           <button
@@ -119,7 +119,7 @@ export function ProfilePlanSummary() {
             }}
             disabled={isRetrying}
             aria-busy={isRetrying}
-            className="self-start rounded-xl bg-red-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
+            className="self-start rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
           >
             {messages.retry}
           </button>

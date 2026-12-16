@@ -105,7 +105,7 @@ export function PlanCard({
   const borderClasses = isCurrent
     ? "border-mint-500 ring-2 ring-mint-500/15"
     : isFeatured
-      ? "border-ink bg-ink shadow-[0_28px_70px_-35px_rgba(20,24,21,0.65)]"
+      ? "border-ink bg-ink shadow-float-lg"
       : "border-line bg-paper hover:shadow-float";
   const quotaTextClasses = isDark ? "text-paper/85" : "text-ink-soft";
   const subtleTextClasses = isDark ? "text-paper/60" : "text-muted";
@@ -155,7 +155,7 @@ export function PlanCard({
           </p>
         </div>
         {isCurrent ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-[11px] font-bold text-mint-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-caption font-bold text-mint-300">
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 rounded-full bg-mint-400"
@@ -163,7 +163,7 @@ export function PlanCard({
             {messages.plansCurrentBadge}
           </span>
         ) : isFeatured ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-400 px-3 py-1 text-[11px] font-bold text-ink">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-400 px-3 py-1 text-caption font-bold text-ink">
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 rounded-full bg-ink"
@@ -245,7 +245,7 @@ export function PlanCard({
               {plan.allowedAnalyses.map((analysis) => (
                 <li
                   key={analysis}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${chipClasses}`}
+                  className={`rounded-full px-2.5 py-1 text-caption font-medium ${chipClasses}`}
                 >
                   {getAnalysisLabel(analysis)}
                 </li>
@@ -267,7 +267,7 @@ export function PlanCard({
               {plan.allowedMethods.map((method) => (
                 <li
                   key={method}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${chipClasses}`}
+                  className={`rounded-full px-2.5 py-1 text-caption font-medium ${chipClasses}`}
                 >
                   {getMethodLabel(method)}
                 </li>
@@ -293,7 +293,7 @@ export function PlanCard({
           {buttonLabel}
         </button>
         {!isFree ? (
-          <p className={`mt-2.5 text-center text-[11px] ${subtleTextClasses}`}>
+          <p className={`mt-2.5 text-center text-caption ${subtleTextClasses}`}>
             {messages.plansPaidDescription}
           </p>
         ) : null}

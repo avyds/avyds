@@ -115,12 +115,12 @@ export function DashboardContent() {
       {error ? (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="flex items-start gap-2.5 font-medium">
             <span
               aria-hidden="true"
-              className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+              className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
             />
             {error}
           </p>
@@ -131,7 +131,7 @@ export function DashboardContent() {
             }}
             disabled={isRetrying}
             aria-busy={isRetrying}
-            className="self-start rounded-xl bg-red-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
+            className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
           >
             {messages.retry}
           </button>

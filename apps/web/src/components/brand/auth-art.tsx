@@ -1,4 +1,5 @@
 import { CheckIcon, ShieldCheckIcon } from "@/components/ui/icons";
+import { chartTokens } from "@/lib/chart-tokens";
 import { messages } from "@/lib/messages";
 
 const features = [
@@ -16,7 +17,7 @@ export function AuthArt() {
         <div className="absolute start-10 top-0 h-40 w-px bg-gradient-to-b from-transparent via-mint-300/70 to-transparent" />
         <div className="absolute -bottom-32 -start-20 h-80 w-80 rounded-full bg-mint-300/90" />
         <div className="absolute -bottom-24 -start-10 h-56 w-56 rounded-full border border-ink/20" />
-        <span className="absolute -bottom-20 -end-8 select-none text-[17rem] font-black italic leading-none text-mint-200/10">
+        <span className="absolute -bottom-20 -end-8 select-none text-watermark font-black italic leading-none text-mint-200/10">
           S
         </span>
       </div>
@@ -24,7 +25,7 @@ export function AuthArt() {
       <div className="relative">
         <p
           dir="ltr"
-          className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.24em] text-mint-200/80"
+          className="inline-flex items-center gap-2 text-caption font-bold uppercase tracking-[0.24em] text-mint-200/80"
         >
           <span
             aria-hidden="true"
@@ -68,14 +69,14 @@ export function AuthArt() {
               </span>
               <span
                 dir="ltr"
-                className="text-[10px] font-bold uppercase tracking-[0.28em] text-paper/50"
+                className="text-2xs font-bold uppercase tracking-[0.28em] text-paper/50"
               >
                 Signal View
               </span>
             </div>
             <span
               dir="ltr"
-              className="rounded-full bg-mint-400/15 px-2.5 py-1 text-[10px] font-bold tracking-widest text-mint-300"
+              className="rounded-full bg-mint-400/15 px-2.5 py-1 text-2xs font-bold tracking-widest text-mint-300"
             >
               +12.4%
             </span>
@@ -100,12 +101,12 @@ export function AuthArt() {
             />
             <path
               d="M8 88c22-4 34-20 54-18 24 3 28 16 52 4 22-11 34-30 58-26 22 4 30 18 52 12 26-7 38-26 88-38"
-              stroke="#7cdfaf"
+              stroke={chartTokens.brand.mint300}
               strokeWidth="2"
               strokeLinecap="round"
             />
-            <circle cx="312" cy="22" r="4" fill="#7cdfaf" />
-            <circle cx="312" cy="22" r="8" stroke="#7cdfaf" strokeOpacity="0.3" />
+            <circle cx="312" cy="22" r="4" fill={chartTokens.brand.mint300} />
+            <circle cx="312" cy="22" r="8" stroke={chartTokens.brand.mint300} strokeOpacity="0.3" />
             <defs>
               <linearGradient
                 id="candle-gradient"
@@ -115,14 +116,14 @@ export function AuthArt() {
                 y2="30"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop stopColor="#45ce8d" stopOpacity="0.25" />
-                <stop offset="1" stopColor="#7cdfaf" stopOpacity="0.9" />
+                <stop stopColor={chartTokens.brand.mint400} stopOpacity="0.25" />
+                <stop offset="1" stopColor={chartTokens.brand.mint300} stopOpacity="0.9" />
               </linearGradient>
             </defs>
           </svg>
         </div>
 
-        <p className="relative mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-ink/80 px-3 py-1.5 text-[11px] text-paper/60 backdrop-blur-sm">
+        <p className="relative mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-ink/80 px-3 py-1.5 text-caption text-paper/60 backdrop-blur-sm">
           <ShieldCheckIcon className="h-4 w-4 text-mint-300" />
           {messages.authArtFooter}
         </p>

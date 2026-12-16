@@ -62,7 +62,7 @@ export default function TermsPage() {
       <JsonLd />
       <section
         aria-labelledby="terms-hero"
-        className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10"
+        className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10"
       >
         <div className="relative max-w-3xl">
           <p className="eyebrow">
@@ -78,7 +78,7 @@ export default function TermsPage() {
           >
             قوانین شفاف استفاده از سیگنالو
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-[15px] sm:leading-9">
+          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-subtitle sm:leading-9">
             با ساخت حساب یا استفاده از سیگنالو، این شرایط را می‌پذیرید. متن را
             ساده و بدون پیچیدگی حقوقی نوشته‌ایم تا دقیقاً بدانید چه چیزی
             می‌گیرید، چه چیزی پرداخت می‌کنید و مسئولیت هر طرف چیست.
@@ -92,13 +92,13 @@ export default function TermsPage() {
 
       <nav
         aria-label="فهرست شرایط استفاده"
-        className="mt-8 rounded-[1.75rem] border border-line bg-paper p-5 shadow-card sm:p-6"
+        className="mt-8 rounded-card border border-line bg-paper p-5 shadow-card sm:p-6"
       >
         <h2 className="text-sm font-black text-ink">فهرست این صفحه</h2>
         <ol className="mt-3 grid gap-2 sm:grid-cols-2">
           {toc.map((item) => (
             <li key={item.id}>
-              <a href={`#${item.id}`} className="link-quiet text-[13px]">
+              <a href={`#${item.id}`} className="link-quiet text-body">
                 {item.t}
               </a>
             </li>
@@ -109,12 +109,12 @@ export default function TermsPage() {
       <div className="mt-8 space-y-4">
         <section
           aria-labelledby="definitions"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="definitions" className="section-heading text-xl">
             ۱. تعاریف
           </h2>
-          <ul className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <ul className="mt-3 space-y-2 text-body leading-8 text-muted">
             <li>
               <strong className="text-ink">سیگنالو:</strong> پلتفرم تحلیل و
               پیش‌بینی بازار که گزارش‌های چندلایه (تکنیکال، بنیادی، کندل و
@@ -138,12 +138,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="account"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="account" className="section-heading text-xl">
             ۲. حساب کاربری و شرایط سنی
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               برای استفاده از سیگنالو باید حداقل ۱۸ سال داشته باشید و با یک
               ایمیل معتبر ثبت‌نام کنید. هر شخص فقط یک حساب فعال دارد و مسئولیت
@@ -163,12 +163,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="services"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="services" className="section-heading text-xl">
             ۳. شرح خدمات و سهمیه‌ها
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               سیگنالو ابزار تحلیل بازار است، نه مجری معامله: نماد را انتخاب
               می‌کنید، موتور تحلیل می‌کند و گزارش استاندارد تحویل می‌دهد.
@@ -199,12 +199,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="billing"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="billing" className="section-heading text-xl">
             ۴. پرداخت، تمدید و لغو
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               پلن حرفه‌ای ۱۹۰٬۰۰۰ تومان برای یک دوره ۳۰ روزه است و پرداخت فقط
               از طریق درگاه امن زرین‌پال انجام می‌شود. مبلغ نهایی همان است که در
@@ -227,12 +227,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="fair-use"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="fair-use" className="section-heading text-xl">
             ۵. استفاده منصفانه و ممنوعه‌ها
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>موارد زیر ممنوع است و می‌تواند به تعلیق حساب منجر شود:</p>
             <ul className="list-disc space-y-1.5 ps-5">
               <li>
@@ -257,12 +257,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="ip"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="ip" className="section-heading text-xl">
             ۶. مالکیت معنوی و JSON خام
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               موتور، مدل‌ها، طراحی گزارش‌ها، متون آموزشی و نام و نشان سیگنالو
               متعلق به سیگنالو است. با خرید اشتراک، مالکیتی منتقل نمی‌شود؛ فقط
@@ -279,12 +279,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="disclaimer"
-          className="scroll-mt-24 rounded-[1.75rem] border border-amber-200 bg-amber-50/60 p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-warning-200 bg-warning-50/60 p-6 shadow-card sm:p-8"
         >
           <h2 id="disclaimer" className="section-heading text-xl">
             ۷. سلب مسئولیت مالی
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               خروجی‌های سیگنالو صرفاً آموزشی و تحلیلی‌اند و به هیچ‌وجه توصیه
               سرمایه‌گذاری، پیشنهاد خرید/فروش یا تضمین سود محسوب نمی‌شوند.
@@ -301,12 +301,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="liability"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="liability" className="section-heading text-xl">
             ۸. محدودیت مسئولیت
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               سیگنالو سرویس را «همان‌طور که هست» ارائه می‌کند و با وجود تلاش
               برای دقت و پایداری، اختلال موقت، تأخیر داده یا خطای مدل ممکن است
@@ -323,12 +323,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="suspension"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="suspension" className="section-heading text-xl">
             ۹. تعلیق و فسخ
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               در صورت نقض این شرایط (از جمله موارد بخش ۵)، سیگنالو می‌تواند پس
               از اخطار یا در موارد اضطراری بدون اخطار قبلی، حساب را موقتاً
@@ -345,12 +345,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="changes"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="changes" className="section-heading text-xl">
             ۱۰. تغییرات شرایط
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               این شرایط ممکن است با توسعه محصول به‌روز شود. نسخه جدید با تاریخ
               به‌روزرسانی در همین صفحه منتشر می‌شود و برای تغییرات مهم، داخل
@@ -362,12 +362,12 @@ export default function TermsPage() {
 
         <section
           aria-labelledby="contact"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="contact" className="section-heading text-xl">
             ۱۱. تماس
           </h2>
-          <p className="mt-3 text-[13px] leading-8 text-muted">
+          <p className="mt-3 text-body leading-8 text-muted">
             برای سؤال درباره این شرایط، مغایرت پرداخت یا درخواست‌های حقوقی، از
             صفحه{" "}
             <Link href="/contact" className="link-quiet">
@@ -381,7 +381,7 @@ export default function TermsPage() {
 
       <section
         aria-labelledby="terms-cta"
-        className="mt-8 rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10"
+        className="mt-8 rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10"
       >
         <h2
           id="terms-cta"

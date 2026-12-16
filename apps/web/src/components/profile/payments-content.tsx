@@ -136,7 +136,7 @@ export function PaymentsContent() {
       {loadError ? (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
         >
           <p>{loadError}</p>
           <button
@@ -146,7 +146,7 @@ export function PaymentsContent() {
             }}
             disabled={isRetrying}
             aria-busy={isRetrying}
-            className="self-start rounded-xl bg-red-700 px-4 py-2 font-semibold text-white disabled:opacity-60 sm:self-auto"
+            className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white disabled:opacity-60 sm:self-auto"
           >
             {messages.retry}
           </button>
@@ -235,7 +235,7 @@ export function PaymentsContent() {
       ) : null}
 
       {loadMoreError ? (
-        <p role="alert" className="text-sm font-medium text-red-700">
+        <p role="alert" className="text-sm font-medium text-danger-700">
           {loadMoreError}
         </p>
       ) : null}

@@ -128,7 +128,7 @@ export function BlogList({
   return (
     <section className="space-y-6" aria-labelledby="blog-heading">
       {/* HERO */}
-      <div className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+      <div className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-mint-100/80"
@@ -185,7 +185,7 @@ export function BlogList({
 
       {initialTags.length > 0 ? (
         <nav aria-label={blogMessages.blogTagsLabel} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-paper px-4 py-3 shadow-card">
-          <span className="text-[11px] font-bold text-muted">برچسب‌ها:</span>
+          <span className="text-caption font-bold text-muted">برچسب‌ها:</span>
           <Link
             href="/blog"
             aria-current={activeTag ? undefined : "page"}
@@ -216,7 +216,7 @@ export function BlogList({
                   <span
                     aria-hidden="true"
                     dir="ltr"
-                    className={`rounded-full px-1.5 text-[10px] font-bold ${isActive ? "bg-paper/20 text-paper" : "bg-canvas text-muted"}`}
+                    className={`rounded-full px-1.5 text-2xs font-bold ${isActive ? "bg-paper/20 text-paper" : "bg-canvas text-muted"}`}
                   >
                     {tag.count.toLocaleString("fa-IR")}
                   </span>
@@ -237,9 +237,9 @@ export function BlogList({
       {loadError ? (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 p-5 shadow-card sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 p-5 shadow-card sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-sm leading-7 text-red-800">{blogMessages.blogLoadError}</p>
+          <p className="text-sm leading-7 text-danger-800">{blogMessages.blogLoadError}</p>
           <button
             type="button"
             onClick={() => {
@@ -286,7 +286,7 @@ export function BlogList({
               </div>
             )}
             <article className="flex flex-1 flex-col space-y-3 p-5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-caption text-muted">
                 {post.publishedAt ? (
                   <time dateTime={post.publishedAt} aria-label={blogMessages.blogPublishedAt}>
                     {formatBlogDate(post.publishedAt)}
@@ -294,7 +294,7 @@ export function BlogList({
                 ) : null}
                 {post.authorName ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-mint-100 text-[10px] font-black text-mint-800">
+                    <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-mint-100 text-2xs font-black text-mint-800">
                       {post.authorName.trim().charAt(0)}
                     </span>
                     {post.authorName}
@@ -307,7 +307,7 @@ export function BlogList({
                 </Link>
               </h2>
               {post.excerpt ? (
-                <p className="line-clamp-2 text-[13px] leading-7 text-muted">{post.excerpt}</p>
+                <p className="line-clamp-2 text-body leading-7 text-muted">{post.excerpt}</p>
               ) : null}
               {post.tags.length > 0 ? (
                 <span className="inline-flex flex-wrap gap-1.5">
@@ -315,7 +315,7 @@ export function BlogList({
                     <Link
                       key={tag.slug}
                       href={`/blog/tag/${encodeURIComponent(tag.slug)}`}
-                      className="rounded-full border border-line bg-canvas/60 px-2.5 py-0.5 text-[11px] font-semibold text-muted transition-colors hover:border-ink/25 hover:text-ink"
+                      className="rounded-full border border-line bg-canvas/60 px-2.5 py-0.5 text-caption font-semibold text-muted transition-colors hover:border-ink/25 hover:text-ink"
                     >
                       {tag.name}
                     </Link>

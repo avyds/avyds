@@ -135,7 +135,7 @@ export default function FeaturesPage() {
     <>
       <JsonLd />
       {/* HERO */}
-      <section aria-labelledby="features-hero" className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
+      <section aria-labelledby="features-hero" className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
         <div className="relative max-w-3xl">
           <p className="eyebrow">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-mint-500" />
@@ -144,7 +144,7 @@ export default function FeaturesPage() {
           <h1 id="features-hero" className="mt-3 text-3xl font-black leading-[1.4] tracking-tight text-ink sm:text-4xl">
             شش لایه تحلیل، یک گزارش شفاف
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-[15px] sm:leading-9">
+          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-subtitle sm:leading-9">
             سیگنالو برای هر پیش‌بینی، تکنیکال، بنیادی، کندل، اندیکاتور و مدل‌های
             ML/DL را کنار هم می‌گذارد، کیفیت هر مدل را می‌سنجد و فقط خروجی
             قابل دفاع تحویل می‌دهد: سیگنال جهت‌دار با اطمینان، سطوح دقیق و
@@ -177,10 +177,10 @@ export default function FeaturesPage() {
                 </span>
                 <h3 className="text-lg font-black text-ink">{l.title}</h3>
               </div>
-              <p className="mt-3 text-[13px] leading-8 text-muted">{l.body}</p>
+              <p className="mt-3 text-body leading-8 text-muted">{l.body}</p>
               <ul className="mt-3 space-y-1.5">
                 {l.points.map((p) => (
-                  <li key={p} className="flex items-center gap-2 text-[13px] font-semibold text-ink-soft">
+                  <li key={p} className="flex items-center gap-2 text-body font-semibold text-ink-soft">
                     <CheckIcon className="h-4 w-4 shrink-0 text-mint-600" />
                     {p}
                   </li>
@@ -193,9 +193,9 @@ export default function FeaturesPage() {
 
       {/* SIGNAL CARD */}
       <section aria-labelledby="features-signal" className="mt-10">
-        <div className="grid gap-4 rounded-[2rem] border border-ink/10 bg-ink p-6 text-paper sm:p-8 lg:grid-cols-2">
+        <div className="grid gap-4 rounded-panel border border-ink/10 bg-ink p-6 text-paper sm:p-8 lg:grid-cols-2">
           <div>
-            <p className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-mint-300">
+            <p className="inline-flex items-center gap-2 text-caption font-bold tracking-[0.16em] text-mint-300">
               <TrendUpIcon className="h-4 w-4" />
               خروجی نهایی
             </p>
@@ -220,7 +220,7 @@ export default function FeaturesPage() {
             {signals.map((s) => (
               <div key={s.k} className="flex items-start justify-between gap-3 rounded-xl bg-paper/[0.06] px-4 py-3">
                 <dt className="shrink-0 text-sm font-black text-mint-300">{s.k}</dt>
-                <dd className="text-left text-[13px] leading-7 text-paper/75">{s.v}</dd>
+                <dd className="text-left text-body leading-7 text-paper/75">{s.v}</dd>
               </div>
             ))}
           </dl>
@@ -240,7 +240,7 @@ export default function FeaturesPage() {
         </p>
         <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {chartLayers.map((c) => (
-            <li key={c} className="flex items-center gap-2 rounded-2xl border border-line bg-paper px-4 py-3 text-[13px] font-semibold text-ink-soft shadow-card">
+            <li key={c} className="flex items-center gap-2 rounded-2xl border border-line bg-paper px-4 py-3 text-body font-semibold text-ink-soft shadow-card">
               <ChartIcon className="h-4 w-4 shrink-0 text-mint-700" />
               {c}
             </li>
@@ -249,26 +249,26 @@ export default function FeaturesPage() {
       </section>
 
       {/* TRUST */}
-      <section aria-labelledby="features-trust" className="mt-10 grid gap-4 rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:grid-cols-3">
+      <section aria-labelledby="features-trust" className="mt-10 grid gap-4 rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:grid-cols-3">
         <div className="flex items-start gap-3">
           <ShieldCheckIcon className="h-6 w-6 shrink-0 text-mint-700" />
           <div>
             <h3 className="text-base font-black text-ink">شفافیت کامل</h3>
-            <p className="mt-1 text-[13px] leading-7 text-muted">مدل ردشده پنهان نمی‌شود؛ با دلیل در جدول می‌ماند. هشدارها فارسی و قابل فهم‌اند.</p>
+            <p className="mt-1 text-body leading-7 text-muted">مدل ردشده پنهان نمی‌شود؛ با دلیل در جدول می‌ماند. هشدارها فارسی و قابل فهم‌اند.</p>
           </div>
         </div>
         <div className="flex items-start gap-3">
           <LockIcon className="h-6 w-6 shrink-0 text-mint-700" />
           <div>
             <h3 className="text-base font-black text-ink">امنیت و حریم خصوصی</h3>
-            <p className="mt-1 text-[13px] leading-7 text-muted">ورود امن، نشست‌های قابل مدیریت، کلید API با قابلیت ابطال و ایمیل تأییدشده.</p>
+            <p className="mt-1 text-body leading-7 text-muted">ورود امن، نشست‌های قابل مدیریت، کلید API با قابلیت ابطال و ایمیل تأییدشده.</p>
           </div>
         </div>
         <div className="flex items-start gap-3">
           <ClockIcon className="h-6 w-6 shrink-0 text-mint-700" />
           <div>
             <h3 className="text-base font-black text-ink">سرعت و صف ابری</h3>
-            <p className="mt-1 text-[13px] leading-7 text-muted">بدون نصب؛ گزارش در چند ثانیه، با پیگیری زنده وضعیت (در صف / در حال اجرا / انجام شد).</p>
+            <p className="mt-1 text-body leading-7 text-muted">بدون نصب؛ گزارش در چند ثانیه، با پیگیری زنده وضعیت (در صف / در حال اجرا / انجام شد).</p>
           </div>
         </div>
       </section>
@@ -284,13 +284,13 @@ export default function FeaturesPage() {
                 <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line text-muted group-open:rotate-45 group-open:border-mint-500 group-open:text-mint-700">+</span>
               </span>
             </summary>
-            <p className="mt-2 text-[13px] leading-7 text-muted">{f.a}</p>
+            <p className="mt-2 text-body leading-7 text-muted">{f.a}</p>
           </details>
         ))}
       </section>
 
       {/* CTA */}
-      <section aria-labelledby="features-cta" className="mt-8 rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
+      <section aria-labelledby="features-cta" className="mt-8 rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
         <h2 id="features-cta" className="mx-auto max-w-xl text-2xl font-black leading-snug text-ink">
           همه این‌ها را با پلن رایگان تست کنید
         </h2>

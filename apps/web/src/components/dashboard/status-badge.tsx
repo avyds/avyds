@@ -23,13 +23,13 @@ function getStatusClasses(status: JobStatus): string {
     case "QUEUED":
       return "border-line bg-canvas text-ink-soft";
     case "RUNNING":
-      return "border-sky-200 bg-sky-50 text-sky-800";
+      return "border-info-200 bg-info-50 text-info-800";
     case "DONE":
-      return "border-mint-200 bg-mint-100 text-mint-900";
+      return "border-success-200 bg-success-100 text-success-900";
     case "FAILED":
-      return "border-red-200 bg-red-50 text-red-800";
+      return "border-danger-200 bg-danger-50 text-danger-800";
     case "EXPIRED":
-      return "border-amber-200 bg-amber-50 text-amber-900";
+      return "border-warning-200 bg-warning-50 text-warning-900";
     default:
       return "border-line bg-canvas text-muted";
   }
@@ -40,13 +40,13 @@ function getDotClasses(status: JobStatus): string {
     case "QUEUED":
       return "bg-muted";
     case "RUNNING":
-      return "bg-sky-500";
+      return "bg-info-500";
     case "DONE":
-      return "bg-mint-500";
+      return "bg-success-500";
     case "FAILED":
-      return "bg-red-500";
+      return "bg-danger-500";
     case "EXPIRED":
-      return "bg-amber-500";
+      return "bg-warning-500";
     default:
       return "bg-muted";
   }

@@ -173,7 +173,7 @@ export function SessionsCard() {
       {!isLoading && loadError ? (
         <div
           role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
         >
           <p>{loadError}</p>
           <button
@@ -183,7 +183,7 @@ export function SessionsCard() {
             }}
             disabled={isRetrying}
             aria-busy={isRetrying}
-            className="self-start rounded-xl bg-red-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
+            className="self-start rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
           >
             {messages.retry}
           </button>
@@ -238,7 +238,7 @@ export function SessionsCard() {
 
                   <div className="flex flex-wrap items-center gap-2">
                     {session.current ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-100 px-2.5 py-1 text-[11px] font-bold text-mint-900">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-mint-100 px-2.5 py-1 text-caption font-bold text-mint-900">
                         <span
                           aria-hidden="true"
                           className="h-1.5 w-1.5 rounded-full bg-mint-500"
@@ -256,7 +256,7 @@ export function SessionsCard() {
                           }}
                           disabled={isRevoking}
                           aria-busy={isRevoking}
-                          className="rounded-xl bg-red-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
+                          className="rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-danger-800 disabled:opacity-60"
                         >
                           {profileMessages.revokeSessionConfirm}
                         </button>
@@ -293,7 +293,7 @@ export function SessionsCard() {
       ) : null}
 
       {actionError ? (
-        <p role="alert" className="mt-4 text-sm font-medium text-red-700">
+        <p role="alert" className="mt-4 text-sm font-medium text-danger-700">
           {actionError}
         </p>
       ) : null}
@@ -317,7 +317,7 @@ export function SessionsCard() {
               }}
               disabled={isLoggingOutAll}
               aria-busy={isLoggingOutAll}
-              className="rounded-xl bg-red-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
+              className="rounded-xl bg-danger-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-danger-800 disabled:opacity-60"
             >
               {isLoggingOutAll
                 ? profileMessages.logoutAllPending

@@ -52,7 +52,7 @@ export function VerifyEmailContent({ token }: { token: string }) {
         className={
           state === "success"
             ? "rounded-xl border border-mint-200 bg-mint-50 px-3.5 py-3 text-sm font-medium text-mint-900"
-            : "rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm font-medium text-amber-900"
+            : "rounded-xl border border-warning-200 bg-warning-50 px-3.5 py-3 text-sm font-medium text-warning-900"
         }
       >
         {state === "success"

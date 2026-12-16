@@ -152,11 +152,11 @@ export function LoginForm() {
       {formError ? (
         <p
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800"
+          className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
         >
           <span
             aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
           />
           {formError}
         </p>

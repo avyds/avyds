@@ -5,7 +5,7 @@ import { profileMessages } from "@/lib/profile-messages";
 export default function ProfileLayout({ children }: { children: ReactNode }) {
   return (
     <section aria-labelledby="profile-title" className="space-y-6">
-      <header className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+      <header className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -end-12 -top-16 h-44 w-44 rounded-full bg-mint-100/80"

@@ -6,6 +6,7 @@ import {
   ChartIcon,
   ShieldCheckIcon,
 } from "@/components/ui/icons";
+import { chartTokens } from "@/lib/chart-tokens";
 import { messages } from "@/lib/messages";
 
 export const metadata: Metadata = {
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 export default function DashboardPage() {
   return (
     <section aria-labelledby="dashboard-title" className="space-y-8">
-      <div className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
+      <div className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 hidden w-1/2 sm:block"
@@ -31,33 +32,33 @@ export default function DashboardPage() {
           >
             <path
               d="M8 20v132M8 152h300"
-              stroke="#141815"
+              stroke={chartTokens.brand.ink}
               strokeOpacity="0.12"
             />
             <path
               d="M64 20v132M128 20v132M192 20v132M256 20v132"
-              stroke="#141815"
+              stroke={chartTokens.brand.ink}
               strokeOpacity="0.06"
             />
             <path
               d="M40 124v-22M58 116v-30M76 120v-18M94 100v-28M112 108v-24M130 88v-24M148 96v-20M166 76v-26M184 84v-18M202 62v-26M220 70v-20M238 48v-26M256 56v-18M274 34v-24"
-              stroke="#141815"
+              stroke={chartTokens.brand.ink}
               strokeWidth="7"
               strokeLinecap="round"
             />
             <path
               d="M52 112v-14M70 104v-16M88 108v-12M106 88v-14M124 96v-12M142 76v-14M160 84v-12M178 64v-14M196 72v-12M214 50v-14M232 58v-12M250 36v-14M268 44v-12"
-              stroke="#45ce8d"
+              stroke={chartTokens.brand.mint400}
               strokeWidth="4"
               strokeLinecap="round"
             />
             <path
               d="M18 128c30 4 46-14 74-10 26 4 38 20 66 8 30-13 42-40 76-36 24 3 38 16 68 4"
-              stroke="#1ebe77"
+              stroke={chartTokens.brand.mint500}
               strokeWidth="2.5"
               strokeLinecap="round"
             />
-            <circle cx="302" cy="94" r="4" fill="#1ebe77" />
+            <circle cx="302" cy="94" r="4" fill={chartTokens.brand.mint500} />
           </svg>
         </div>
 

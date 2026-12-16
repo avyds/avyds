@@ -224,11 +224,11 @@ export function ApiKeysContent() {
           {createError ? (
             <p
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800"
+              className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
             >
               <span
                 aria-hidden="true"
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
               />
               {createError}
             </p>
@@ -268,18 +268,18 @@ export function ApiKeysContent() {
           <div
             role="region"
             aria-labelledby="created-key-title"
-            className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4"
+            className="mt-5 rounded-2xl border border-warning-300 bg-warning-50 p-4"
           >
             <h3
               id="created-key-title"
-              className="text-sm font-bold text-amber-900"
+              className="text-sm font-bold text-warning-900"
             >
               {profileMessages.apiKeyOnceTitle}
             </h3>
-            <p role="alert" className="mt-1.5 text-sm leading-7 text-amber-900">
+            <p role="alert" className="mt-1.5 text-sm leading-7 text-warning-900">
               {profileMessages.apiKeyOnceWarning}
             </p>
-            <div className="mt-3 flex flex-col gap-3 rounded-xl border border-amber-300 bg-white/80 p-3 sm:flex-row sm:items-center">
+            <div className="mt-3 flex flex-col gap-3 rounded-xl border border-warning-300 bg-white/80 p-3 sm:flex-row sm:items-center">
               <code
                 dir="ltr"
                 className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-mint-200"
@@ -315,7 +315,7 @@ export function ApiKeysContent() {
               </p>
             ) : null}
             {copyError ? (
-              <p role="alert" className="mt-2 text-xs font-semibold text-red-700">
+              <p role="alert" className="mt-2 text-xs font-semibold text-danger-700">
                 {copyError}
               </p>
             ) : null}
@@ -340,7 +340,7 @@ export function ApiKeysContent() {
         {!isLoading && loadError ? (
           <div
             role="alert"
-            className="mt-4 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+            className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
           >
             <p>{loadError}</p>
             <button
@@ -350,7 +350,7 @@ export function ApiKeysContent() {
               }}
               disabled={isRetrying}
               aria-busy={isRetrying}
-              className="self-start rounded-xl bg-red-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
+              className="self-start rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
             >
               {messages.retry}
             </button>
@@ -424,7 +424,7 @@ export function ApiKeysContent() {
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-bold ${
                             isRevoked
                               ? "bg-canvas text-muted"
                               : "bg-mint-100 text-mint-900"
@@ -449,7 +449,7 @@ export function ApiKeysContent() {
                               }}
                               disabled={isRevoking}
                               aria-busy={isRevoking}
-                              className="rounded-lg bg-red-700 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                              className="rounded-lg bg-danger-700 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
                             >
                               {profileMessages.apiKeyRevokeConfirm}
                             </button>
@@ -487,7 +487,7 @@ export function ApiKeysContent() {
         ) : null}
 
         {revokeError ? (
-          <p role="alert" className="mt-4 text-sm font-medium text-red-700">
+          <p role="alert" className="mt-4 text-sm font-medium text-danger-700">
             {revokeError}
           </p>
         ) : null}

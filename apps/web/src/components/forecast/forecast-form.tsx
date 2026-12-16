@@ -116,7 +116,7 @@ function getDefaultCandles(maxCandles: number): number {
 
 function getSelectClasses(hasError: boolean): string {
   const borderClasses = hasError
-    ? "border-red-400 hover:border-red-400 focus-visible:border-red-500 focus-visible:ring-red-500/15"
+    ? "border-danger-400 hover:border-danger-400 focus-visible:border-danger-500 focus-visible:ring-danger-500/15"
     : "border-line-strong hover:border-ink/25 focus-visible:border-mint-500 focus-visible:ring-mint-500/15";
 
   return `w-full cursor-pointer rounded-xl border bg-white/80 px-3.5 py-2.5 text-sm text-ink shadow-sm outline-none transition-colors duration-200 focus-visible:ring-4 ${borderClasses}`;
@@ -517,12 +517,12 @@ export function ForecastForm() {
     return (
       <div
         role="alert"
-        className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
       >
         <p className="flex items-start gap-2.5 font-medium">
           <span
             aria-hidden="true"
-            className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+            className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
           />
           {usageError}
         </p>
@@ -533,7 +533,7 @@ export function ForecastForm() {
             setUsageError(null);
             void fetchUsage();
           }}
-          className="self-start rounded-xl bg-red-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
+          className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
         >
           {messages.forecastUsageRetry}
         </button>
@@ -549,16 +549,16 @@ export function ForecastForm() {
     <form
       noValidate
       onSubmit={handleSubmit}
-      className="space-y-8 rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+      className="space-y-8 rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8"
     >
       {formError ? (
         <p
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800"
+          className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
         >
           <span
             aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
           />
           {formError}
         </p>
@@ -610,12 +610,12 @@ export function ForecastForm() {
           ) : strategiesError ? (
             <div
               role="alert"
-              className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
             >
               <p className="flex items-start gap-2.5 font-medium">
                 <span
                   aria-hidden="true"
-                  className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+                  className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
                 />
                 {strategiesError}
               </p>
@@ -627,7 +627,7 @@ export function ForecastForm() {
                   clearError("strategy");
                   void fetchStrategies();
                 }}
-                className="self-start rounded-xl bg-red-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
+                className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
               >
                 {messages.forecastStrategyRetry}
               </button>
@@ -659,13 +659,13 @@ export function ForecastForm() {
             <div className="space-y-1 text-xs leading-6 text-muted">
               <p>{selectedStrategy.description}</p>
               <p>{messages.forecastStrategyTimeframeHint(strategyTimeframes.join(" · "))}</p>
-              <p className="text-[11px] text-muted">
+              <p className="text-caption text-muted">
                 {messages.forecastStrategyTimeframeLocked}
               </p>
             </div>
           ) : null}
           {hasStrategySelect && errors.strategy ? (
-            <p id={strategyErrorId} className="text-sm font-medium text-red-700">
+            <p id={strategyErrorId} className="text-sm font-medium text-danger-700">
               {errors.strategy}
             </p>
           ) : null}
@@ -680,7 +680,7 @@ export function ForecastForm() {
           <p className="text-sm font-bold text-ink">
             {messages.forecastConfigTitle}
           </p>
-          <span className="ms-auto inline-flex items-center gap-1.5 rounded-full border border-mint-200 bg-mint-50 px-3 py-1 text-[10px] font-bold text-mint-800">
+          <span className="ms-auto inline-flex items-center gap-1.5 rounded-full border border-mint-200 bg-mint-50 px-3 py-1 text-2xs font-bold text-mint-800">
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 rounded-full bg-mint-500"
@@ -712,7 +712,7 @@ export function ForecastForm() {
             {errors.market ? (
               <p
                 id={marketErrorId}
-                className="text-sm font-medium text-red-700"
+                className="text-sm font-medium text-danger-700"
               >
                 {errors.market}
               </p>
@@ -741,7 +741,7 @@ export function ForecastForm() {
             {errors.timeframe ? (
               <p
                 id={timeframeErrorId}
-                className="text-sm font-medium text-red-700"
+                className="text-sm font-medium text-danger-700"
               >
                 {errors.timeframe}
               </p>
@@ -770,7 +770,7 @@ export function ForecastForm() {
             {errors.session ? (
               <p
                 id={sessionErrorId}
-                className="text-sm font-medium text-red-700"
+                className="text-sm font-medium text-danger-700"
               >
                 {errors.session}
               </p>
@@ -845,7 +845,7 @@ export function ForecastForm() {
             })}
           </div>
           {errors.analysis ? (
-            <p id={analysisErrorId} className="text-sm font-medium text-red-700">
+            <p id={analysisErrorId} className="text-sm font-medium text-danger-700">
               {errors.analysis}
             </p>
           ) : null}
@@ -896,7 +896,7 @@ export function ForecastForm() {
             })}
           </div>
           {errors.method ? (
-            <p id={methodErrorId} className="text-sm font-medium text-red-700">
+            <p id={methodErrorId} className="text-sm font-medium text-danger-700">
               {errors.method}
             </p>
           ) : null}

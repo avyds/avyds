@@ -148,13 +148,13 @@ export function AdminOverviewPage() {
       {error ? (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
         >
           <p>{error}</p>
           <button
             type="button"
             onClick={() => setNonce((current) => current + 1)}
-            className="self-start rounded-xl bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800 sm:self-auto"
+            className="self-start rounded-xl bg-danger-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-danger-800 sm:self-auto"
           >
             {adminMessages.retry}
           </button>
@@ -342,7 +342,7 @@ export function AdminOverviewPage() {
               >
                 {adminMessages.overviewRecentAudit}
               </h2>
-              <span className="text-[11px] font-semibold text-muted">
+              <span className="text-caption font-semibold text-muted">
                 {adminMessages.overviewRecentAuditHint}
               </span>
             </div>
@@ -376,7 +376,7 @@ export function AdminOverviewPage() {
                   render: (entry) => (
                     <span
                       dir="ltr"
-                      className="font-mono text-[11px] text-muted"
+                      className="font-mono text-caption text-muted"
                     >
                       {getAuditTargetLabel(entry.targetType)}
                       {entry.targetId ? ` / ${entry.targetId}` : ""}

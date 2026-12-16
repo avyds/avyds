@@ -20,7 +20,7 @@ function getOperationClasses(operation: ForecastOperation): string {
     case "long":
       return "bg-mint-100 text-mint-900";
     case "short":
-      return "bg-red-50 text-red-800";
+      return "bg-danger-50 text-danger-800";
     case "stayout":
       return "bg-canvas text-ink-soft";
     default:
@@ -97,7 +97,7 @@ export function SignalCard({ result }: { result: ForecastResult }) {
             <dt className="text-xs text-muted">{messages.forecastStopLoss}</dt>
             <dd
               dir="ltr"
-              className="mt-1.5 text-left font-semibold tabular-nums text-red-700"
+              className="mt-1.5 text-left font-semibold tabular-nums text-danger-700"
             >
               {formatNumber(signal.stopLoss)}
             </dd>
