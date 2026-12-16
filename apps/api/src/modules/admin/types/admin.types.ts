@@ -167,6 +167,8 @@ export interface AdminOverview {
     refundedLast30DaysToman: number;
     refundedLast30DaysCount: number;
     pendingCount: number;
+    /** PAID payments that never linked a subscription (reconciliation backlog). */
+    stuckCount: number;
   };
   jobs: {
     byStatus: Partial<Record<JobStatus, number>>;

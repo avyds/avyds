@@ -951,3 +951,75 @@ docker run --rm signalo-api:local sh -c 'ls /app && ls /app/apps/api && npm ls -
 ```
 
 باید بدون `src/`، `scripts/`، `tsconfig.json`، `ts-node`، `typescript` و `prisma` باشد. اندازه‌ی image runtime در همین تغییر از ~۶۴۵MB به ~۳۷۶MB رسید (حذف devDependencies و ابزارهای تکراری).
+
+## ۲۳. آشتی‌دادن پرداخت‌های PAID بدون اشتراک (`PaymentsReconciliationSweeper`، issue #31)
+
+پرداخت در یک transaction جدا `PAID` می‌شود و فعال‌سازی پلن پس از آن انجام می‌شود؛ اگر فعال‌سازی شکست بخورد (مثلاً پلن هنگام callback غیرفعال بوده یا transaction فعال‌سازی rollback شود)، پول دریافت شده ولی کاربر entitlement ندارد و هیچ retry یا هشداری وجود نداشت. `PaymentsReconciliationSweeper` (ماژول payments) دوره‌ای پرداخت‌های `status=PAID AND subscription_id IS NULL` را پیدا می‌کند و همان `PaymentsService.activatePaidPayment` را دوباره صدا می‌زند.
+
+### Claim-safety
+
+`activatePaidPayment` قبل از خواندن پرداخت، با `SELECT id FROM "payments" WHERE id = ... FOR UPDATE` ردیف را قفل می‌کند و بعد از قفل دوباره `subscriptionId` را می‌خواند. بنابراین callback هم‌زمان و sweeper (یا دو اجرای موازی sweeper) هرگز یک پرداخت را دو بار extend نمی‌کنند: بازنده‌ی رقابت بعد از commit برنده، `subscriptionId` را می‌بیند و no-op برمی‌گردد. این sweeper idempotent است و تکیه‌اش روی همین قفل ردیف است، نه روی ترتیب اجرای پروسه‌ها.
+
+### envها
+
+```text
+PAYMENTS_RECONCILE_ENABLED=true
+PAYMENTS_RECONCILE_INTERVAL_SECONDS=300
+PAYMENTS_RECONCILE_BATCH_SIZE=50
+PAYMENTS_RECONCILE_MAX_BATCHES=4
+PAYMENTS_RECONCILE_MIN_AGE_SECONDS=60
+PAYMENTS_RECONCILE_RETRY_BASE_SECONDS=30
+PAYMENTS_RECONCILE_RETRY_MAX_SECONDS=3600
+PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS=5
+```
+
+| کلید | پیش‌فرض | بازه |
+|---|---|---|
+| `PAYMENTS_RECONCILE_ENABLED` | `true` | `true`/`false` |
+| `PAYMENTS_RECONCILE_INTERVAL_SECONDS` | `300` | ۱۰ تا ۸۶۴۰۰ |
+| `PAYMENTS_RECONCILE_BATCH_SIZE` | `50` | ۱ تا ۵۰۰ |
+| `PAYMENTS_RECONCILE_MAX_BATCHES` | `4` | ۱ تا ۱۰۰ |
+| `PAYMENTS_RECONCILE_MIN_AGE_SECONDS` | `60` | ۰ تا ۸۶۴۰۰ |
+| `PAYMENTS_RECONCILE_RETRY_BASE_SECONDS` | `30` | ۱ تا ۸۶۴۰۰ |
+| `PAYMENTS_RECONCILE_RETRY_MAX_SECONDS` | `3600` | ۱ تا ۸۶۴۰۰ (باید ≥ base باشد) |
+| `PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS` | `5` | ۱ تا ۱۰۰۰ |
+
+`infra/.env` قدیمی که این کلیدها را ندارد با همین پیش‌فرض‌ها boot می‌شود (compose.yml هم همان پیش‌فرض‌ها را تکرار می‌کند).
+
+### دقیقاً چه چیزی retry می‌شود؟
+
+- فقط پرداخت‌هایی که هم‌زمان `status=PAID`، `subscription_id IS NULL` و دست‌کم `PAYMENTS_RECONCILE_MIN_AGE_SECONDS` از `updated_at` آن‌ها گذشته باشد. پنجره‌ی سن، sweeper را از رقابت با callbackی که همین حالا در حال فعال‌سازی است دور نگه می‌دارد.
+- هر اجرا حداکثر `PAYMENTS_RECONCILE_MAX_BATCHES × PAYMENTS_RECONCILE_BATCH_SIZE` پرداخت را در batchهای کنترل‌شده و بدون تکرار یک پرداخت در همان اجرا پردازش می‌کند.
+- اگر فعال‌سازی موفق شود، `subscription_id` پرداخت ست می‌شود و از مجموعه‌ی هدف خارج می‌شود؛ پرداختِ قبلاً لینک‌شده هرگز دوره‌ی دوم نمی‌گیرد.
+- اگر پرداخت بین query و قفل دیگر `PAID` نباشد (مثلاً refund/حذف)، رد می‌شود و failure حساب نمی‌شود.
+
+### Backoff و جلوگیری از hot-loop
+
+شکست فعال‌سازی transaction را rollback می‌کند و ردیف پرداخت (و `updated_at` آن) تغییر نمی‌کند؛ بنابراین بدون تغییر schema، وضعیت retry در حافظه‌ی همان پروسه نگه داشته می‌شود: هر پرداخت شکست‌خورده backoff نمایی دارد (`RETRY_BASE_SECONDS × ۲^(failures-1)` با سقف `RETRY_MAX_SECONDS`) و تا رسیدن `nextAttemptAt` دوباره انتخاب نمی‌شود. این state با restart پاک می‌شود؛ یعنی بعد از deploy هر پرداخت گیرکرده یک تلاش تازه می‌گیرد که بی‌خطر است چون فعال‌سازی idempotent است. سناریوی اصلی (پلن غیرفعال) خودبه‌خود حل می‌شود: بعد از فعال‌کردن دوباره‌ی پلن، اولین تلاش due شده موفق می‌شود و **هیچ callback جدیدی لازم نیست**.
+
+### لاگ و alerting
+
+- تلاش ناموفق: `payment reconcile failed paymentId=<uuid> attempts=<n> nextAttemptAt=<iso> errorName=<name>` با سطح `warn`.
+- از `PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS` به بعد همان پیام با پیشوند `stuck_` و سطح `error` لاگ می‌شود (برای alert روی errorها).
+- خلاصه‌ی هر اجرای غیرخالی: `payments_reconcile_sweep attempted=... activated=... failed=... skipped=... backoff=... batches=... durationMs=...`.
+- خطای دیتابیس در کل اجرا: فقط `payments_reconcile_sweep_failed errorName=<name> durationMs=...`. هیچ payload، authority، email یا secret لاگ نمی‌شود؛ فقط id پرداخت (UUID)، تعداد تلاش و نام کلاس خطا.
+
+### admin overview
+
+فیلد `payments.stuckCount` در `GET /api/admin/overview` تعداد پرداخت‌های `PAID` بدون `subscription_id` را نشان می‌دهد. این قرارداد در `contracts/v1` نسخه‌بندی نشده (فقط قراردادهای wire مربوط به forecast آنجا هستند)، پس افزودن فیلد additive است؛ تایپ دستی وب (`apps/web/src/lib/admin-contracts.ts`) هم در همان تغییر همگام شده است.
+
+### بررسی وضعیت
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c '
+  PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d signalo -c "
+    SELECT id, plan_id, amount_toman, paid_at, updated_at
+    FROM payments WHERE status = ''PAID'' AND subscription_id IS NULL
+    ORDER BY updated_at;
+  "
+'
+```
+
+اگر بعد از فعال‌شدن پلن هم پرداخت گیرکرده ماند، backoff (حداکثر `RETRY_MAX_SECONDS`) را در نظر بگیرید و لاگ `stuck_payment reconcile failed` را با `paymentId` جست‌وجو کنید. اگر پلن عمداً غیرفعال است، این حالت تا فعال‌شدن آن طبیعی و مورد انتظار است.
+
+- در تست‌های e2e مقدار `PAYMENTS_RECONCILE_ENABLED=false` در `setup-env.ts` و `setup-auth-env.ts` تنظیم شده تا interval هنگام تست مزاحم نشود؛ sweeper در تست مستقیم با `sweepOnce()` صدا زده می‌شود. تست‌های واحد: `payments-reconciliation.sweeper.spec.ts`.

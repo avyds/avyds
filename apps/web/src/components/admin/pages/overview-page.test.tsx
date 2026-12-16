@@ -44,6 +44,7 @@ function makeOverview(): AdminOverview {
       refundedLast30DaysToman: 0,
       refundedLast30DaysCount: 0,
       pendingCount: 1,
+      stuckCount: 0,
     },
     jobs: {
       byStatus: { FAILED: 2 },

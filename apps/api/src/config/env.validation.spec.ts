@@ -52,6 +52,14 @@ describe('validateEnv', () => {
       AUTH_RETENTION_ENABLED: true,
       AUTH_RETENTION_BATCH_SIZE: 500,
       AUTH_RETENTION_MAX_BATCHES: 20,
+      PAYMENTS_RECONCILE_ENABLED: true,
+      PAYMENTS_RECONCILE_INTERVAL_SECONDS: 300,
+      PAYMENTS_RECONCILE_BATCH_SIZE: 50,
+      PAYMENTS_RECONCILE_MAX_BATCHES: 4,
+      PAYMENTS_RECONCILE_MIN_AGE_SECONDS: 60,
+      PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: 30,
+      PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: 3600,
+      PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: 5,
       REFRESH_TOKEN_RETENTION_DAYS: 30,
       THROTTLE_ENABLED: true,
       ENABLE_SWAGGER: false,
@@ -141,6 +149,14 @@ describe('validateEnv', () => {
       AUTH_RETENTION_ENABLED: true,
       AUTH_RETENTION_BATCH_SIZE: 500,
       AUTH_RETENTION_MAX_BATCHES: 20,
+      PAYMENTS_RECONCILE_ENABLED: true,
+      PAYMENTS_RECONCILE_INTERVAL_SECONDS: 300,
+      PAYMENTS_RECONCILE_BATCH_SIZE: 50,
+      PAYMENTS_RECONCILE_MAX_BATCHES: 4,
+      PAYMENTS_RECONCILE_MIN_AGE_SECONDS: 60,
+      PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: 30,
+      PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: 3600,
+      PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: 5,
       REFRESH_TOKEN_RETENTION_DAYS: 30,
       THROTTLE_ENABLED: true,
       ENABLE_SWAGGER: true,
@@ -716,6 +732,77 @@ describe('validateEnv', () => {
       );
     },
   );
+
+  it('defaults payments reconciliation settings and accepts explicit values', () => {
+    expect(validateEnv({ ...VALID_ENV })).toMatchObject({
+      PAYMENTS_RECONCILE_ENABLED: true,
+      PAYMENTS_RECONCILE_INTERVAL_SECONDS: 300,
+      PAYMENTS_RECONCILE_BATCH_SIZE: 50,
+      PAYMENTS_RECONCILE_MAX_BATCHES: 4,
+      PAYMENTS_RECONCILE_MIN_AGE_SECONDS: 60,
+      PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: 30,
+      PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: 3600,
+      PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: 5,
+    });
+
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        PAYMENTS_RECONCILE_ENABLED: 'false',
+        PAYMENTS_RECONCILE_INTERVAL_SECONDS: '10',
+        PAYMENTS_RECONCILE_BATCH_SIZE: '1',
+        PAYMENTS_RECONCILE_MAX_BATCHES: '100',
+        PAYMENTS_RECONCILE_MIN_AGE_SECONDS: '0',
+        PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: '1',
+        PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: '86400',
+        PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: '1000',
+      }),
+    ).toMatchObject({
+      PAYMENTS_RECONCILE_ENABLED: false,
+      PAYMENTS_RECONCILE_INTERVAL_SECONDS: 10,
+      PAYMENTS_RECONCILE_BATCH_SIZE: 1,
+      PAYMENTS_RECONCILE_MAX_BATCHES: 100,
+      PAYMENTS_RECONCILE_MIN_AGE_SECONDS: 0,
+      PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: 1,
+      PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: 86400,
+      PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: 1000,
+    });
+  });
+
+  it.each(['yes', '1', 'TRUE', 'enabled'])(
+    'fails for invalid PAYMENTS_RECONCILE_ENABLED: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, PAYMENTS_RECONCILE_ENABLED: value }),
+      ).toThrow('PAYMENTS_RECONCILE_ENABLED must be true or false');
+    },
+  );
+
+  it.each(['9', '86401', 'abc', '2.5'])(
+    'fails for invalid PAYMENTS_RECONCILE_INTERVAL_SECONDS: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({
+          ...VALID_ENV,
+          PAYMENTS_RECONCILE_INTERVAL_SECONDS: value,
+        }),
+      ).toThrow(
+        'PAYMENTS_RECONCILE_INTERVAL_SECONDS must be an integer between 10 and 86400',
+      );
+    },
+  );
+
+  it('fails when PAYMENTS_RECONCILE_RETRY_MAX_SECONDS is below the base', () => {
+    expect(() =>
+      validateEnv({
+        ...VALID_ENV,
+        PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: '120',
+        PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: '60',
+      }),
+    ).toThrow(
+      'PAYMENTS_RECONCILE_RETRY_MAX_SECONDS must be greater than or equal to PAYMENTS_RECONCILE_RETRY_BASE_SECONDS',
+    );
+  });
 
   it('defaults THROTTLE_ENABLED to true and accepts false', () => {
     expect(validateEnv({ ...VALID_ENV }).THROTTLE_ENABLED).toBe(true);

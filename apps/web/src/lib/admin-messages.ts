@@ -98,6 +98,7 @@ export const adminMessages = {
   overviewRefunded30d: "بازپرداخت ۳۰ روز",
   overviewRefunded30dCount: "تعداد بازپرداخت ۳۰ روز",
   overviewPendingPayments: "پرداخت‌های در انتظار",
+  overviewStuckPayments: "پرداخت‌های PAID بدون اشتراک",
   overviewJobsLast24h: "پیش‌بینی ۲۴ ساعت اخیر",
   overviewJobsFailed: "پیش‌بینی ناموفق",
   overviewJobsByStatus: "پیش‌بینی به تفکیک وضعیت",
