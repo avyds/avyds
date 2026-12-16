@@ -101,6 +101,10 @@ Entry/SL کامل ارائه نمی‌دهند. برای Alireza، setup معت�
 - rectangleها با `ISeriesPrimitive`
 - markerها با `createSeriesMarkers`
 - legend از price lines/lines/zones/patterns
+- دسترس‌پذیری: کانواس با `role="img"` و `aria-describedby` به یک خلاصهٔ متنی
+  پنهان (آخرین قیمت بسته‌شدن، ورود/حد ضرر/اهداف سود، مقادیر اخیر اندیکاتورها و
+  سطوح فیبوناچی) متصل است؛ متن‌های رسم‌شده روی نمودار از `messages` و
+  قالب‌بندی اعداد fa-IR می‌آیند.
 
 ## ۶. تفاوت legacy
 

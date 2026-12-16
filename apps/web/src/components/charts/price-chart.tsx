@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   CandlestickSeries,
   HistogramSeries,
@@ -21,7 +28,7 @@ import {
   type ISeriesMarkersPluginApi,
 } from "lightweight-charts";
 import { chartTokens } from "@/lib/chart-tokens";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, formatPercent } from "@/lib/format";
 import { messages } from "@/lib/messages";
 import type {
   ChartLine,
@@ -31,6 +38,7 @@ import type {
   ForecastResult,
 } from "@/lib/contracts";
 import { mapPriceChartData } from "./chart-data";
+import { buildChartSummary } from "./chart-summary";
 
 const TONE_COLORS: Record<ChartTone, string> = chartTokens.tone;
 
@@ -232,6 +240,15 @@ export function PriceChart({ result }: { result: ForecastResult }) {
   );
   const overlay = result.chart;
   const hasCandles = data.candles.length > 0;
+  const summaryId = useId();
+  const summaryItems = useMemo(
+    () =>
+      buildChartSummary(
+        result,
+        data.candles[data.candles.length - 1]?.close ?? null,
+      ),
+    [result, data.candles],
+  );
 
   const [visibility, setVisibility] = useState<LayerVisibility>(() => {
     const next: LayerVisibility = {
@@ -807,7 +824,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
         color: TONE_COLORS[segment.tone ?? "level"] ?? TONE_COLORS.level,
         lineWidth: 2,
         lineStyle: lineStyle(segment.style),
-        title: segment.label || "segment",
+        title: segment.label || messages.forecastChartSegment,
         priceLineVisible: false,
         lastValueVisible: false,
       });
@@ -916,7 +933,9 @@ export function PriceChart({ result }: { result: ForecastResult }) {
       for (const level of overlay.fibonacci.levels ?? []) {
         addPriceLine(
           level.price,
-          `Fib ${(level.ratio * 100).toFixed(1)}%`,
+          messages.forecastChartFibonacciLevel(
+            formatPercent(level.ratio * 100),
+          ),
           chartTokens.series.fibonacci,
           LineStyle.Dotted,
           refs.strategyPriceLines,
@@ -930,7 +949,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
             endTime: overlay.fibonacci.anchor.endTime,
             low: overlay.fibonacci.goldenZone.low,
             high: overlay.fibonacci.goldenZone.high,
-            label: "Golden Fib",
+            label: messages.forecastChartGoldenFib,
             tone: "target",
             opacity: 0.2,
           },
@@ -1056,8 +1075,20 @@ export function PriceChart({ result }: { result: ForecastResult }) {
           dir="ltr"
           role="img"
           aria-label={messages.forecastChartAriaLabel}
+          aria-describedby={summaryId}
           className="h-[22rem] w-full sm:h-[34rem]"
         />
+        <div id={summaryId} dir="rtl" className="sr-only">
+          <p>{messages.forecastChartSummaryTitle}</p>
+          <dl>
+            {summaryItems.map((item, index) => (
+              <div key={`${item.label}-${index}`}>
+                <dt>{item.label}</dt>
+                <dd>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
     </div>
   );
