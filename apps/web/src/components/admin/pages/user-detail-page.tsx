@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -94,6 +101,24 @@ function toIsoDate(value: string): string | null {
   return parsed.toISOString();
 }
 
+/**
+ * The app is RTL by default; for horizontal tab lists the arrow keys follow
+ * the visual direction (APG: Left goes to the next tab in RTL).
+ */
+function isRtlElement(element: HTMLElement): boolean {
+  const explicitDirection = element.closest<HTMLElement>("[dir]")?.dir;
+
+  if (explicitDirection === "rtl") {
+    return true;
+  }
+
+  if (explicitDirection === "ltr") {
+    return false;
+  }
+
+  return document.documentElement.dir === "rtl";
+}
+
 function DetailRow({
   label,
   children,
@@ -133,6 +158,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
   const [forbidden, setForbidden] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [tab, setTab] = useState<UserTab>("profile");
+  const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState("");
@@ -604,6 +630,36 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
     }
   }
 
+  function handleTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    let nextIndex: number;
+
+    switch (event.key) {
+      case "ArrowRight":
+        nextIndex = isRtlElement(event.currentTarget) ? index - 1 : index + 1;
+        break;
+      case "ArrowLeft":
+        nextIndex = isRtlElement(event.currentTarget) ? index + 1 : index - 1;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+
+    const normalizedIndex = (nextIndex + tabs.length) % tabs.length;
+    setTab(tabs[normalizedIndex].id);
+    tabButtonRefs.current[normalizedIndex]?.focus();
+  }
+
   if (forbidden) {
     return <AdminAccessDenied />;
   }
@@ -874,15 +930,22 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
             aria-label={adminMessages.userTabsLabel}
             className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-paper p-1.5 shadow-card"
           >
-            {tabs.map((item) => (
+            {tabs.map((item, index) => (
               <button
                 key={item.id}
+                ref={(element) => {
+                  tabButtonRefs.current[index] = element;
+                }}
                 type="button"
                 role="tab"
                 id={`user-tab-button-${item.id}`}
                 aria-selected={tab === item.id}
-                aria-controls={`user-tab-${item.id}`}
+                aria-controls={
+                  tab === item.id ? `user-tab-${item.id}` : undefined
+                }
+                tabIndex={tab === item.id ? 0 : -1}
                 onClick={() => setTab(item.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
                 className={`inline-flex shrink-0 items-center rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                   tab === item.id
                     ? "bg-ink text-paper"
