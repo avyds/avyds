@@ -13,6 +13,9 @@ const DEFAULT_PORT = 3001;
 const DEFAULT_LOG_LEVEL: LogLevel = 'log';
 const DEFAULT_JWT_ACCESS_TTL_SECONDS = 900;
 const DEFAULT_REFRESH_TOKEN_TTL_DAYS = 30;
+// Concurrent refresh requests may present the same rotated cookie; a replay
+// of a revoked token inside this window is not treated as theft.
+const DEFAULT_REFRESH_TOKEN_REUSE_GRACE_SECONDS = 10;
 const DEFAULT_BILLING_MODE: BillingMode = 'disabled';
 const DEFAULT_ZARINPAL_SANDBOX = true;
 const DEFAULT_ZARINPAL_CALLBACK_URL =
@@ -81,6 +84,7 @@ export interface EnvConfig {
   JWT_ACCESS_SECRET: string;
   JWT_ACCESS_TTL_SECONDS: number;
   REFRESH_TOKEN_TTL_DAYS: number;
+  REFRESH_TOKEN_REUSE_GRACE_SECONDS: number;
   BILLING_MODE: BillingMode;
   ZARINPAL_MERCHANT_ID: string;
   ZARINPAL_SANDBOX: boolean;
@@ -415,6 +419,15 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     DEFAULT_REFRESH_TOKEN_TTL_DAYS,
     1,
     365,
+    errors,
+  );
+
+  const refreshTokenReuseGraceSeconds = readBoundedInteger(
+    config,
+    'REFRESH_TOKEN_REUSE_GRACE_SECONDS',
+    DEFAULT_REFRESH_TOKEN_REUSE_GRACE_SECONDS,
+    0,
+    300,
     errors,
   );
 
@@ -907,6 +920,7 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     JWT_ACCESS_SECRET: jwtAccessSecret,
     JWT_ACCESS_TTL_SECONDS: jwtAccessTtlSeconds,
     REFRESH_TOKEN_TTL_DAYS: refreshTokenTtlDays,
+    REFRESH_TOKEN_REUSE_GRACE_SECONDS: refreshTokenReuseGraceSeconds,
     BILLING_MODE: billingMode,
     ZARINPAL_MERCHANT_ID: zarinpalMerchantId,
     ZARINPAL_SANDBOX: zarinpalSandbox,

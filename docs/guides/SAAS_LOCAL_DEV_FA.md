@@ -960,14 +960,16 @@ FORECAST_RETENTION_MAX_BATCHES=20
 ```
 
 - در `apps/api/test/setup-env.ts` و `setup-auth-env.ts` مقدار `FORECAST_RETENTION_ENABLED=false` است تا cron در تست‌های موجود اجرا نشود.
-- `AuthRetentionSweeper` (issue #14) هم روزانه UTC 03:00 و با همان الگوی batch/flag اجرا می‌شود: ردیف‌های `auth_tokens` قدیمی‌تر از کات‌آف ثابت ۷ روزه‌ی `deleteStale()` (`expires_at`/`used_at`) و ردیف‌های `refresh_tokens` که revoke (یا اگر هرگز revoke نشده‌اند منقضی) شدنشان از `REFRESH_TOKEN_RETENTION_DAYS` گذشته باشد حذف می‌شوند؛ سشن فعال هرگز حذف نمی‌شود. پیش‌فرض grace ‏۳۰ روز است (= پیش‌فرض `REFRESH_TOKEN_TTL_DAYS`) تا با تشخیص reuse آینده (issue #34) سازگار بماند. در `setup-env.ts` و `setup-auth-env.ts` مقدار `AUTH_RETENTION_ENABLED=false` است تا cron در تست‌ها اجرا نشود. تست‌های واحد در `auth-retention.sweeper.spec.ts` و `auth-token.service.spec.ts` هستند؛ جزئیات env و منطق grace در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۵ است.
+- `AuthRetentionSweeper` (issue #14) هم روزانه UTC 03:00 و با همان الگوی batch/flag اجرا می‌شود: ردیف‌های `auth_tokens` قدیمی‌تر از کات‌آف ثابت ۷ روزه‌ی `deleteStale()` (`expires_at`/`used_at`) و ردیف‌های `refresh_tokens` که revoke (یا اگر هرگز revoke نشده‌اند منقضی) شدنشان از `REFRESH_TOKEN_RETENTION_DAYS` گذشته باشد حذف می‌شوند؛ سشن فعال هرگز حذف نمی‌شود. پیش‌فرض grace ‏۳۰ روز است (= پیش‌فرض `REFRESH_TOKEN_TTL_DAYS`) تا با تشخیص reuse (issue #34) سازگار بماند. در `setup-env.ts` و `setup-auth-env.ts` مقدار `AUTH_RETENTION_ENABLED=false` است تا cron در تست‌ها اجرا نشود. تست‌های واحد در `auth-retention.sweeper.spec.ts` و `auth-token.service.spec.ts` هستند؛ جزئیات env و منطق grace در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۵ است.
 
 ```text
 AUTH_RETENTION_ENABLED=true
 AUTH_RETENTION_BATCH_SIZE=500
 AUTH_RETENTION_MAX_BATCHES=20
 REFRESH_TOKEN_RETENTION_DAYS=30
+REFRESH_TOKEN_REUSE_GRACE_SECONDS=10
 ```
+- `REFRESH_TOKEN_REUSE_GRACE_SECONDS` (issue #34) پنجره‌ی هم‌زمانی refresh است: replay توکن revoked شده داخل آن فقط `401` می‌گیرد، ولی بعد از آن کل خانواده‌ی session revoke می‌شود. تست‌های واحد در `auth.service.spec.ts` و سناریوی DB e2e در `auth.e2e-spec.ts` هستند؛ جزئیات در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۵.
 - `PaymentsReconciliationSweeper` (issue #31، ماژول payments) با interval قابل تنظیم (`PAYMENTS_RECONCILE_INTERVAL_SECONDS`، پیش‌فرض ۳۰۰ ثانیه) پرداخت‌های `PAID` بدون `subscription_id` را با همان `activatePaidPayment` قفل‌دار دوباره فعال می‌کند؛ backoff نمایی in-memory، سقف batch در هر اجرا و لاگ با id پرداخت دارد. در `setup-env.ts` و `setup-auth-env.ts` مقدار `PAYMENTS_RECONCILE_ENABLED=false` است. جزئیات env، alerting و query بررسی در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۲۳.
 
 ```text

@@ -1,5 +1,10 @@
-import { ForbiddenException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { hashRefreshToken } from './utils/refresh-token';
 
 function makeService(options: {
   requireVerifiedEmail: boolean;
@@ -22,6 +27,7 @@ function makeService(options: {
   const createRefreshTokenRow = jest.fn().mockResolvedValue({});
   const configValues: Record<string, unknown> = {
     REFRESH_TOKEN_TTL_DAYS: 30,
+    REFRESH_TOKEN_REUSE_GRACE_SECONDS: 10,
     WEB_PUBLIC_URL: 'https://example.test',
     REQUIRE_VERIFIED_EMAIL: options.requireVerifiedEmail,
   };
@@ -154,7 +160,9 @@ describe('AuthService verified-email gate', () => {
             ? true
             : key === 'REFRESH_TOKEN_TTL_DAYS'
               ? 30
-              : 'https://example.test',
+              : key === 'REFRESH_TOKEN_REUSE_GRACE_SECONDS'
+                ? 10
+                : 'https://example.test',
       } as never,
     );
 
@@ -162,5 +170,364 @@ describe('AuthService verified-email gate', () => {
       transactionalService.refresh('raw-refresh-token'),
     );
     expect(updateMany).not.toHaveBeenCalled();
+  });
+});
+
+interface FakeRefreshRow {
+  id: string;
+  userId: string;
+  sessionId: string;
+  userAgent: string | null;
+  tokenHash: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  createdAt: Date;
+}
+
+interface RefreshUpdateWhere {
+  id?: string;
+  userId?: string;
+  sessionId?: string;
+  revokedAt?: null;
+  expiresAt?: { gt: Date };
+}
+
+const REFRESH_USER = {
+  id: 'user-1',
+  email: 'user@example.com',
+  displayName: null,
+  role: 'USER',
+  emailVerifiedAt: new Date('2026-01-02T00:00:00.000Z'),
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  disabledAt: null,
+};
+
+function fakeRefreshRow(
+  overrides: Partial<FakeRefreshRow> & { tokenHash: string },
+): FakeRefreshRow {
+  return {
+    id: `refresh-${overrides.tokenHash.slice(0, 8)}`,
+    userId: REFRESH_USER.id,
+    sessionId: 'session-1',
+    userAgent: null,
+    expiresAt: new Date(Date.now() + 60_000),
+    revokedAt: null,
+    createdAt: new Date(),
+    ...overrides,
+  };
+}
+
+/**
+ * In-memory stand-in for the refresh_tokens table. `updateManyResults` can
+ * pre-answer calls to emulate the row-lock arbitration of two concurrent
+ * transactions.
+ */
+function makeRefreshService(options: {
+  rows: FakeRefreshRow[];
+  graceSeconds?: number;
+  updateManyResults?: Array<{ count: number }>;
+}) {
+  const rows = options.rows;
+  const queuedResults = [...(options.updateManyResults ?? [])];
+  const updateManyCalls: Array<{
+    where: RefreshUpdateWhere;
+    data: { revokedAt: Date };
+  }> = [];
+
+  const findUnique = jest.fn(({ where }: { where: { tokenHash: string } }) => {
+    const row = rows.find(
+      (candidate) => candidate.tokenHash === where.tokenHash,
+    );
+
+    return row ? { ...row, user: REFRESH_USER } : null;
+  });
+
+  const updateMany = jest.fn(
+    ({
+      where,
+      data,
+    }: {
+      where: RefreshUpdateWhere;
+      data: { revokedAt: Date };
+    }) => {
+      updateManyCalls.push({ where, data });
+
+      const queued = queuedResults.shift();
+
+      if (queued) {
+        return queued;
+      }
+
+      let count = 0;
+
+      for (const row of rows) {
+        if (where.id !== undefined && row.id !== where.id) {
+          continue;
+        }
+
+        if (where.userId !== undefined && row.userId !== where.userId) {
+          continue;
+        }
+
+        if (
+          where.sessionId !== undefined &&
+          row.sessionId !== where.sessionId
+        ) {
+          continue;
+        }
+
+        if (where.revokedAt === null && row.revokedAt !== null) {
+          continue;
+        }
+
+        if (
+          where.expiresAt &&
+          row.expiresAt.getTime() <= where.expiresAt.gt.getTime()
+        ) {
+          continue;
+        }
+
+        row.revokedAt = data.revokedAt;
+        count += 1;
+      }
+
+      return { count };
+    },
+  );
+
+  const create = jest.fn(
+    ({
+      data,
+    }: {
+      data: Omit<FakeRefreshRow, 'id' | 'revokedAt' | 'createdAt'>;
+    }) => {
+      rows.push({
+        ...data,
+        id: `refresh-created-${rows.length + 1}`,
+        revokedAt: null,
+        createdAt: new Date(),
+      });
+
+      return {};
+    },
+  );
+
+  const transactionClient = {
+    refreshToken: { findUnique, updateMany, create },
+  };
+  const prisma = {
+    $transaction: jest.fn(
+      (callback: (transaction: typeof transactionClient) => unknown) =>
+        callback(transactionClient),
+    ),
+  };
+
+  const service = new AuthService(
+    prisma as never,
+    {
+      toPublicUser: (record: typeof REFRESH_USER) => ({
+        id: record.id,
+        email: record.email,
+        displayName: record.displayName,
+        role: record.role,
+        emailVerifiedAt: record.emailVerifiedAt,
+        createdAt: record.createdAt,
+      }),
+    } as never,
+    {} as never,
+    {} as never,
+    { signAsync: jest.fn().mockResolvedValue('access-token') } as never,
+    { configured: false } as never,
+    {} as never,
+    {
+      getOrThrow: (key: string) => {
+        switch (key) {
+          case 'REFRESH_TOKEN_TTL_DAYS':
+            return 30;
+          case 'REFRESH_TOKEN_REUSE_GRACE_SECONDS':
+            return options.graceSeconds ?? 10;
+          case 'WEB_PUBLIC_URL':
+            return 'https://example.test';
+          case 'REQUIRE_VERIFIED_EMAIL':
+            return false;
+          default:
+            throw new Error(`unexpected config key: ${key}`);
+        }
+      },
+    } as never,
+  );
+
+  return { service, rows, updateMany, create, updateManyCalls };
+}
+
+describe('AuthService refresh-token reuse detection', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('rotates an active token inside the same session family', async () => {
+    const rawToken = 'active-refresh-token';
+    const row = fakeRefreshRow({
+      tokenHash: hashRefreshToken(rawToken),
+      sessionId: 'session-1',
+    });
+    const { service, rows, updateManyCalls } = makeRefreshService({
+      rows: [row],
+    });
+
+    const session = await service.refresh(rawToken, 'agent/1');
+
+    expect(session.accessToken).toBe('access-token');
+    expect(session.refreshToken).not.toBe(rawToken);
+    expect(row.revokedAt).toBeInstanceOf(Date);
+    expect(
+      rows.find(
+        (candidate) =>
+          candidate.tokenHash === hashRefreshToken(session.refreshToken),
+      ),
+    ).toEqual(
+      expect.objectContaining({
+        userId: REFRESH_USER.id,
+        sessionId: 'session-1',
+        userAgent: 'agent/1',
+        revokedAt: null,
+      }),
+    );
+    // Only the id-guarded rotation ran, never a family revocation.
+    expect(
+      updateManyCalls.every((call) => call.where.sessionId === undefined),
+    ).toBe(true);
+  });
+
+  it('lets exactly one of two parallel refreshes with the same cookie win', async () => {
+    const rawToken = 'parallel-refresh-token';
+    const row = fakeRefreshRow({ tokenHash: hashRefreshToken(rawToken) });
+    const { service, create, updateManyCalls } = makeRefreshService({
+      rows: [row],
+      // First transaction flips revokedAt, the second loses the guard.
+      updateManyResults: [{ count: 1 }, { count: 0 }],
+    });
+
+    const results = await Promise.allSettled([
+      service.refresh(rawToken),
+      service.refresh(rawToken),
+    ]);
+
+    expect(
+      results.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(1);
+
+    const rejected = results.find((result) => result.status === 'rejected');
+    expect(rejected).toBeDefined();
+
+    if (rejected?.status === 'rejected') {
+      expect(rejected.reason).toBeInstanceOf(UnauthorizedException);
+    }
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(updateManyCalls).toHaveLength(2);
+    expect(updateManyCalls.every((call) => call.where.id !== undefined)).toBe(
+      true,
+    );
+    expect(
+      updateManyCalls.some((call) => call.where.sessionId !== undefined),
+    ).toBe(false);
+  });
+
+  it('revokes the whole session family when a rotated token is replayed after the grace window', async () => {
+    const now = Date.now();
+    const replayedToken = 'replayed-refresh-token';
+    const successorToken = 'successor-refresh-token';
+    const otherSessionToken = 'other-session-refresh-token';
+    const rows = [
+      fakeRefreshRow({
+        id: 'refresh-replayed',
+        sessionId: 'session-1',
+        tokenHash: hashRefreshToken(replayedToken),
+        revokedAt: new Date(now - 11_000),
+      }),
+      fakeRefreshRow({
+        id: 'refresh-successor',
+        sessionId: 'session-1',
+        tokenHash: hashRefreshToken(successorToken),
+      }),
+      fakeRefreshRow({
+        id: 'refresh-other-session',
+        sessionId: 'session-2',
+        tokenHash: hashRefreshToken(otherSessionToken),
+      }),
+    ];
+    const { service, updateManyCalls } = makeRefreshService({
+      rows,
+      graceSeconds: 10,
+    });
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await expect(service.refresh(replayedToken)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+
+    expect(rows[1]?.revokedAt).toBeInstanceOf(Date);
+    // Family revocation is scoped to the replayed token's session id.
+    expect(rows[2]?.revokedAt).toBeNull();
+    expect(
+      updateManyCalls.filter((call) => call.where.sessionId !== undefined),
+    ).toHaveLength(1);
+
+    const messages = warn.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(messages).toContain('refresh_token_reuse_detected');
+    expect(messages).toContain('sessionId=session-1');
+    expect(messages).toContain('action=session_family_revoked');
+    expect(messages).not.toContain(replayedToken);
+    expect(messages).not.toContain(hashRefreshToken(replayedToken));
+
+    // The token minted by the legitimate rotation is dead as well.
+    await expect(service.refresh(successorToken)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(
+      updateManyCalls.filter((call) => call.where.sessionId !== undefined),
+    ).toHaveLength(1);
+  });
+
+  it('does not revoke the family when a rotated token is replayed inside the grace window', async () => {
+    const now = Date.now();
+    const replayedToken = 'just-rotated-refresh-token';
+    const successorToken = 'live-successor-refresh-token';
+    const rows = [
+      fakeRefreshRow({
+        id: 'refresh-replayed',
+        sessionId: 'session-1',
+        tokenHash: hashRefreshToken(replayedToken),
+        revokedAt: new Date(now - 5_000),
+      }),
+      fakeRefreshRow({
+        id: 'refresh-successor',
+        sessionId: 'session-1',
+        tokenHash: hashRefreshToken(successorToken),
+      }),
+    ];
+    const { service, updateManyCalls } = makeRefreshService({
+      rows,
+      graceSeconds: 10,
+    });
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await expect(service.refresh(replayedToken)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+
+    expect(rows[1]?.revokedAt).toBeNull();
+    expect(updateManyCalls).toHaveLength(0);
+    expect(warn).not.toHaveBeenCalled();
+
+    // A concurrent refresh is rejected only for the loser; the winner's
+    // token still works because the family was left untouched.
+    const session = await service.refresh(successorToken);
+    expect(session.accessToken).toBe('access-token');
   });
 });

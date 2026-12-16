@@ -21,6 +21,7 @@ describe('validateEnv', () => {
       JWT_ACCESS_SECRET: VALID_JWT_ACCESS_SECRET,
       JWT_ACCESS_TTL_SECONDS: 900,
       REFRESH_TOKEN_TTL_DAYS: 30,
+      REFRESH_TOKEN_REUSE_GRACE_SECONDS: 10,
       BILLING_MODE: 'disabled',
       ZARINPAL_MERCHANT_ID: '',
       ZARINPAL_SANDBOX: true,
@@ -120,6 +121,7 @@ describe('validateEnv', () => {
       JWT_ACCESS_SECRET: 'explicit-test-secret-that-is-long-enough',
       JWT_ACCESS_TTL_SECONDS: 3600,
       REFRESH_TOKEN_TTL_DAYS: 45,
+      REFRESH_TOKEN_REUSE_GRACE_SECONDS: 10,
       BILLING_MODE: 'zarinpal',
       ZARINPAL_MERCHANT_ID: '11111111-1111-4111-8111-111111111111',
       ZARINPAL_SANDBOX: false,
@@ -345,6 +347,38 @@ describe('validateEnv', () => {
       ).toThrow('REFRESH_TOKEN_TTL_DAYS must be an integer between 1 and 365');
     },
   );
+
+  it.each(['-1', '301', 'abc', '2.5'])(
+    'fails for invalid REFRESH_TOKEN_REUSE_GRACE_SECONDS: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({
+          ...VALID_ENV,
+          REFRESH_TOKEN_REUSE_GRACE_SECONDS: value,
+        }),
+      ).toThrow(
+        'REFRESH_TOKEN_REUSE_GRACE_SECONDS must be an integer between 0 and 300',
+      );
+    },
+  );
+
+  it('defaults REFRESH_TOKEN_REUSE_GRACE_SECONDS to 10 and accepts the bounds', () => {
+    expect(
+      validateEnv({ ...VALID_ENV }).REFRESH_TOKEN_REUSE_GRACE_SECONDS,
+    ).toBe(10);
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        REFRESH_TOKEN_REUSE_GRACE_SECONDS: '0',
+      }).REFRESH_TOKEN_REUSE_GRACE_SECONDS,
+    ).toBe(0);
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        REFRESH_TOKEN_REUSE_GRACE_SECONDS: '300',
+      }).REFRESH_TOKEN_REUSE_GRACE_SECONDS,
+    ).toBe(300);
+  });
 
   it('rejects an empty FORECAST_JOBS_STREAM', () => {
     expect(() =>

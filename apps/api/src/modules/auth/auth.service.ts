@@ -38,6 +38,20 @@ import { generateRefreshToken, hashRefreshToken } from './utils/refresh-token';
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Result of the refresh transaction. The reuse case is returned (not thrown)
+ * so the transaction commits the family revocation before the caller turns it
+ * into a 401.
+ */
+type RefreshTransactionOutcome =
+  | { kind: 'session'; session: SessionResult }
+  | {
+      kind: 'reuse';
+      userId: string;
+      sessionId: string;
+      revokedTokens: number;
+    };
+
 function isUniqueConstraintError(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -84,6 +98,7 @@ function emailTaken(): ConflictException {
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly refreshTokenTtlDays: number;
+  private readonly refreshReuseGraceMs: number;
   private readonly webPublicUrl: string;
   private readonly requireVerifiedEmail: boolean;
 
@@ -100,6 +115,8 @@ export class AuthService {
     this.refreshTokenTtlDays = config.getOrThrow<number>(
       'REFRESH_TOKEN_TTL_DAYS',
     );
+    this.refreshReuseGraceMs =
+      config.getOrThrow<number>('REFRESH_TOKEN_REUSE_GRACE_SECONDS') * 1000;
     this.webPublicUrl = config.getOrThrow<string>('WEB_PUBLIC_URL');
     this.requireVerifiedEmail = config.getOrThrow<boolean>(
       'REQUIRE_VERIFIED_EMAIL',
@@ -192,64 +209,120 @@ export class AuthService {
 
     const tokenHash = hashRefreshToken(rawToken);
 
-    return this.prisma.$transaction(async (transaction) => {
-      const stored = await transaction.refreshToken.findUnique({
-        where: { tokenHash },
-        include: { user: true },
-      });
+    const outcome = await this.prisma.$transaction(
+      async (transaction): Promise<RefreshTransactionOutcome> => {
+        const stored = await transaction.refreshToken.findUnique({
+          where: { tokenHash },
+          include: { user: true },
+        });
 
-      const now = new Date();
+        const now = new Date();
 
-      if (
-        !stored ||
-        stored.revokedAt !== null ||
-        stored.expiresAt.getTime() <= now.getTime()
-      ) {
-        throw invalidRefreshToken();
-      }
+        if (!stored) {
+          throw invalidRefreshToken();
+        }
 
-      if (stored.user.disabledAt !== null) {
-        throw accountDisabled();
-      }
+        if (stored.revokedAt !== null) {
+          // A revoked token is either a replay of an already-rotated token or
+          // the loser of a concurrent refresh. Only a replay outside the grace
+          // window is treated as theft: inside it we reject without touching
+          // the session family, so a legitimate double-refresh stays harmless.
+          const outsideGrace =
+            now.getTime() - stored.revokedAt.getTime() >
+            this.refreshReuseGraceMs;
 
-      if (this.requireVerifiedEmail && stored.user.emailVerifiedAt === null) {
-        throw emailNotVerified();
-      }
+          if (outsideGrace) {
+            // Revoke every still-active token of this session family. The
+            // returned outcome commits the revocation before the 401.
+            const family = await transaction.refreshToken.updateMany({
+              where: {
+                userId: stored.userId,
+                sessionId: stored.sessionId,
+                revokedAt: null,
+              },
+              data: { revokedAt: now },
+            });
 
-      const revoked = await transaction.refreshToken.updateMany({
-        where: {
-          id: stored.id,
-          revokedAt: null,
-          expiresAt: { gt: now },
-        },
-        data: { revokedAt: now },
-      });
+            return {
+              kind: 'reuse',
+              userId: stored.userId,
+              sessionId: stored.sessionId,
+              revokedTokens: family.count,
+            };
+          }
 
-      if (revoked.count !== 1) {
-        throw invalidRefreshToken();
-      }
+          throw invalidRefreshToken();
+        }
 
-      const nextRefreshToken = generateRefreshToken();
+        if (stored.expiresAt.getTime() <= now.getTime()) {
+          throw invalidRefreshToken();
+        }
 
-      await transaction.refreshToken.create({
-        data: {
-          userId: stored.userId,
-          sessionId: stored.sessionId,
-          userAgent: userAgent ?? stored.userAgent,
-          tokenHash: hashRefreshToken(nextRefreshToken),
-          expiresAt: this.refreshExpiry(now),
-        },
-      });
+        if (stored.user.disabledAt !== null) {
+          throw accountDisabled();
+        }
 
-      const user = this.usersService.toPublicUser(stored.user);
-      const accessToken = await this.signAccessToken(user);
+        if (this.requireVerifiedEmail && stored.user.emailVerifiedAt === null) {
+          throw emailNotVerified();
+        }
 
-      return {
-        user,
-        accessToken,
-        refreshToken: nextRefreshToken,
-      };
-    });
+        // Arbitration for the legitimate double-refresh race: exactly one
+        // request can flip revokedAt from null, every other one gets a 401.
+        const revoked = await transaction.refreshToken.updateMany({
+          where: {
+            id: stored.id,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: { revokedAt: now },
+        });
+
+        if (revoked.count !== 1) {
+          throw invalidRefreshToken();
+        }
+
+        const nextRefreshToken = generateRefreshToken();
+
+        await transaction.refreshToken.create({
+          data: {
+            userId: stored.userId,
+            sessionId: stored.sessionId,
+            userAgent: userAgent ?? stored.userAgent,
+            tokenHash: hashRefreshToken(nextRefreshToken),
+            expiresAt: this.refreshExpiry(now),
+          },
+        });
+
+        const user = this.usersService.toPublicUser(stored.user);
+        const accessToken = await this.signAccessToken(user);
+
+        return {
+          kind: 'session',
+          session: {
+            user,
+            accessToken,
+            refreshToken: nextRefreshToken,
+          },
+        };
+      },
+    );
+
+    if (outcome.kind === 'reuse') {
+      // Structured security event: identifiers only, never token values or
+      // hashes. The family revocation has already been committed.
+      this.logger.warn(
+        `refresh_token_reuse_detected userId=${outcome.userId} sessionId=${
+          outcome.sessionId
+        } revokedTokens=${outcome.revokedTokens} action=${
+          outcome.revokedTokens > 0
+            ? 'session_family_revoked'
+            : 'reuse_no_active_tokens'
+        }`,
+      );
+      throw invalidRefreshToken();
+    }
+
+    return outcome.session;
   }
 
   async logout(rawToken: string | undefined): Promise<void> {
