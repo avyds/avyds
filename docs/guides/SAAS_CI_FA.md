@@ -1,9 +1,9 @@
 # راهنمای CI و branch protection — لایه SaaS (T66)
 
-این سند pipeline GitHub Actions، gateهای امنیتی، artifactهای شکست، check نهایی `ci-success` و محدودیت فعلی remote را توضیح می‌دهد. فایل workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+این سند pipeline GitHub Actions، gateهای امنیتی، artifactهای شکست، check نهایی `ci-success` و وضعیت branch protection اعمال‌شده روی `main` را توضیح می‌دهد. فایل workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
-> **وضعیت T66: CI green on GitHub؛ branch protection pending.**
-> remote `origin` = `github.com/mohammad-fazeli/signalo` اضافه شده و اولین run واقعی پس از رفع یک باگ تست (مسیر fixture در `test_worker.py`) با run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) سبز شد. branch protection روی `main` هنوز فعال نشده و event `pull_request` واقعاً اجرا نشده است؛ بنابراین T66 تا بسته شدن این دو مورد «Done» نیست.
+> **وضعیت (#22، 2026-12-16): branch protection روی `main` فعال و راستی‌آزمایی شده است.**
+> در 2026-12-16 با `PUT /repos/avyds/avyds/branches/main/protection`، check الزامی `ci-success` (با `strict: true`) و `enforce_admins: true` اعمال شد؛ `GET` بعدی همین مقادیر را نشان می‌دهد و آزمون push مستقیم commit خالی روی `main` با خطای `GH006` رد شد (SHA ریموت `4a1f70f...` بدون تغییر ماند؛ جزئیات در بخش ۵). سابقه تاریخی T66: اولین run واقعی پس از رفع یک باگ تست (مسیر fixture در `test_worker.py`) با run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) سبز شده بود.
 
 ## ۱. دامنه
 
@@ -157,7 +157,7 @@ retention-days: 7
 - اگر هر dependency نتیجه‌ی `failure`، `cancelled` یا `skipped` داشته باشد، step اول با `contains(needs.*.result, ...)` شکست می‌خورد.
 - فقط وقتی همه موفق باشند، پیام موفقیت چاپ می‌شود.
 
-این job تنها check پیشنهادی برای branch protection است. با این کار افزودن job جدید به workflow نیازی به تغییر required checkها ندارد؛ فقط کافی است job جدید در `needs` و شرط aggregator اضافه شود.
+این job تنها check الزامی branch protection است (اعمال‌شده در #22، 2026-12-16). با این کار افزودن job جدید به workflow نیازی به تغییر required checkها ندارد؛ فقط کافی است job جدید در `needs` و شرط aggregator اضافه شود.
 
 ## ۴. cache، artifact و retry
 
@@ -171,35 +171,28 @@ retention-days: 7
 | retry | retry دستی با «Re-run failed jobs» در GitHub. Playwright در `CI=true` خودش `retries=1` دارد (تنظیم `playwright.config.ts`). هیچ retry مخفی برای pytest/Jest وجود ندارد. |
 | timeout | هر job timeout مستقل دارد؛ job گیرکرده runner را تا ابد اشغال نمی‌کند. |
 
-## ۵. gate امنیتی و پیش‌نیاز branch protection
+## ۵. gate امنیتی و branch protection اعمال‌شده روی `main` (#22)
 
-قبل از فعال‌سازی branch protection باید:
+پیش‌نیازهای فعال‌سازی (remote واقعی GitHub، اجرای سبز workflow روی `main` و دیده‌شدن نام check `ci-success`) تا 2026-12-16 برقرار بودند و branch protection در همان تاریخ در قالب #22 اعمال شد.
 
-1. remote واقعی GitHub به repo اضافه شود.
-2. workflow یک بار روی `main` یا یک PR اجرا شود و همه‌ی jobها سبز شوند.
-3. نام check `ci-success` در صفحه‌ی checks همان PR دیده شود.
-4. سپس required status check روی `ci-success` تنظیم شود.
+تنظیمات اعمال‌شده برای `main` (2026-12-16):
 
-تنظیمات پیشنهادی برای `main`:
+- Require status checks to pass before merging؛ check موردنیاز: `ci-success` با `strict: true`.
+- Require branches to be up to date before merging (`strict: true`).
+- `enforce_admins: true`؛ حتی adminها هم ملزم‌اند و bypass ندارند.
+- `required_pull_request_reviews: null`؛ هیچ تعداد approveای تحمیل نشده است (تصمیم #22: review count ابداع نشود). در پاسخ `GET` این فیلد (و `restrictions: null`) برنمی‌گردد.
+- `required_linear_history: false` و `required_conversation_resolution: false` (سند قبلی درباره conversation resolution ساکت بود).
+- Block force pushes (`allow_force_pushes: false`).
+- Block deletions (`allow_deletions: false`).
 
-- Require a pull request before merging.
-- Require status checks to pass before merging؛ check موردنیاز: `ci-success`.
-- Require branches to be up to date before merging.
-- Dismiss stale pull request approvals when new commits are pushed.
-- Block force pushes.
-- Block deletions.
-
-نمونه‌ی `gh api` (placeholder؛ **در T66 اجرا نشد** چون remote و دسترسی admin وجود ندارد):
+Payload اعمال‌شده با `gh api` (2026-12-16، #22؛ هیچ secretای در این سند نیست):
 
 ```bash
-# پس از افزودن remote و با دسترسی admin:
-#   gh auth status
-#   gh repo view <OWNER>/<REPO>
 gh api \
   --method PUT \
   -H "Accept: application/vnd.github+json" \
   -H "X-GitHub-Api-Version: 2022-11-28" \
-  /repos/<OWNER>/<REPO>/branches/main/protection \
+  /repos/avyds/avyds/branches/main/protection \
   --input - <<'JSON'
 {
   "required_status_checks": {
@@ -207,47 +200,51 @@ gh api \
     "contexts": ["ci-success"]
   },
   "enforce_admins": true,
-  "required_pull_request_reviews": {
-    "dismiss_stale_reviews": true,
-    "require_code_owner_reviews": false,
-    "required_approving_review_count": 1
-  },
+  "required_pull_request_reviews": null,
   "restrictions": null,
   "required_linear_history": false,
   "allow_force_pushes": false,
-  "allow_deletions": false
+  "allow_deletions": false,
+  "required_conversation_resolution": false
 }
 JSON
 ```
 
 نکته‌ها:
 
-- `strict: true` همان «Require branches to be up to date» است.
-- `dismiss_stale_reviews: true` تأییدهای قدیمی را با push جدید باطل می‌کند.
+- `strict: true` همان «Require branches to be up to date» است؛ PR باید پیش از merge روی آخرین `main` باشد و `ci-success` روی همان head سبز شده باشد.
+- چون `required_pull_request_reviews: null` اعمال شد، `dismiss_stale_reviews` و `require_code_owner_reviews` موضوعیت ندارند و در پاسخ `GET` برنمی‌گردند.
 - `allow_force_pushes: false` و `allow_deletions: false` force-push و حذف branch را می‌بندند.
-- `enforce_admins: true` حتی adminها را هم ملزم می‌کند؛ اگر مالک repo می‌خواهد admin bypass داشته باشد، این مقدار را `false` کند. این تصمیم باید آگاهانه و مستند باشد.
-- `required_approving_review_count: 1` برای repo تک‌نفره ممکن است عملی نباشد. در آن صورت می‌توان تعداد approve را صفر کرد، اما «Require a pull request» و check `ci-success` باید حفظ شوند.
+- `enforce_admins: true` حتی adminها را هم ملزم می‌کند و bypass وجود ندارد. تغییر این مقدار باید آگاهانه، مستند و با تاریخ در همین بخش ثبت شود.
+- نمونه پیشنهادی قبلی `required_approving_review_count: 1` و `dismiss_stale_reviews: true` بود؛ در اعمال #22 عمداً `null` گذاشته شد تا review count ابداع نشود (repo تک‌مالکه و نویسنده PR نمی‌تواند PR خودش را approve کند). اگر در آینده approval الزامی شود، باید صریح و مستند تصمیم‌گیری شود؛ تا آن زمان gate عملی همان `ci-success` الزامی + رد push مستقیم است (شواهد پایین).
 - GitHub Rulesets جایگزین مدرن branch protection است؛ در این سند همان API کلاسیک branch protection توصیف شده است.
 
-> **هشدار مهم:** با فعال‌شدن «Require a pull request before merging»، commit مستقیم روی `main` — که روش فعلی توسعه‌ی این repo است — مسدود می‌شود. این تصمیم باید توسط مالک repo گرفته شود. T66 به‌تنهایی branch protection را فعال نمی‌کند.
+### شواهد راستی‌آزمایی (#22، 2026-12-16)
+
+- قبل از اعمال: `GET /repos/avyds/avyds/branches/main/protection` برگرداند `404` با پیام `Branch not protected`.
+- `PUT` با payload بالا موفق بود.
+- `GET` بعد از اعمال نشان داد: `required_status_checks.contexts=["ci-success"]` و `strict=true` (شامل check `ci-success`)، `enforce_admins.enabled=true`، `allow_force_pushes.enabled=false`، `allow_deletions.enabled=false`، `required_conversation_resolution.enabled=false`؛ `required_pull_request_reviews` و `restrictions` در پاسخ برنمی‌گردند (همان `null` ارسالی).
+- آزمون push مستقیم (ایمن): در worktree موقت روی `origin/main` در `4a1f70fe49e4744d031bece6f7d0751f685a4a6c` یک commit خالی محلی (`aee721659f0a7d41430185852d0c74a430ba182a`) ساخته و `git push origin HEAD:main` تلاش شد. ریموت آن را رد کرد: `GH006: Protected branch update failed` و `Required status check "ci-success" is expected` (`protected branch hook declined`). SHA `main` روی ریموت قبل و بعد هر دو `4a1f70fe49e4744d031bece6f7d0751f685a4a6c` ماندند؛ یعنی بدون تغییر. worktree موقت حذف شد و commit آزمایشی هرگز به ریموت نرسید.
+
+> **اثر عملی:** push مستقیم commit روی `main` رد می‌شود (شواهد بالا)؛ توسعه باید روی branch جدا و از مسیر PR انجام شود و merge فقط پس از سبز شدن `ci-success` روی head به‌روز PR ممکن است. این وضعیت در 2026-12-16 در قالب #22 خواسته و اعمال شد.
 
 ## ۶. وضعیت remote و گام‌های بعد از push
 
 وضعیت فعلی:
 
-- remote `origin` = `https://github.com/mohammad-fazeli/signalo.git` اضافه شده است.
-- `main` روی GitHub push شده و run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) با موفقیت کامل شد.
+- remote `origin` = `github.com/avyds/avyds` است (در زمان نگارش #22، `git ls-remote origin` برای `main` به `4a1f70f...` رسید).
+- `main` روی GitHub push شده و run تاریخی [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) با موفقیت کامل شد.
 - اولین run (`44050823011`) فقط در job `python` قرمز شد؛ علت مسیر hardcoded fixture در `tests/saas/unit/test_worker.py` بود و در commit `fae929b` اصلاح شد.
 - `act` نصب نیست؛ بنابراین شبیه‌سازی کامل runner محلی انجام نشد.
-- branch protection هنوز فعال نشده است.
-- T66 در وضعیت **CI green / branch protection pending** است، نه Done.
+- branch protection روی `main` در 2026-12-16 در قالب #22 فعال و با `GET` و آزمون push مستقیم راستی‌آزمایی شده است (بخش ۵).
+- وضعیت T66 از **CI green / branch protection pending** به **CI green / branch protection active (#22)** تغییر کرد؛ جزئیات تاریخی runها برای حفظ سابقه دست‌نخورده می‌مانند.
 
 گام‌های باقی‌مانده:
 
-1. یک PR کوچک بسازید و منتظر بمانید jobها روی event `pull_request` هم واقعاً سبز شوند.
-2. در تنظیمات branch protection، `ci-success` را required کنید و تنظیمات بخش ۵ را اعمال کنید.
-3. یک PR آزمایشی با یک تست عمداً شکسته بسازید و تأیید کنید `ci-success` قرمز می‌شود؛ سپس تغییر را برگردانید. این تنها راه تأیید واقعی red/green است.
-4. بعد از فعال‌سازی، مسیر توسعه را به PR تغییر دهید یا صریحاً تصمیم بگیرید که admin bypass مجاز است.
+1. هر تغییر معنادار روی branch جدا + PR انجام شود. run واقعی event `pull_request` برای PR مستندات #22 نتیجه‌اش در خود PR گزارش می‌شود؛ در این سند پیش از اجرا سبز اعلام نشده است.
+2. تنظیمات بخش ۵ اعمال شده‌اند (2026-12-16). هر تغییر آینده در protection باید در همان بخش با تاریخ ثبت شود.
+3. باقی‌مانده اختیاری: یک PR آزمایشی با یک تست عمداً شکسته ساخته شود و تأیید شود `ci-success` قرمز می‌شود؛ سپس تغییر برگردانده شود. این تنها راه تأیید واقعی red/green است و در #22 انجام نشد (آزمون #22، `GET` و رد push مستقیم بود).
+4. مسیر توسعه از این پس branch جدا + PR است؛ push مستقیم به `main` رد می‌شود و admin bypass وجود ندارد (`enforce_admins: true`).
 
 ## ۷. دستورهای معادل محلی
 
@@ -310,8 +307,8 @@ PY
 - `actionlint v1.7.12` روی workflow اجرا شد و بدون خطا/هشدار تمام شد (binary موقت در `/tmp`، خارج از repo).
 - `act` نصب نیست؛ اجرای محلی runner انجام نشد.
 - GitHub Actions واقعی روی push به `main` اجرا شد: run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) با همه‌ی ۸ job سبز. اولین run (`44050823011`) به‌دلیل fixture path قرمز شده بود و پس از fix سبز شد.
-- branch protection هنوز فعال/آزمایش نشده است.
-- event `pull_request` هنوز واقعاً اجرا نشده است.
+- branch protection در 2026-12-16 (#22) فعال شد و با `GET` (شامل `contexts=["ci-success"]`، `strict=true`، `enforce_admins=true`) و آزمون push مستقیم ردشده (`GH006`، SHA ریموت بدون تغییر) راستی‌آزمایی شد؛ شواهد در بخش ۵.
+- event `pull_request`: PR مستندات #22 اولین شاهد ثبت‌شده در این تغییر است؛ نتیجه CI آن در PR گزارش می‌شود و تا پیش از اجرا در این سند سبز اعلام نمی‌شود.
 - local manual gates با Python 3.14.4 و Node 24.19.0 اجرا می‌شوند؛ workflow نسخه‌های Python 3.12 و Node 22 را pin می‌کند. نتیجه‌ی محلی معادل کامل runner نیست و این تفاوت در گزارش T66 ثبت شده است.
 - Playwright فقط Chromium است؛ cross-browser matrix در دامنه‌ی T52/T66 نیست.
 - Docker layer cache بین اجراها پایدار نیست؛ cacheهای npm/pip/Playwright پوشش اصلی هستند.
