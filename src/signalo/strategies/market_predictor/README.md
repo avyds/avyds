@@ -7,7 +7,7 @@ Prediction-only layer for the existing market forecasting project. Existing file
 From the project root:
 
 ```bash
-python3 -m NewPredictor.test --raw-csv crypto_data.csv --symbol BTCUSDT --timeframe 1h --candle-count 1000
+python3 -m signalo.strategies.market_predictor.test --raw-csv data/samples/crypto_data.csv --symbol BTCUSDT --timeframe 1h --candle-count 1000
 ```
 
 The test runs technical, news/fundamental availability, candle-pattern and key-indicator views, trains two candidate regressors for horizons one and two, performs time-ordered validation, and prints a human-readable report.
@@ -15,7 +15,7 @@ The test runs technical, news/fundamental availability, candle-pattern and key-i
 ## Run the API
 
 ```bash
-uvicorn NewPredictor.api:app --host 0.0.0.0 --port 8010
+uvicorn signalo.strategies.market_predictor.api:app --host 127.0.0.1 --port 8010
 ```
 
 Endpoints:

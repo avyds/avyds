@@ -80,7 +80,7 @@ signalo/
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # requirements.txt + وابستگی‌های تست (pytest و...)
 pip install -e .            # نصب پکیج signalo به‌صورت editable
 ```
 
@@ -93,35 +93,59 @@ python -m signalo.runners.testfinal --raw-csv data/samples/crypto_data.csv --can
 # اجرای تعاملی مرحله‌به‌مرحله
 python -m signalo.runners.fasttest
 
+# APIهای legacy احراز هویت/rate-limit ندارند؛ فقط روی loopback اجرا کنید (127.0.0.1) و در شبکه عمومی قرار ندهید
+
 # API پیش‌بینی
-uvicorn signalo.app:app --host 0.0.0.0 --port 8000
+uvicorn signalo.app:app --host 127.0.0.1 --port 8000
 # POST /predict  |  GET /health
 # مسیرهای این API محدودند: raw_csv فقط زیر data/samples یا data/outputs،
 # output_dir فقط زیر data/outputs (پیش‌فرض: data/outputs/<app>)؛ بقیه ‎422‎
 
 # API مالی شخصی
-uvicorn signalo.api.fastapi_managment:app --host 0.0.0.0 --port 8001
+uvicorn signalo.api.fastapi_managment:app --host 127.0.0.1 --port 8001
 
 # API ترکیبی مالی + بازار
-uvicorn signalo.api.fastapi_combined:app --host 0.0.0.0 --port 8002
+uvicorn signalo.api.fastapi_combined:app --host 127.0.0.1 --port 8002
 ```
 
 پارامترهای اصلی CLI: `--market {crypto,forex,stock}`، `--symbol`، `--timeframe`،
 `--analysis technical,fundamental,candle,indicator`، `--method ml,dl`، `--candles`،
-`--session`، `--futures`، `--raw-csv`، `--output-dir`.
+`--session`، `--futures`، `--raw-csv`، `--output-dir`، `--include-llm`/`--llm`
+(فعال‌سازی اختیاری بلوک مشاوره‌ای LLM؛ نیازمند envهای `LLM_*` — توکن `llm`
+داخل `--analysis` هم همین اثر را دارد).
 
 ## تست
 
 ```bash
-pytest                 # تست‌های اصلی (~۱ دقیقه)
-pytest src/signalo/strategies -q   # تست‌های استراتژی‌ها
-pytest tests/test_smoke.py -q      # تست دودکش سرتاسری (کند، ~چند دقیقه)
+pytest                 # سوئیت پیش‌فرض (فقط tests/؛ integration حذف شده) — کند، عدد ثابت ندارد
+pytest src/signalo/strategies -q   # تست‌های داخلی استراتژی‌ها
+pytest tests/test_smoke.py -q      # تست دودکش سرتاسری (کند؛ در سوئیت پیش‌فرض هم هست)
 ```
+
+مدت سوئیت پیش‌فرض به ماشین وابسته است و عدد ثابتی ندارد: در ممیزی ۲۰۲۶-۱۲-۱۵ روی ماشین
+ممیزی حدود ۸۰۰ ثانیه طول کشید (کندی عمدتاً آموزش مدل در تست‌های یکپارچه است؛ جزئیات در
+[`docs/STRUCTURE.md`](docs/STRUCTURE.md) بخش «وضعیت تست‌ها»).
 
 ## داده‌ها و خروجی‌ها
 
 - ورودی نمونه: `data/samples/crypto_data.csv` — دیتاست واقعی `leverage_dataset.csv` در `data/`
-- همه خروجی‌های اجرا در `data/outputs/` نوشته می‌شوند و **کامیت نمی‌شوند** (بازتولیدپذیرند).
+- پیش‌فرض خروجی به مسیر اجرا بستگی دارد؛ همه خروجی‌ها در `data/outputs/` نیستند:
+  - API پیش‌بینی (`signalo.app`): پیش‌فرض `data/outputs/predict`؛ روتر `fasttest` آن: `data/outputs/fasttest`.
+  - API مالی (`fastapi_managment`): پیش‌فرض `data/outputs`؛ API ترکیبی (`fastapi_combined`): پیش‌فرض `data/outputs` (هر دو بخش مالی و بازار).
+  - سرویس‌های استراتژی معمولاً زیر `data/outputs/<app>` می‌نویسند (از جمله `alirezastrategy`،
+    `candlepattern`، `technicalview`، و اسکن‌های `fast_signal_finder/runs/<model>_<stamp>_<id>` و
+    `personal_full_run/runs/<prefix>_<model>_<stamp>`) و زمان‌بند چرخه‌ای در `data/outputs/cycle_runs/<profile>/<cycle>`.
+  - CLI اصلی (`signalo.cli` / `runners.testfinal`): پیش‌فرض `--output-dir=.`، یعنی پوشه جاری —
+    برای اجرای CLI مسیر خروجی را صریح (`--output-dir`) بدهید.
+  - runner تعاملی `fasttest` و `fasttest_final2`: پیش‌فرض به‌ترتیب `fasttest_output/` و
+    `fasttest_final2_output/`؛ در مقابل `fasttest_final`، `fasttest_combined` و `fasttest_managment`
+    پیش‌فرض `data/outputs` دارند.
+  - استثناهای قدیمی: سه استراتژی `scalp` پیش‌فرض `results/scalp/<setup>` دارند و اسکریپت دستی تعاملی
+    `technicalview/test.py` در حالت تعاملی `results/technicalview` پیشنهاد می‌دهد؛
+    `market_predictor` بدون `output_dir` هیچ فایلی نمی‌نویسد.
+- خروجی‌های تولیدشده در مسیرهای پیش‌فرض بالا عموماً در `.gitignore` هستند (`data/outputs/`،
+  `results/`، `*_output/`) و **کامیت نمی‌شوند** (بازتولیدپذیرند)؛ خروجی CLI با پیش‌فرض `.` در پوشه
+  جاری نوشته می‌شود، پس آن را با `--output-dir` به مسیر دلخواه (مثلاً زیر `data/outputs/`) هدایت کنید.
 - جزئیات: [`data/README.md`](data/README.md)
 
 ## پیکربندی
