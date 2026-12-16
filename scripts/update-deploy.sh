@@ -320,6 +320,21 @@ ensure_env_file() {
 
   if [ -f "$ENV_FILE" ]; then
     info "using $ENV_FILE"
+    # Issue #21: upgrade a pre-#21 env in place (append a generated
+    # RUNTIME_DB_PASSWORD when absent; rewrite only DATABASE_URL /
+    # DIRECT_URL, preserving the owner password and all other secrets).
+    # Check-only mode must not modify files, so it only warns here; the
+    # normal run performs the upgrade before compose validation and the
+    # migrate service bootstraps the runtime role as owner.
+    if [ -f "$REPO_ROOT/scripts/ensure-runtime-db-env.sh" ]; then
+      if [ "${CHECK_ONLY:-0}" = "1" ]; then
+        if ! grep -q '^RUNTIME_DB_PASSWORD=' "$ENV_FILE"; then
+          warn "infra/.env predates the runtime DB role (#21); a normal run will append RUNTIME_DB_PASSWORD and rewrite DATABASE_URL/DIRECT_URL"
+        fi
+      else
+        bash "$REPO_ROOT/scripts/ensure-runtime-db-env.sh" "$ENV_FILE"
+      fi
+    fi
     return 0
   fi
 

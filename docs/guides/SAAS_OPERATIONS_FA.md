@@ -391,7 +391,7 @@ docker compose --env-file infra/.env -f infra/compose.yml logs --since=30m --no-
 
 همه‌ی secretها فقط در `infra/.env` (یا secret manager) هستند. بعد از هر تغییر، سرویس‌های وابسته را restart کنید و health را چک کنید. هیچ secret را در ticket، chat یا log ننویسید.
 
-از issue #13 کامپوز `env_file` ندارد؛ `infra/.env` فقط منبع interpolation است و هر سرویس فقط allowlist خودش را در `environment:` می‌گیرد (api: کلیدهای `env.validation.ts`؛ worker: `settings.py` و `LLM_*`؛ migrate: فقط `DATABASE_URL`). پس تغییر هر secret فقط سرویسِ داخل allowlist خودش را recreate می‌کند — مثلاً `JWT_ACCESS_SECRET` فقط api، `LLM_API_KEY` فقط worker و `DATABASE_URL` فقط api و migrate؛ مقصد restart هر بخش پایین همان allowlist است. برای بررسی نام متغیرهای هر کانتینر بدون چاپ مقدار: `docker inspect` روی `Config.Env` یا `docker compose config` و فیلتر روی نام کلیدها.
+از issue #13 کامپوز `env_file` ندارد؛ `infra/.env` فقط منبع interpolation است و هر سرویس فقط allowlist خودش را در `environment:` می‌گیرد (api: کلیدهای `env.validation.ts`؛ worker: `settings.py` و `LLM_*`؛ migrate: ابزار owner-side یک‌بارمصرف با `DATABASE_URL` نقش runtime + ‏`DIRECT_URL` ‏(owner) + ‏`RUNTIME_DB_*` — از #21 برای همین سرویس استثنای عمدیِ قاعده‌ی «فقط DATABASE_URL» است). پس تغییر هر secret فقط سرویسِ داخل allowlist خودش را recreate می‌کند — مثلاً `JWT_ACCESS_SECRET` فقط api، `LLM_API_KEY` فقط worker، `DATABASE_URL` نقش runtime فقط api (و migrate برای resolve اسکیما) و `DIRECT_URL` فقط migrate؛ مقصد restart هر بخش پایین همان allowlist است. API هرگز `DIRECT_URL`/`RUNTIME_DB_PASSWORD` نمی‌گیرد. برای بررسی نام متغیرهای هر کانتینر بدون چاپ مقدار: `docker inspect` روی `Config.Env` یا `docker compose config` و فیلتر روی نام کلیدها.
 
 ### `JWT_ACCESS_SECRET`
 
@@ -415,8 +415,19 @@ docker compose --env-file infra/.env -f infra/compose.yml logs --since=30m --no-
    \password
    ```
 
-2. `POSTGRES_PASSWORD` را در `infra/.env` عوض کنید. اگر `DATABASE_URL`، `TEST_DATABASE_URL` یا URL دیگری password را inline دارد، همان را هم به‌روز کنید.
-3. `api` و `migrate` را restart/دوباره اجرا کنید. worker به Postgres وصل نمی‌شود.
+2. `POSTGRES_PASSWORD` را در `infra/.env` عوض کنید. از #21 پسورد owner فقط داخل `DIRECT_URL` و `TEST_DATABASE_URL` inline است (`DATABASE_URL` نقش runtime پسورد جداگانه دارد)؛ همان خط‌ها را هم به‌روز کنید — یا ساده‌تر: مقدار `POSTGRES_PASSWORD` را عوض کنید و `scripts/ensure-runtime-db-env.sh infra/.env` را بزنید تا هر دو URL owner از روی همان مقدار بازسازی شوند.
+3. `api` و `migrate` را restart/دوباره اجرا کنید. worker به Postgres وصل نمی‌شود. (بدون تغییر volume موجود لازم نیست: password داخل دیتابیس در قدم ۱ عوض شده و env فقط همان را منعکس می‌کند.)
+
+### `RUNTIME_DB_PASSWORD` (نقش runtime دیتابیس، #21)
+
+نقش `signalo_runtime` (`RUNTIME_DB_USER`) اتصال runtime API است: فقط `SELECT/INSERT/UPDATE/DELETE` روی همه‌ی جدول‌های `public` + ‏`USAGE/SELECT` روی sequenceها + ‏`USAGE` روی schema `public` و `CONNECT` روی دیتابیس اصلی؛ `NOSUPERUSER/NOCREATEDB/NOCREATEROLE` و بدون `CREATE` روی schema، پس `DROP TABLE` و هر DDL با permission denied رد می‌شود. صاحب جدول‌ها/sequenceهای آینده با `ALTER DEFAULT PRIVILEGES FOR ROLE <owner>` همین DML را خودکار می‌گیرند. تعریف کامل: `apps/api/prisma/bootstrap-runtime-role.sql`.
+
+1. مقدار جدید بسازید (`openssl rand -hex 24`) و فقط در `infra/.env` بگذارید؛ هرگز در log/ticket ننویسید. توجه: `DATABASE_URL` در فایل پسورد را inline دارد — `scripts/ensure-runtime-db-env.sh infra/.env` را بزنید تا خط `DATABASE_URL` با همان مقدار جدید بازنویسی شود (پسورد owner و بقیه‌ی secretها دست نمی‌خورند).
+2. مسیر migrate را اجرا کنید (`make migrate` یا deploy): bootstrap با `DIRECT_URL` ‏(owner) پسورد نقش را `ALTER ROLE` می‌کند و GRANTها را دوباره اعمال می‌کند؛ migrationها/seed مثل همیشه owner اجرا می‌شوند.
+3. `api` را restart کنید تا با `DATABASE_URL` جدید بالا بیاید؛ health/ready و یک login ساده را تست کنید.
+4. بررسی (بدون چاپ secret): `npm --prefix apps/api run db:verify-runtime` داخل کانتینر api باید OK بدهد (اتصال runtime + DML روی probe موقت + رد شدن `DROP TABLE`). روی volume موجود اسکریپت‌های `docker-entrypoint-initdb.d` اجرا نمی‌شوند؛ bootstrap تنها مسیر ساخت/چرخش نقش است. بعد از restore هم (`pg_restore --no-owner --no-privileges`) یک اجرای migrate لازم است تا GRANTهای runtime روی جدول‌های بازسازی‌شده دوباره اعمال شوند.
+
+> upgrade از env قدیمی (بدون `RUNTIME_DB_*`/`DIRECT_URL`، قبل از #21): قدم دستی لازم نیست — اولین deploy (`scripts/deploy-staging.sh`) یا `make` قبل از اعتبارسنجی compose اسکریپت ensure را اجرا می‌کند (append کردن پسورد تازه + بازنویسی فقط خط‌های URL) و مسیر migrate نقش را روی جدول‌های موجود می‌سازد. پسورد owner در این مسیر هرگز rotate نمی‌شود.
 4. backup script بعدی از password جدید استفاده می‌کند؛ cron هم env را از همان فایل می‌خواند.
 5. اگر password را گم کردید، از داخل container با `postgres` superuser یا `pg_hba` محلی بازیابی کنید؛ این کار خارج از runbook عادی است.
 

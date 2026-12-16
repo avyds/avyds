@@ -66,6 +66,21 @@ if [[ ! -f "$env_file" ]]; then
   exit 1
 fi
 
+# Issue #21 self-migration: a pre-#21 staging env has no RUNTIME_DB_* keys
+# and its DATABASE_URL still embeds the owner password. Append/generate
+# the runtime password and rewrite only the DATABASE_URL/DIRECT_URL lines
+# (owner password and every other secret preserved byte-for-byte) BEFORE
+# any compose validation, so the first post-merge deploy needs zero manual
+# server steps. The migrate service then bootstraps the runtime role as
+# owner before `prisma migrate deploy`. Guarded for ALLOW_FETCH_FAIL runs
+# against a pre-#21 local tree, where this script itself is still old.
+if [[ -f scripts/ensure-runtime-db-env.sh ]]; then
+  echo "==> ensuring runtime DB role keys in $env_file (append-only upgrade)"
+  bash scripts/ensure-runtime-db-env.sh "$env_file"
+else
+  echo "warning: scripts/ensure-runtime-db-env.sh missing (pre-#21 tree?); skipping env upgrade" >&2
+fi
+
 echo "==> validating compose configuration"
 "${compose_cmd[@]}" config --quiet
 

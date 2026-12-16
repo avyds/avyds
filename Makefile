@@ -20,11 +20,18 @@ E2E_COMPOSE_CMD = E2E_HTTP_PORT=$(E2E_HTTP_PORT) $(COMPOSE) -p $(E2E_PROJECT) \
 env:
 	./scripts/gen-env.sh
 
+# check-env also upgrades an older infra/.env in place (issue #21): a
+# generated RUNTIME_DB_PASSWORD is appended when absent and DATABASE_URL /
+# DIRECT_URL are rewritten to the runtime/owner pair, preserving every
+# other secret byte-for-byte. This is what makes the first post-merge
+# `make up`/deploy on a pre-#21 checkout self-migrating with no manual
+# step; it is a no-op once the file is current.
 check-env:
 	@if [ ! -f "$(ENV_FILE)" ]; then \
 		echo "error: missing $(ENV_FILE); run 'make env' first" >&2; \
 		exit 1; \
 	fi
+	@./scripts/ensure-runtime-db-env.sh "$(ENV_FILE)"
 
 config: check-env
 	@$(COMPOSE_CMD) config --quiet
@@ -76,20 +83,34 @@ test-db-up: check-env
 test-db-down: check-env
 	@$(TEST_COMPOSE_CMD) down --remove-orphans
 
+# Test-DB tooling runs as the owner via DIRECT_URL (migrate deploy chains
+# the runtime-role bootstrap, db execute/seed connect directly); the
+# runtime DATABASE_URL is exported too because schema.prisma resolves
+# both env vars. Secrets are never printed.
 migrate-test: check-env
 	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
-	export DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export RUNTIME_DB_USER="$${RUNTIME_DB_USER:-signalo_runtime}"; \
+	: "$${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}"; \
+	export DIRECT_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export DATABASE_URL="postgresql://$${RUNTIME_DB_USER}:$${RUNTIME_DB_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
 	npm --prefix apps/api run prisma:migrate:deploy
 
-# Destructive: only for the disposable test database.
+# Destructive: only for the disposable test database. Run migrate-test
+# after a reset so the runtime-role grants are bootstrapped again.
 reset-test-db: check-env
 	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
-	export DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export RUNTIME_DB_USER="$${RUNTIME_DB_USER:-signalo_runtime}"; \
+	: "$${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}"; \
+	export DIRECT_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export DATABASE_URL="postgresql://$${RUNTIME_DB_USER}:$${RUNTIME_DB_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
 	npm --prefix apps/api run prisma:migrate:reset
 
 seed-test: check-env
 	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
-	export DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export RUNTIME_DB_USER="$${RUNTIME_DB_USER:-signalo_runtime}"; \
+	: "$${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}"; \
+	export DIRECT_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export DATABASE_URL="postgresql://$${RUNTIME_DB_USER}:$${RUNTIME_DB_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
 	npm --prefix apps/api run prisma:seed
 
 verify-db: check-env
@@ -121,14 +142,16 @@ restore-test: check-env
 	  --recreate --yes
 
 # Requires `make test-db-up` and `make migrate-test` first. The seed is
-# idempotent and mandatory because registration needs the `free` plan. This
+# idempotent and mandatory because registration needs the `free` plan.
+# The API under test connects as the runtime role (AUTH_TEST_DATABASE_URL
+# is built from RUNTIME_DB_*), proving the least-privilege path. This
 # target runs auth, profile, admin, api-keys, rate-limit, subscriptions,
 # metering, jobs, jobs-outbox, jobs-timeout, jobs-retry, and results DB e2e
 # tests against real Postgres/Redis. Secrets are sourced from infra/.env and
 # never printed.
 test-api-auth: check-env seed-test
 	@set -eu; set -a; . "$(ENV_FILE)"; set +a; \
-	export AUTH_TEST_DATABASE_URL="postgresql://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
+	export AUTH_TEST_DATABASE_URL="postgresql://$${RUNTIME_DB_USER:-signalo_runtime}:$${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}@127.0.0.1:$${POSTGRES_TEST_PORT:-55432}/$${POSTGRES_TEST_DB:-signalo_test}?schema=public"; \
 	export AUTH_TEST_REDIS_URL="redis://:$${REDIS_PASSWORD}@127.0.0.1:$${REDIS_TEST_PORT:-56379}/15"; \
 	npm --prefix apps/api run test:e2e:auth
 
