@@ -7,7 +7,11 @@ import {
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 
 export interface AuditActor {
-  id: string;
+  /**
+   * Null for system actors with no user row (e.g. the DLQ replay operator
+   * script); `admin_audit_logs.actor_user_id` is nullable for this case.
+   */
+  id: string | null;
   email: string;
 }
 
