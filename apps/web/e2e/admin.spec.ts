@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { adminMessages } from "../src/lib/admin-messages";
 import { profileMessages } from "../src/lib/profile-messages";
 import { E2E_ADMIN, E2E_CUSTOMER, loginUser } from "./helpers";

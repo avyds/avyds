@@ -108,11 +108,15 @@ audit در بخش DLQ راهنمای عملیات آمده است.
 هنوز نشست اولیه صادر می‌کند (access token حداکثر ۱۵ دقیقه، refresh آن مسدود است).
 اگر معنای موردنظر فلگ «هیچ نشست پیش از تأیید» است، قرارداد register باید جداگانه تغییر کند.
 
-### ۱۳. هدر CSP وجود ندارد
+### ۱۳. هدر CSP وجود ندارد — رفع شد (#36)
 
-هیچ‌یک از nginx، API ‏(helmet) و Next هدر `Content-Security-Policy` نمی‌فرستند.
-افزودنش نیازمند تست روی فرانت و مسیر E2E است. (Swagger در صورت فعال‌بودن عمداً عمومی است؛
-در production روشن نماند — پیش‌فرض `ENABLE_SWAGGER=false` درست است.)
+لبه‌ی nginx اکنون برای پاسخ‌های HTML وب یک `Content-Security-Policy` enforcing می‌فرستد
+(`infra/nginx/conf.d/default.conf`، `infra/nginx/host/signalo.avyd.ir.conf` و
+`infra/nginx/conf.d/e2e.conf`). API ‏(helmet) سیاست خودش را نگه می‌دارد و مسیر `/api/`
+عمداً از سیاست وب مستثنی است تا دو CSP هم‌زمان اعمال نشوند. جزئیات directiveها، جدول
+سیاست و مسیر rollout در `docs/guides/SAAS_OPERATIONS_FA.md` بخش ۱۶ آمده است.
+(Swagger در صورت فعال‌بودن عمداً عمومی است؛ در production روشن نماند — پیش‌فرض
+`ENABLE_SWAGGER=false` درست است.)
 
 ### ۱۴. تایپ‌های وب سخت‌گیرانه‌تر از اسکیما — رفع شد (#25)
 
