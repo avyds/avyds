@@ -52,11 +52,53 @@
 - برای وضعیت‌ها (خطا/هشدار/اطلاع/موفق) از مقیاس‌های معنایی استفاده کنید، نه پالت خام.
 - در چارت و SVG، رنگ را از `chartTokens` بگیرید تا همه جا یک منبع داشته باشد.
 
+## کامپوننت‌های پایه (`apps/web/src/components/ui`)
+
+ظاهر مشترک دکمه‌ها، هشدارها و دیالوگ‌ها فقط از این primitives می‌آید تا variantها
+دوباره در صفحه‌ها کپی نشوند:
+
+### `Button` (`button.tsx`)
+
+- **variantها:** `primary` (مشکی برند، hover mint)، `secondary` (کاغذی با حاشیه)،
+  `danger` (قرمز `danger-700`)، `ghost` (شفاف).
+- **اندازه‌ها:** `sm`، `md`، `lg`. همه اندازه‌ها `min-h-11` (۴۴px) دارند تا
+  هدف لمسی زیر حداقل پروژه نرود؛ تفاوت اندازه فقط در padding و اندازه متن است.
+- حالت‌های `disabled` (کم‌رنگ + cursor ممنوع)، `focus-visible` (outline) و
+  `aria-busy` پشتیبانی می‌شوند. `type` پیش‌فرض `button` است؛ برای فرم
+  `type="submit"` صریح بدهید.
+
+### `Alert` (`alert.tsx`)
+
+- **toneها:** `error`، `warning`، `info`، `success` (نگاشت به مقیاس‌های معنایی).
+- **اندازه‌ها:** `xs`، `sm`، `md` برای متن‌های ریز جدول تا پاراگراف کامل.
+- `role` پیش‌فرض `alert` است؛ برای پیام‌های غیرخطا `role="status"` بدهید.
+- برای دکمه «تلاش دوباره» یا لینک کنار پیام از prop `action` استفاده کنید
+  (در موبایل زیر متن و از `sm` به بعد کنار آن می‌نشیند).
+- نقطه ابتدای هشدار تزئینی است (`aria-hidden`)؛ متن پیام باید خودش گویا باشد.
+
+### `Dialog` (`modal.tsx` و `confirm-dialog.tsx`)
+
+- `Modal` پوسته دیالوگ مشترک است (focus trap، Escape، قفل اسکرول، بازگرداندن focus).
+- `ConfirmDialog` برای تأیید عملیات مخرب: `tone="danger"` (پیش‌فرض)،
+  `requireReason` برای دریافت دلیل، و `error`/`busy` برای وضعیت درخواست.
+- عملیات مخرب پروفایل (لغو کلید API، بستن نشست، لغو اشتراک و حذف حساب) باید از
+  همین دیالوگ تأیید عبور کنند، نه تأیید مرورگر.
+
+### قواعد استفاده
+
+- رشته‌های دستی دکمه خطرناک (`bg-danger-700 px-...`) فقط در تعریف primitive
+  مجاز است؛ در call site از `<Button variant="danger">` استفاده کنید.
+- جعبه‌های خطا/هشدار دستی را با `<Alert>` جایگزین کنید؛ کلاس‌های دستی
+  `border-danger-200 bg-danger-50 ...` در call site مجاز نیستند.
+- متن فارسی از `messages` / `*-messages.ts` می‌آید؛ primitiveها هیچ متن ثابتی
+  ندارند جز پیش‌فرض‌های ConfirmDialog که از `messages` می‌خوانند.
+
 ## بررسی خودکار
 
 ```bash
 grep -rnE '#[0-9a-fA-F]{6}' apps/web/src
 grep -rnE '(text|rounded|shadow)-\[[^]]+\]' apps/web/src
 grep -rnE '\b(bg|text|border|ring|fill|stroke)-(red|amber|sky|indigo)-' apps/web/src
+grep -rn "bg-danger-700" apps/web/src --include=*.tsx   # فقط Button (و آیکون تزئینی)
 npm --prefix apps/web run verify
 ```
