@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { adminMessages } from "@/lib/admin-messages";
@@ -28,6 +28,12 @@ describe("ConfirmDialog", () => {
         name: adminMessages.paymentRefundTitle,
       }),
     ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText(adminMessages.paymentRefundReason),
+      ).toHaveFocus();
+    });
 
     await user.click(
       screen.getByRole("button", { name: adminMessages.paymentRefund }),
@@ -72,5 +78,41 @@ describe("ConfirmDialog", () => {
 
     expect(onConfirm).toHaveBeenCalledWith("");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("focuses the confirm control and restores focus to the trigger on close", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const trigger = <button type="button">trigger</button>;
+    const { rerender } = render(trigger);
+
+    screen.getByRole("button", { name: "trigger" }).focus();
+
+    rerender(
+      <>
+        {trigger}
+        <ConfirmDialog
+          open
+          title="t"
+          confirmLabel="ok"
+          onClose={onClose}
+          onConfirm={vi.fn()}
+        />
+      </>,
+    );
+
+    const confirm = screen.getByRole("button", { name: "ok" });
+
+    await waitFor(() => expect(confirm).toHaveFocus());
+
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(trigger);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "trigger" })).toHaveFocus();
+    });
   });
 });

@@ -1,0 +1,97 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { profileMessages } from "@/lib/profile-messages";
+import type { ApiKeyRecord } from "@/lib/profile-contracts";
+import { ApiKeysContent } from "./api-keys-content";
+
+const mocks = vi.hoisted(() => ({
+  listApiKeys: vi.fn(),
+  createApiKey: vi.fn(),
+  revokeApiKey: vi.fn(),
+}));
+
+vi.mock("@/lib/profile-api", () => ({
+  listApiKeys: mocks.listApiKeys,
+  createApiKey: mocks.createApiKey,
+  revokeApiKey: mocks.revokeApiKey,
+}));
+
+const apiKey: ApiKeyRecord = {
+  id: "key-1",
+  name: "CLI",
+  prefix: "abcd1234",
+  lastUsedAt: null,
+  revokedAt: null,
+  createdAt: "2026-12-01T10:00:00.000Z",
+};
+
+beforeEach(() => {
+  mocks.listApiKeys.mockReset();
+  mocks.createApiKey.mockReset();
+  mocks.revokeApiKey.mockReset();
+  mocks.listApiKeys.mockResolvedValue({ apiKeys: [apiKey] });
+  mocks.revokeApiKey.mockResolvedValue(undefined);
+});
+
+async function openRevokeDialog() {
+  const user = userEvent.setup();
+
+  render(<ApiKeysContent />);
+
+  const trigger = await screen.findByRole("button", {
+    name: profileMessages.apiKeyRevoke,
+  });
+
+  trigger.focus();
+  await user.keyboard("{Enter}");
+
+  const dialog = await screen.findByRole("dialog", {
+    name: profileMessages.apiKeyRevokeTitle,
+  });
+  const confirm = within(dialog).getByRole("button", {
+    name: profileMessages.apiKeyRevokeConfirm,
+  });
+
+  await waitFor(() => expect(confirm).toHaveFocus());
+
+  return { user, trigger, dialog, confirm };
+}
+
+describe("ApiKeysContent", () => {
+  it("opens a dialog that announces the consequence and focuses the confirm control", async () => {
+    const { dialog, confirm } = await openRevokeDialog();
+
+    expect(dialog).toHaveAccessibleDescription(
+      profileMessages.apiKeyRevokeDescription,
+    );
+    expect(confirm).toHaveFocus();
+  });
+
+  it("returns focus to the trigger when the revoke dialog is canceled", async () => {
+    const { user, trigger } = await openRevokeDialog();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(mocks.revokeApiKey).not.toHaveBeenCalled();
+  });
+
+  it("revokes the API key from the dialog and focuses the status message", async () => {
+    const { user } = await openRevokeDialog();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => {
+      expect(mocks.revokeApiKey).toHaveBeenCalledWith(apiKey.id);
+    });
+
+    const status = await screen.findByRole("status");
+
+    expect(status).toHaveTextContent(profileMessages.apiKeyRevokedMessage);
+    await waitFor(() => expect(status).toHaveFocus());
+  });
+});

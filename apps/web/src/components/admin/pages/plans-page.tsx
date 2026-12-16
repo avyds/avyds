@@ -8,7 +8,7 @@ import {
 } from "react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { DataTable } from "@/components/admin/data-table";
-import { Modal } from "@/components/admin/modal";
+import { Modal } from "@/components/ui/modal";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
 import { AdminStatusBadge } from "@/components/admin/status-badge";
 import { Loading } from "@/components/ui/loading";
