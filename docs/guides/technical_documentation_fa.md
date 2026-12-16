@@ -3,9 +3,9 @@
 **نسخه:** 2.0  
 **زبان مستند:** فارسی  
 **دامنه:** کریپتو، فارکس و سهام  
-**نقطهٔ ورود اصلی:** `testfinal.py`  
-**رابط خط فرمان:** `main2.py`  
-**رابط HTTP:** `fast.py`
+**نقطهٔ ورود اصلی:** `src/signalo/runners/testfinal.py` (`python -m signalo.runners.testfinal`)  
+**رابط خط فرمان:** `src/signalo/cli.py` (`python -m signalo.cli`، تابع `run_prediction`)  
+**رابط HTTP:** `src/signalo/app.py` (`POST /predict`)
 
 > این سند، معماری و رفتار نسخهٔ فعلی کد را توضیح می‌دهد. سامانه ابزار تحلیل و پژوهش است و هیچ سفارش معاملاتی ارسال نمی‌کند. پیش‌بینی قیمت قطعی نیست و در بازارهای اهرمی ریسک از دست رفتن سرمایه وجود دارد.
 
@@ -33,7 +33,7 @@
 
 ```mermaid
 flowchart LR
-    U[کاربر یا Backend] --> E[testfinal.py / main2.py]
+    U[کاربر یا Backend] --> E[runners/testfinal.py / cli.py]
     E --> A[data_pipeline.py\nCandleCrawler]
     A --> C1[Binance REST\nCrypto Klines]
     A --> C2[Yahoo Chart API\nForex / Stock]
@@ -57,7 +57,7 @@ flowchart LR
     X --> G
     G --> Q[Target + Confidence + Risk]
     Q --> O[JSON / Console output]
-    E --> H[fast.py\nFastAPI]
+    E --> H[app.py\nFastAPI]
     H --> O
 ```
 
@@ -69,9 +69,9 @@ flowchart LR
 | `newsSentiments.py` | دریافت خبر و امتیازدهی sentiment | نماد و بازار | امتیاز دارایی، بازار، اقتصاد و ژئوپلیتیک |
 | `indi.py` | ساخت اندیکاتورها و channel | OHLCV | featureهای EMA/MACD/RSI/ATR/OBV و پیش‌بینی indicator |
 | `models.py` | آموزش و ارزیابی شاخه‌های مدل | دادهٔ خام و featureها | prediction و متریک‌های تست |
-| `main2.py` | orchestration و تجمیع | پارامترهای کاربر | گزارش JSON نهایی |
-| `fast.py` | API HTTP | JSON درخواست | JSON پاسخ پیش‌بینی |
-| `testfinal.py` | entry point اجرای کامل یا انتخابی | CLI | خروجی کنسول/JSON |
+| `src/signalo/cli.py` | orchestration و تجمیع (`run_prediction`) | پارامترهای کاربر | گزارش JSON نهایی |
+| `src/signalo/app.py` | API HTTP | JSON درخواست | JSON پاسخ پیش‌بینی |
+| `src/signalo/runners/testfinal.py` | entry point اجرای کامل یا انتخابی (واگذار به `cli.run_prediction`) | CLI | خروجی کنسول/JSON |
 
 ## 3. DFD سطح صفر؛ نمودار زمینه
 
@@ -125,9 +125,9 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph Interface[لایهٔ رابط]
-      TF[testfinal.py]
-      CLI[main2.py]
-      API[fast.py / FastAPI]
+      TF[runners/testfinal.py]
+      CLI[cli.py]
+      API[app.py / FastAPI]
     end
     subgraph Services[لایهٔ سرویس]
       Crawler[CandleCrawler]
@@ -214,7 +214,7 @@ classDiagram
 
 ### مرحلهٔ اول: دریافت ورودی
 
-`testfinal.py` یا `main2.py` پارامترها را دریافت می‌کند. مقادیر خالی با defaults جایگزین می‌شوند. رشتهٔ تحلیل با کاما جدا شده و به فهرستی از `technical`، `fundamental`، `candle` و `indicator` تبدیل می‌شود. رشتهٔ روش نیز به `ml` و `dl` تبدیل می‌شود.
+`src/signalo/runners/testfinal.py` یا `src/signalo/cli.py` پارامترها را دریافت می‌کند (testfinal به `run_prediction` در cli.py واگذار می‌کند). مقادیر خالی با defaults جایگزین می‌شوند. رشتهٔ تحلیل با کاما جدا شده و به فهرستی از `technical`، `fundamental`، `candle` و `indicator` تبدیل می‌شود. رشتهٔ روش نیز به `ml` و `dl` تبدیل می‌شود.
 
 ### مرحلهٔ دوم: دریافت دادهٔ بازار
 
@@ -280,7 +280,6 @@ target نهایی از میانهٔ پیش‌بینی‌های معتبر مدل
   "candles": 5000,
   "session": "new_york",
   "futures": false,
-  "leverage": 1,
   "raw_csv": null,
   "output_dir": "data/outputs/predict"
 }
@@ -333,13 +332,14 @@ R² منفی یا دقت جهت نزدیک به 50 درصد به معنی وجو
 ## 11. روش اجرا و تست
 
 ```bash
-pip install -r requirements.txt
-python testfinal.py --raw-csv crypto_data.csv --candles 500 --output-dir ./run
-python main2.py --market crypto --symbol BTCUSDT --timeframe 4h --analysis technical,fundamental,candle,indicator --method ml,dl --candles 5000
-uvicorn fast:app --host 0.0.0.0 --port 8000
+pip install -r requirements-dev.txt
+pip install -e .
+python -m signalo.runners.testfinal --raw-csv data/samples/crypto_data.csv --candles 500 --output-dir ./run
+python -m signalo.cli --market crypto --symbol BTCUSDT --timeframe 4h --analysis technical,fundamental,candle,indicator --method ml,dl --candles 5000
+uvicorn signalo.app:app --host 127.0.0.1 --port 8000
 ```
 
-برای اجرای آفلاین، `--raw-csv` بدهید. برای دریافت آنلاین، آن را حذف کنید. تست smoke موجود در `smoke_test.py` تولید سه CSV، import شدن FastAPI و پاسخ `POST /predict` را کنترل می‌کند.
+برای اجرای آفلاین، `--raw-csv` بدهید. برای دریافت آنلاین، آن را حذف کنید. API legacy احراز هویت ندارد؛ فقط روی loopback (`127.0.0.1`) اجرا شود. پیش‌فرض `--output-dir` در CLI/testfinal برابر `.` (پوشه جاری) است، پس مثل مثال بالا مسیر خروجی را صریح بدهید؛ پیش‌فرض `POST /predict` برابر `data/outputs/predict` است (بخش ۸). تست smoke موجود در `tests/test_smoke.py` تولید سه CSV، import شدن FastAPI و پاسخ `POST /predict` را کنترل می‌کند.
 
 ## 12. مبنای علمی انتخاب روش
 

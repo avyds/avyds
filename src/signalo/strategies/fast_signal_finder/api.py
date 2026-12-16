@@ -1,7 +1,7 @@
 """FastAPI adapter for FastSignalFinderService.
 
 Run from the project root with:
-  uvicorn signalo.strategies.fast_signal_finder.api:app --host 0.0.0.0 --port 8001
+  uvicorn signalo.strategies.fast_signal_finder.api:app --host 127.0.0.1 --port 8001
 """
 from __future__ import annotations
 

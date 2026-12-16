@@ -77,8 +77,10 @@ uvicorn signalo.app:app --host 127.0.0.1 --port 8000   # فقط شبکه محل�
 ```
 
 نصب پایتون: `python3 -m venv .venv && pip install -r requirements-dev.txt && pip install -e .`
-(`requirements-dev.txt` شامل `requirements.txt` است؛ نصب editable به‌تنهایی کافی نیست چون
-`pyproject.toml` وابستگی runtime اعلام نمی‌کند).
+(`requirements-dev.txt` شامل `requirements.txt` و وابستگی‌های تست/توسعه مثل `pytest`،
+`httpx`، `jsonschema` و `redis` است؛ `pyproject.toml` در خطوط ۱۲ تا ۲۳ فقط وابستگی‌های
+runtime را معادل `requirements.txt` فهرست می‌کند و وابستگی‌های dev/test در آن نیستند، پس
+نصب editable به‌تنهایی برای اجرای تست‌ها کافی نیست. همین ترتیب در CI هم استفاده می‌شود.)
 
 ## ۵. قراردادها و معماری — قیدهای سخت
 
