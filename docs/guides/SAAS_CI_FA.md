@@ -141,7 +141,9 @@ E2E در این job اجرا نمی‌شود؛ `e2e` job جدا با Docker Comp
 3. `make env` — ساخت `infra/.env` با secretهای تصادفی و موقت
 4. `make test-e2e`
 
-`make test-e2e` خودش Compose project جدا `signalo-e2e`، دیتابیس disposable، fixture mode، HTTP 8080 و nginx-e2e را مدیریت می‌کند. بعد از اجرا trap آن project را down و volumeها را پاک می‌کند.
+`make test-e2e` خودش Compose project جدا `signalo-e2e`، دیتابیس disposable، fixture mode، HTTP 8080 روی loopback و nginx-e2e را مدیریت می‌کند. بعد از اجرا trap آن project را down و volumeها را پاک می‌کند.
+
+جزئیات #29: `nginx-e2e` فقط روی `127.0.0.1:${E2E_HTTP_PORT:-8080}` bind می‌شود و سرویس `nginx` اصلی در overlay پروفایل opt-in به نام `e2e-off` دارد تا در E2E هرگز بالا نیاید. رمزهای seed‌شده‌ی `E2E_ADMIN_PASSWORD`/`E2E_CUSTOMER_PASSWORD` literal و tracked نیستند؛ target آن‌ها را per-run با `openssl rand -hex 24` تولید، در فایل موقت gitignored به نام `infra/.env.e2e.XXXXXX` (حالت 600) می‌نویسد و به Compose و Playwright export می‌کند و trap در پایان فایل را حذف می‌کند. چون job CI همین `make test-e2e` را اجرا می‌کند، رفتار CI از نظر مراحل تغییری نکرده و فقط رمزها دیگر ثابت/قابل‌حدس نیستند؛ اگر openssl نباشد و مقادیر از قبل export نشده باشند، target با پیام مشخص fail-fast می‌شود. اجرای مستقیم overlay/Playwright بدون این envها هم در لایه‌های compose (`:?`)، seed و `helpers.ts` fail-fast است.
 
 در شکست، فقط این مسیرها آپلود می‌شوند:
 
@@ -154,7 +156,7 @@ if-no-files-found: ignore
 retention-days: 7
 ```
 
-هیچ env، secret، dump دیتابیس یا `infra/.env` آپلود نمی‌شود. لاگ Compose هم آپلود نمی‌شود تا احتمال نشت secret در artifact از بین برود.
+هیچ env، secret، dump دیتابیس یا `infra/.env` آپلود نمی‌شود؛ فایل موقت رمزهای E2E (issue #29) هم جزو artifactها نیست و trap قبل از پایان job آن را حذف می‌کند. لاگ Compose هم آپلود نمی‌شود تا احتمال نشت secret در artifact از بین برود.
 
 ### جزئیات `ci-success`
 

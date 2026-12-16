@@ -1,16 +1,31 @@
+import { randomBytes } from "node:crypto";
+
 import { expect, type Page } from "@playwright/test";
 import { messages } from "../src/lib/messages";
 
-const E2E_PASSWORD = "E2ePassword123!";
+// Issue #29: no tracked literal passwords. `make test-e2e` generates the
+// seeded admin/customer passwords per run (openssl) into a gitignored temp
+// env file and exports them for both Compose and Playwright; importing this
+// module without them fails fast with the instructions below.
+function requiredSeedPassword(name: "E2E_ADMIN_PASSWORD" | "E2E_CUSTOMER_PASSWORD"): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `${name} is required for E2E specs. Run via \`make test-e2e\` (it generates per-run E2E passwords), ` +
+        `or export ${name} with the same value used to seed the running stack.`,
+    );
+  }
+  return value;
+}
 
 export const E2E_ADMIN = {
   email: process.env.E2E_ADMIN_EMAIL ?? "e2e-admin@example.com",
-  password: process.env.E2E_ADMIN_PASSWORD ?? "E2eAdminPassword123!",
+  password: requiredSeedPassword("E2E_ADMIN_PASSWORD"),
 } as const;
 
 export const E2E_CUSTOMER = {
   email: process.env.E2E_CUSTOMER_EMAIL ?? "e2e-customer@example.com",
-  password: process.env.E2E_CUSTOMER_PASSWORD ?? "E2eCustomerPassword123!",
+  password: requiredSeedPassword("E2E_CUSTOMER_PASSWORD"),
 } as const;
 
 export interface E2eUser {
@@ -53,7 +68,11 @@ export async function loginUser(
 export async function registerUser(page: Page): Promise<E2eUser> {
   const user: E2eUser = {
     email: uniqueEmail(),
-    password: E2E_PASSWORD,
+    // Fresh random password per registration (issue #29): the account is
+    // disposable and its email is unique, so nothing usable is committed.
+    // Suffix keeps the API register policy (min length, mixed classes)
+    // satisfied regardless of the hex body.
+    password: `${randomBytes(18).toString("hex")}Aa1!`,
   };
 
   await page.goto("/register");

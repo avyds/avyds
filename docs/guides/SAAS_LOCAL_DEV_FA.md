@@ -621,20 +621,22 @@ make test-e2e
 `make test-e2e` این مراحل را انجام می‌دهد:
 
 1. `check-env` را اجرا می‌کند و وجود `infra/.env` را بررسی می‌کند.
-2. اجرای قبلی همان project را با `down -v --remove-orphans` پاک می‌کند.
-3. imageهای `api`، `web` و `worker` را build می‌کند.
-4. migration و seed را در سرویس یک‌بارمصرف `migrate` روی دیتابیس disposable اجرا می‌کند.
-5. فقط `postgres`، `redis`، `api`، `web`، `worker` و `nginx-e2e` را بالا می‌آورد و تا healthy شدن همه صبر می‌کند.
-6. Playwright را با `E2E_BASE_URL=http://127.0.0.1:8080` اجرا می‌کند.
-7. با `trap` روی `EXIT INT TERM` همه‌ی containerها، شبکه‌ها و volumeهای project را پاک می‌کند؛ این پاک‌سازی حتی وقتی Playwright شکست بخورد انجام می‌شود و exit code شکست mask نمی‌شود.
+2. رمزهای seed‌شده‌ی E2E را برای همین اجرا تولید می‌کند (issue #29): اگر `E2E_ADMIN_PASSWORD`/`E2E_CUSTOMER_PASSWORD` از قبل در محیط export نشده باشند، هرکدام با `openssl rand -hex 24` ساخته می‌شوند؛ هر دو مقدار در یک فایل env موقت gitignored با نام `infra/.env.e2e.XXXXXX` (حالت 600، الگوی `.env.*` در `.gitignore`) نوشته و برای Compose و Playwright export می‌شوند. مقدارها هرگز چاپ نمی‌شوند. اگر هر دو متغیر را از قبل export کرده باشید همان‌ها استفاده می‌شوند (باز هم در همان فایل موقت نوشته و بعد حذف می‌شوند).
+3. اجرای قبلی همان project را با `down -v --remove-orphans` پاک می‌کند.
+4. imageهای `api`، `web` و `worker` را build می‌کند.
+5. migration و seed را در سرویس یک‌بارمصرف `migrate` روی دیتابیس disposable اجرا می‌کند.
+6. فقط `postgres`، `redis`، `api`، `web`، `worker` و `nginx-e2e` را بالا می‌آورد و تا healthy شدن همه صبر می‌کند.
+7. Playwright را با `E2E_BASE_URL=http://127.0.0.1:8080` و همان رمزهای تولیدشده اجرا می‌کند.
+8. با `trap` روی `EXIT INT TERM` همه‌ی containerها، شبکه‌ها و volumeهای project و همچنین فایل env موقت مرحله‌ی ۲ را پاک می‌کند؛ این پاک‌سازی حتی وقتی Playwright شکست بخورد انجام می‌شود و exit code شکست mask نمی‌شود.
 
 ### جداسازی از محیط توسعه
 
 - overlay در `infra/compose.e2e.yml` است و با project جداگانه‌ی `signalo-e2e` اجرا می‌شود.
 - دیتابیس `signalo_e2e` است (`POSTGRES_E2E_DB`) و volumeهای `pgdata`/`redisdata` با prefix همان project ساخته می‌شوند. بنابراین داده و volumeهای stack توسعه‌ی `signalo` هرگز mount یا حذف نمی‌شوند.
 - `signalo-e2e` بعد از پایان اجرا هیچ container، network یا volume باقی نمی‌گذارد.
-- overlay هیچ پورت مستقیمی برای API/Web/Worker/Postgres/Redis باز نمی‌کند. تنها `nginx-e2e` پورت `8080` را منتشر می‌کند.
-- سرویس `nginx` اصلی که TLS را روی 80/443 پایان می‌دهد در E2E بالا نمی‌آید. server block مربوط به E2E در `infra/nginx/conf.d/e2e.conf` فقط HTTP است و به cert یا secret نیاز ندارد.
+- overlay هیچ پورت مستقیمی برای API/Web/Worker/Postgres/Redis باز نمی‌کند. تنها `nginx-e2e` پورت `8080` را منتشر می‌کند و آن هم فقط روی loopback: `127.0.0.1:${E2E_HTTP_PORT:-8080}:80` (issue #29، هم‌تراز با انضباط loopback در `compose.test.yml` و `compose.staging.yml`)؛ پس در `ss -tlnp` هنگام E2E فقط `127.0.0.1:8080` دیده می‌شود، نه `0.0.0.0`.
+- سرویس `nginx` اصلی که TLS را روی 80/443 پایان می‌دهد در E2E بالا نمی‌آید؛ overlay برای آن پروفایل opt-in به نام `e2e-off` می‌گذارد (مانند overlay استیجینگ) تا حتی اجرای دستی بدون فهرست سرویس هم آن را start نکند. server block مربوط به E2E در `infra/nginx/conf.d/e2e.conf` فقط HTTP است و به cert یا secret نیاز ندارد.
+- رمزهای ثابت در overlay نیستند: `E2E_ADMIN_PASSWORD` و `E2E_CUSTOMER_PASSWORD` در `compose.e2e.yml` با سینتکس `:?` الزامی‌اند و اگر ست نشده باشند interpolation/compose با پیام خطا fail-fast می‌شود. seed (`apps/api/scripts/seed-e2e-admin.ts`) و helperهای Playwright (`apps/web/e2e/helpers.ts`) هم بدون این envها با پیام مشخص متوقف می‌شوند؛ مسیر عادی و پشتیبانی‌شده همان `make test-e2e` است که رمزها را per-run تولید می‌کند. اجرای مستقیم overlay یا Playwright روی stack دستی فقط وقتی کار می‌کند که همان مقادیری که stack با آن‌ها seed شده export شده باشند.
 
 ### fixture mode و عدم شبکه‌ی خارجی
 
@@ -664,7 +666,7 @@ cd apps/web
 E2E_BASE_URL=http://127.0.0.1:8080 npx playwright test e2e/auth.spec.ts --headed
 ```
 
-برای اجرای فقط Chromium و بدون headed، `--project=chromium` را هم می‌توانید اضافه کنید. `playwright.config.ts` در ریشه‌ی `apps/web` است و `testDir` آن `./e2e` است؛ Vitest فقط `src/**/*.test.{ts,tsx}` را اجرا می‌کند، پس specهای E2E وارد `make test-web` نمی‌شوند.
+برای اجرای فقط Chromium و بدون headed، `--project=chromium` را هم می‌توانید اضافه کنید. `playwright.config.ts` در ریشه‌ی `apps/web` است و `testDir` آن `./e2e` است؛ Vitest فقط `src/**/*.test.{ts,tsx}` را اجرا می‌کند، پس specهای E2E وارد `make test-web` نمی‌شوند. توجه: اجرای مستقیم Playwright نیازمند export بودن `E2E_ADMIN_PASSWORD` و `E2E_CUSTOMER_PASSWORD` با همان مقادیری است که stack جاری با آن‌ها seed شده (رمزهای per-run `make test-e2e` بعد از پایان اجرا حذف می‌شوند)؛ بدون آن‌ها `helpers.ts` بلافاصله با پیام راهنما fail-fast می‌کند.
 
 ### artifactها و retry
 
@@ -1042,4 +1044,4 @@ WEB_PUBLIC_URL=https://localhost
 - مسیرهای ادمین: `/admin`، `/admin/users`، `/admin/users/[id]`، `/admin/subscriptions`، `/admin/payments`، `/admin/plans`، `/admin/jobs`، `/admin/audit`، `/admin/operations`.
 - ایمیل: `MAIL_MODE` پیش‌فرض `disabled` است. Compose سرویس API را با `NODE_ENV=production` اجرا می‌کند و حالت `log` را رد می‌کند. برای ایمیل واقعی `MAIL_MODE=smtp` و `SMTP_*` را تنظیم کنید (مثلاً Mailpit روی `mailpit:1025`). حالت `log` فقط برای اجرای host-side با `NODE_ENV=development` است و فایل‌های دارای توکن را در `data/mail-outbox` می‌نویسد. در تست‌ها fake mailer استفاده می‌شود و توکن در log چاپ نمی‌شود.
 - `seed.sql` از این نسخه `ON CONFLICT DO NOTHING` است؛ تغییرات پلن از پنل ادمین با `make migrate` پاک نمی‌شوند.
-- E2E ادمین/پروفایل از داده‌ی seed‌شده استفاده می‌کند: `e2e-admin@example.com / E2eAdminPassword123!` و `e2e-customer@example.com / E2eCustomerPassword123!` (فقط disposable E2E). `make test-e2e` این داده را از overlay می‌سازد.
+- E2E ادمین/پروفایل از داده‌ی seed‌شده استفاده می‌کند (`e2e-admin@example.com` و `e2e-customer@example.com`، فقط disposable E2E). رمزها literal و tracked نیستند: `make test-e2e` آن‌ها را per-run با `openssl rand` تولید و در فایل موقت gitignored نگه می‌دارد و بعد از اجرا حذف می‌کند (issue #29، بخش E2E همین سند). کاربرانی هم که در تست از UI ثبت‌نام می‌شوند رمز تصادفی per-registration دارند.
