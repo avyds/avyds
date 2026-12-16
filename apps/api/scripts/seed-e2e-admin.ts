@@ -10,12 +10,14 @@ const prisma = new PrismaClient();
 
 const ADMIN_EMAIL =
   process.env.E2E_ADMIN_EMAIL?.trim().toLowerCase() ?? 'e2e-admin@example.com';
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'E2eAdminPassword123!';
+// Issue #29: no tracked literal passwords. `make test-e2e` generates these
+// per run and passes them through the environment (gitignored temp env file
+// + shell env); direct runs without them fail fast in main() below.
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? '';
 const CUSTOMER_EMAIL =
   process.env.E2E_CUSTOMER_EMAIL?.trim().toLowerCase() ??
   'e2e-customer@example.com';
-const CUSTOMER_PASSWORD =
-  process.env.E2E_CUSTOMER_PASSWORD ?? 'E2eCustomerPassword123!';
+const CUSTOMER_PASSWORD = process.env.E2E_CUSTOMER_PASSWORD ?? '';
 const PAYMENT_AUTHORITY = 'e2e-seeded-paid-payment';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -57,7 +59,7 @@ async function ensureUser(input: {
     select: { id: true, email: true },
   });
 
-  // Keep the test password deterministic even if the database already existed.
+  // Re-sync the per-run password even if the user already existed.
   await prisma.user.update({
     where: { id: user.id },
     data: { passwordHash },
@@ -93,6 +95,12 @@ async function ensureUser(input: {
 async function main(): Promise<void> {
   if (process.env.NODE_ENV !== 'test' || process.env.SEED_E2E_DATA !== 'true') {
     throw new Error('E2E_SEED_FORBIDDEN');
+  }
+
+  if (!ADMIN_PASSWORD || !CUSTOMER_PASSWORD) {
+    // Coded error only: the catch block in this file prints the code, never
+    // a value, so a missing password cannot leak into logs.
+    throw new Error('E2E_PASSWORD_REQUIRED');
   }
 
   const admin = await ensureUser({

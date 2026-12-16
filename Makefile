@@ -6,8 +6,9 @@ E2E_PROJECT ?= signalo-e2e
 E2E_HTTP_PORT ?= 8080
 COMPOSE_CMD = $(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE)
 TEST_COMPOSE_CMD = $(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) -f $(COMPOSE_TEST_FILE)
-E2E_COMPOSE_CMD = E2E_HTTP_PORT=$(E2E_HTTP_PORT) $(COMPOSE) -p $(E2E_PROJECT) \
-	--env-file $(ENV_FILE) -f $(COMPOSE_FILE) -f infra/compose.e2e.yml
+# No shared E2E_COMPOSE_CMD: test-e2e builds its compose invocation in-shell
+# (a local `e2e_compose` function) so it can add the per-run gitignored temp
+# env file with the generated E2E passwords (issue #29).
 
 # Full-stack build/up lives in T50. Postgres backup/restore was added in T63;
 # generic integration tests remain separate. Test-DB targets cover T21-T27.
@@ -178,7 +179,17 @@ e2e-install:
 
 # Full UI-to-worker E2E on a disposable Compose project (T52). The project name
 # isolates Postgres/Redis volumes from the `signalo` development stack, and the
-# service list deliberately excludes the base TLS nginx on 80/443.
+# service list deliberately excludes the base TLS nginx on 80/443 (the overlay
+# also gives it an opt-in-only `e2e-off` profile, issue #29). nginx-e2e binds
+# 127.0.0.1 only.
+#
+# Seeded E2E passwords are generated per run (issue #29): when
+# E2E_ADMIN_PASSWORD / E2E_CUSTOMER_PASSWORD are not already exported, this
+# target generates each with `openssl rand -hex 24`, writes both to a
+# gitignored mode-600 temp env file (infra/.env.e2e.XXXXXX, deleted by the
+# trap below along with the project) and exports them for Compose + Playwright.
+# Values are never printed. Exporting both variables beforehand reuses them
+# (still written to the same temp file and deleted afterwards).
 #
 # The classic builder is required only when the build uses the documented
 # host-network escape hatch: Compose v5.6/buildx 0.37+ rejects
@@ -186,17 +197,31 @@ e2e-install:
 # not expose. Normal environments keep the default BuildKit builder.
 test-e2e: check-env
 	@set -eu; \
-	cleanup() { $(E2E_COMPOSE_CMD) down -v --remove-orphans >/dev/null 2>&1 || true; }; \
+	e2e_env_file="$$(mktemp infra/.env.e2e.XXXXXX)"; \
+	chmod 600 "$$e2e_env_file"; \
+	e2e_compose() { E2E_HTTP_PORT=$(E2E_HTTP_PORT) $(COMPOSE) -p $(E2E_PROJECT) --env-file $(ENV_FILE) --env-file "$$e2e_env_file" -f $(COMPOSE_FILE) -f infra/compose.e2e.yml "$$@"; }; \
+	down_e2e_project() { e2e_compose down -v --remove-orphans >/dev/null 2>&1 || true; }; \
+	cleanup() { down_e2e_project; rm -f "$$e2e_env_file"; }; \
 	trap cleanup EXIT INT TERM; \
+	if [ -z "$${E2E_ADMIN_PASSWORD:-}" ]; then \
+		command -v openssl >/dev/null 2>&1 || { echo "error: openssl is required to generate per-run E2E passwords (or export E2E_ADMIN_PASSWORD and E2E_CUSTOMER_PASSWORD)" >&2; exit 1; }; \
+		E2E_ADMIN_PASSWORD="$$(openssl rand -hex 24)"; export E2E_ADMIN_PASSWORD; \
+	fi; \
+	if [ -z "$${E2E_CUSTOMER_PASSWORD:-}" ]; then \
+		command -v openssl >/dev/null 2>&1 || { echo "error: openssl is required to generate per-run E2E passwords (or export E2E_ADMIN_PASSWORD and E2E_CUSTOMER_PASSWORD)" >&2; exit 1; }; \
+		E2E_CUSTOMER_PASSWORD="$$(openssl rand -hex 24)"; export E2E_CUSTOMER_PASSWORD; \
+	fi; \
+	printf 'E2E_ADMIN_PASSWORD=%s\nE2E_CUSTOMER_PASSWORD=%s\n' "$$E2E_ADMIN_PASSWORD" "$$E2E_CUSTOMER_PASSWORD" > "$$e2e_env_file"; \
 	echo "e2e: cleaning previous $(E2E_PROJECT) project"; \
-	cleanup; \
+	down_e2e_project; \
 	echo "e2e: building api, web and worker images"; \
 	buildkit=1; \
 	if [ "$${COMPOSE_BUILD_NETWORK:-}" = "host" ] || grep -q '^COMPOSE_BUILD_NETWORK=host' "$(ENV_FILE)"; then buildkit=0; fi; \
-	DOCKER_BUILDKIT=$$buildkit $(E2E_COMPOSE_CMD) build api web worker; \
+	export DOCKER_BUILDKIT="$$buildkit"; \
+	e2e_compose build api web worker; \
 	echo "e2e: applying migrations and seed to the disposable database"; \
-	$(E2E_COMPOSE_CMD) --profile tools run --rm migrate; \
+	e2e_compose --profile tools run --rm migrate; \
 	echo "e2e: starting postgres, redis, api, web, worker and nginx-e2e"; \
-	$(E2E_COMPOSE_CMD) up -d --wait postgres redis api web worker nginx-e2e; \
+	e2e_compose up -d --wait postgres redis api web worker nginx-e2e; \
 	echo "e2e: running Playwright against http://127.0.0.1:$(E2E_HTTP_PORT)"; \
 	E2E_BASE_URL="http://127.0.0.1:$(E2E_HTTP_PORT)" npm --prefix apps/web run test:e2e
