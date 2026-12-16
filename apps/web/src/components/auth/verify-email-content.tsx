@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Alert } from "@/components/ui/alert";
 import { Loading } from "@/components/ui/loading";
 import { verifyEmail } from "@/lib/profile-api";
 import { profileMessages } from "@/lib/profile-messages";
@@ -47,18 +48,14 @@ export function VerifyEmailContent({ token }: { token: string }) {
 
   return (
     <div className="space-y-5">
-      <p
+      <Alert
+        tone={state === "success" ? "success" : "warning"}
         role={state === "success" ? "status" : "alert"}
-        className={
-          state === "success"
-            ? "rounded-xl border border-mint-200 bg-mint-50 px-3.5 py-3 text-sm font-medium text-mint-900"
-            : "rounded-xl border border-warning-200 bg-warning-50 px-3.5 py-3 text-sm font-medium text-warning-900"
-        }
       >
         {state === "success"
           ? profileMessages.verifyEmailSuccess
           : message ?? profileMessages.verifyEmailError}
-      </p>
+      </Alert>
 
       <div className="flex flex-wrap gap-3">
         <Link href="/profile/security" className="btn-primary px-4 py-2.5">

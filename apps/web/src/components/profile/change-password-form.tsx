@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { FormField } from "@/components/auth/form-field";
+import { Alert } from "@/components/ui/alert";
 import { ApiError } from "@/lib/api-client";
 import { messages } from "@/lib/messages";
 import { changePassword } from "@/lib/profile-api";
@@ -130,29 +131,13 @@ export function ChangePasswordForm() {
 
       <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
         {formError ? (
-          <p
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
-          >
-            <span
-              aria-hidden="true"
-              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-            />
-            {formError}
-          </p>
+          <Alert>{formError}</Alert>
         ) : null}
 
         {successMessage ? (
-          <p
-            role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-mint-200 bg-mint-50 px-3.5 py-3 text-sm font-medium text-mint-900"
-          >
-            <span
-              aria-hidden="true"
-              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-mint-500"
-            />
+          <Alert tone="success" role="status">
             {successMessage}
-          </p>
+          </Alert>
         ) : null}
 
         <FormField

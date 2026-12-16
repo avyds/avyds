@@ -9,6 +9,8 @@ import { AdminAccessDenied } from "@/components/admin/require-admin";
 import { AdminStatusBadge } from "@/components/admin/status-badge";
 import { useAdminCursorList } from "@/components/admin/use-admin-cursor";
 import { UsageMeter } from "@/components/dashboard/usage-meter";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import {
   adminApi,
@@ -688,19 +690,19 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
       {detailLoading && !detail ? <Loading /> : null}
 
       {detailError ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+        <Alert
+          action={
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setRefreshNonce((current) => current + 1)}
+            >
+              {adminMessages.retry}
+            </Button>
+          }
         >
-          <p>{detailError}</p>
-          <button
-            type="button"
-            onClick={() => setRefreshNonce((current) => current + 1)}
-            className="self-start rounded-xl bg-danger-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-danger-800 sm:self-auto"
-          >
-            {adminMessages.retry}
-          </button>
-        </div>
+          {detailError}
+        </Alert>
       ) : null}
 
       {detail ? (
@@ -784,16 +786,16 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                   {adminMessages.userDetailEnable}
                 </button>
               ) : (
-                <button
-                  type="button"
+                <Button
+                  variant="danger"
+                  size="sm"
                   onClick={() => {
                     setDialogError(null);
                     setDialog({ kind: "disable" });
                   }}
-                  className="rounded-xl bg-danger-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-danger-800"
                 >
                   {adminMessages.userDetailDisable}
-                </button>
+                </Button>
               )}
 
               <button
@@ -858,21 +860,13 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
           </section>
 
           {notice ? (
-            <p
-              role="status"
-              className="rounded-2xl border border-mint-200 bg-mint-50 px-4 py-3 text-xs font-medium text-mint-900"
-            >
+            <Alert tone="success" role="status" size="xs">
               {notice}
-            </p>
+            </Alert>
           ) : null}
 
           {actionError ? (
-            <p
-              role="alert"
-              className="rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-xs font-medium text-danger-800"
-            >
-              {actionError}
-            </p>
+            <Alert size="xs">{actionError}</Alert>
           ) : null}
 
           <div
@@ -1104,12 +1098,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       />
                     </Field>
                     {grantError ? (
-                      <p
-                        role="alert"
-                        className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
-                      >
-                        {grantError}
-                      </p>
+                      <Alert size="xs">{grantError}</Alert>
                     ) : null}
                     <button
                       type="submit"
@@ -1155,12 +1144,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       />
                     </Field>
                     {extendError ? (
-                      <p
-                        role="alert"
-                        className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
-                      >
-                        {extendError}
-                      </p>
+                      <Alert size="xs">{extendError}</Alert>
                     ) : null}
                     <button
                       type="submit"
@@ -1274,21 +1258,20 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
               <div className="space-y-3">
                 {usageLoading ? <Loading /> : null}
                 {usageError ? (
-                  <div
-                    role="alert"
-                    className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-xs text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+                  <Alert
+                    size="xs"
+                    action={
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setRefreshNonce((current) => current + 1)}
+                      >
+                        {adminMessages.retry}
+                      </Button>
+                    }
                   >
-                    <p>{adminMessages.userUsageLoadError}</p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRefreshNonce((current) => current + 1)
-                      }
-                      className="btn-secondary px-3 py-1.5 text-xs"
-                    >
-                      {adminMessages.retry}
-                    </button>
-                  </div>
+                    {adminMessages.userUsageLoadError}
+                  </Alert>
                 ) : null}
                 {!usageLoading && !usageError && usage ? (
                   <UsageMeter usage={usage as UsageSummary} />
@@ -1383,21 +1366,20 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                 {securityLoading ? <Loading /> : null}
 
                 {securityError ? (
-                  <div
-                    role="alert"
-                    className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-xs text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+                  <Alert
+                    size="xs"
+                    action={
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setRefreshNonce((current) => current + 1)}
+                      >
+                        {adminMessages.retry}
+                      </Button>
+                    }
                   >
-                    <p>{adminMessages.userTabLoadError}</p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRefreshNonce((current) => current + 1)
-                      }
-                      className="btn-secondary px-3 py-1.5 text-xs"
-                    >
-                      {adminMessages.retry}
-                    </button>
-                  </div>
+                    {adminMessages.userTabLoadError}
+                  </Alert>
                 ) : null}
 
                 {!securityLoading && !securityError ? (

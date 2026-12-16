@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { messages } from "@/lib/messages";
+import { Alert } from "./alert";
+import { Button } from "./button";
 import { Modal } from "./modal";
 
 export interface ConfirmDialogProps {
@@ -76,11 +78,6 @@ export function ConfirmDialog({
     }
   }
 
-  const confirmClasses =
-    tone === "danger"
-      ? "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-danger-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-      : "btn-primary px-5 py-2.5 text-sm";
-
   const isDanger = tone === "danger";
 
   return (
@@ -96,26 +93,26 @@ export function ConfirmDialog({
       }}
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={onClose}
             disabled={isBusy}
-            className="btn-secondary w-full px-5 py-2.5 text-sm sm:w-auto"
+            className="w-full sm:w-auto"
           >
             {cancelLabel}
-          </button>
-          <button
+          </Button>
+          <Button
             ref={confirmRef}
-            type="button"
+            variant={isDanger ? "danger" : "primary"}
+            size="lg"
             onClick={() => {
               void handleConfirm();
             }}
             disabled={isBusy}
             aria-busy={isBusy}
-            className={confirmClasses}
           >
             {isBusy ? messages.operationInProgress : confirmLabel}
-          </button>
+          </Button>
         </div>
       }
     >
@@ -183,13 +180,9 @@ export function ConfirmDialog({
         ) : null}
 
         {error ? (
-          <p
-            role="alert"
-            className="flex items-start gap-2 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-body font-medium leading-7 text-danger-800"
-          >
-            <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-600" />
+          <Alert size="md" className="items-start">
             {error}
-          </p>
+          </Alert>
         ) : null}
       </div>
     </Modal>

@@ -3,6 +3,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { FormField } from "@/components/auth/form-field";
+import { Alert } from "@/components/ui/alert";
 import { ApiError } from "@/lib/api-client";
 import { messages } from "@/lib/messages";
 import { resetPassword } from "@/lib/profile-api";
@@ -25,12 +26,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (!token) {
     return (
       <div className="space-y-4">
-        <p
-          role="alert"
-          className="rounded-xl border border-warning-200 bg-warning-50 px-3.5 py-3 text-sm font-medium text-warning-900"
-        >
-          {profileMessages.resetMissingToken}
-        </p>
+        <Alert tone="warning">{profileMessages.resetMissingToken}</Alert>
         <Link href="/forgot-password" className="btn-primary w-full py-3">
           {profileMessages.requestNewLink}
         </Link>
@@ -41,12 +37,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
   if (succeeded) {
     return (
       <div className="space-y-4">
-        <p
-          role="status"
-          className="rounded-xl border border-mint-200 bg-mint-50 px-3.5 py-3 text-sm font-medium text-mint-900"
-        >
+        <Alert tone="success" role="status">
           {profileMessages.resetSuccess}
-        </p>
+        </Alert>
         <Link href="/login" className="btn-primary w-full py-3">
           {profileMessages.loginLink}
         </Link>
@@ -121,16 +114,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   return (
     <form noValidate onSubmit={handleSubmit} className="space-y-5">
       {formError ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
-        >
-          <span
-            aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-          />
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
 
       <FormField

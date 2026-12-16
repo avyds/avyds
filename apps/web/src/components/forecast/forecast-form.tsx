@@ -11,6 +11,8 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { FormField } from "@/components/auth/form-field";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import {
   ArrowLeftIcon,
@@ -515,29 +517,22 @@ export function ForecastForm() {
 
   if (usageError) {
     return (
-      <div
-        role="alert"
-        className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+      <Alert
+        action={
+          <Button
+            variant="danger"
+            onClick={() => {
+              setUsageLoading(true);
+              setUsageError(null);
+              void fetchUsage();
+            }}
+          >
+            {messages.forecastUsageRetry}
+          </Button>
+        }
       >
-        <p className="flex items-start gap-2.5 font-medium">
-          <span
-            aria-hidden="true"
-            className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-          />
-          {usageError}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setUsageLoading(true);
-            setUsageError(null);
-            void fetchUsage();
-          }}
-          className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
-        >
-          {messages.forecastUsageRetry}
-        </button>
-      </div>
+        <p className="font-medium">{usageError}</p>
+      </Alert>
     );
   }
 
@@ -552,16 +547,7 @@ export function ForecastForm() {
       className="space-y-8 rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8"
     >
       {formError ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
-        >
-          <span
-            aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-          />
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
 
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -608,30 +594,23 @@ export function ForecastForm() {
           {strategiesLoading ? (
             <p className="text-sm text-muted">{messages.forecastStrategyLoading}</p>
           ) : strategiesError ? (
-            <div
-              role="alert"
-              className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+            <Alert
+              action={
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setStrategiesLoading(true);
+                    setStrategiesError(null);
+                    clearError("strategy");
+                    void fetchStrategies();
+                  }}
+                >
+                  {messages.forecastStrategyRetry}
+                </Button>
+              }
             >
-              <p className="flex items-start gap-2.5 font-medium">
-                <span
-                  aria-hidden="true"
-                  className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-                />
-                {strategiesError}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setStrategiesLoading(true);
-                  setStrategiesError(null);
-                  clearError("strategy");
-                  void fetchStrategies();
-                }}
-                className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
-              >
-                {messages.forecastStrategyRetry}
-              </button>
-            </div>
+              <p className="font-medium">{strategiesError}</p>
+            </Alert>
           ) : strategies.length === 0 ? (
             <p className="text-sm text-muted">{messages.forecastStrategyEmpty}</p>
           ) : (

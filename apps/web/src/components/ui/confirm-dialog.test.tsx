@@ -80,6 +80,28 @@ describe("ConfirmDialog", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
+  it("renders the shared danger button styling for destructive confirms", () => {
+    render(
+      <ConfirmDialog
+        open
+        title="حذف"
+        confirmLabel="حذف نهایی"
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    const confirm = screen.getByRole("button", { name: "حذف نهایی" });
+
+    expect(confirm).toHaveClass(
+      "min-h-11",
+      "rounded-xl",
+      "bg-danger-700",
+      "disabled:cursor-not-allowed",
+      "disabled:opacity-60",
+    );
+  });
+
   it("focuses the confirm control and restores focus to the trigger on close", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

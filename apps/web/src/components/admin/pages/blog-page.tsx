@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BlogTagManager } from "@/components/admin/blog-tags";
 import { DataTable } from "@/components/admin/data-table";
 import { FilterBar, FilterField } from "@/components/admin/filter-bar";
+import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Pagination } from "@/components/admin/pagination";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
@@ -432,13 +433,7 @@ function BlogPostForm({
       </FormSection>
 
       {error ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-danger-200 bg-danger-50 px-4 py-3 text-body font-medium leading-7 text-danger-800"
-        >
-          <span aria-hidden="true" className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-600" />
-          {error}
-        </p>
+        <Alert size="md">{error}</Alert>
       ) : null}
 
       <div className="sticky bottom-0 -mx-5 flex flex-col-reverse gap-2 border-t border-line bg-paper/95 px-5 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:justify-end sm:px-6">

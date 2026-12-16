@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
@@ -183,23 +185,24 @@ export function SessionsCard() {
       ) : null}
 
       {!isLoading && loadError ? (
-        <div
-          role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+        <Alert
+          className="mt-4"
+          action={
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                void handleRetry();
+              }}
+              disabled={isRetrying}
+              aria-busy={isRetrying}
+            >
+              {messages.retry}
+            </Button>
+          }
         >
-          <p>{loadError}</p>
-          <button
-            type="button"
-            onClick={() => {
-              void handleRetry();
-            }}
-            disabled={isRetrying}
-            aria-busy={isRetrying}
-            className="self-start rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
-          >
-            {messages.retry}
-          </button>
-        </div>
+          {loadError}
+        </Alert>
       ) : null}
 
       {!isLoading && !loadError && sessions.length === 0 ? (

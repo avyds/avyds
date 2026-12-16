@@ -3,6 +3,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { FormField } from "@/components/auth/form-field";
+import { Alert } from "@/components/ui/alert";
 import { messages } from "@/lib/messages";
 import { forgotPassword } from "@/lib/profile-api";
 import { profileMessages } from "@/lib/profile-messages";
@@ -67,29 +68,13 @@ export function ForgotPasswordForm() {
   return (
     <form noValidate onSubmit={handleSubmit} className="space-y-5">
       {accepted ? (
-        <p
-          role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-mint-200 bg-mint-50 px-3.5 py-3 text-sm font-medium text-mint-900"
-        >
-          <span
-            aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-mint-500"
-          />
+        <Alert tone="success" role="status">
           {profileMessages.forgotAccepted}
-        </p>
+        </Alert>
       ) : null}
 
       {formError ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
-        >
-          <span
-            aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-          />
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
 
       <FormField

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import { adminMessages } from "@/lib/admin-messages";
 
@@ -49,27 +51,17 @@ export function DataTable<T>({
 
   if (errorMessage) {
     return (
-      <div
-        role="alert"
-        className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+      <Alert
+        action={
+          onRetry ? (
+            <Button variant="danger" size="sm" onClick={onRetry}>
+              {retryLabel}
+            </Button>
+          ) : null
+        }
       >
-        <p className="flex items-start gap-2.5 font-medium">
-          <span
-            aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-          />
-          {errorMessage}
-        </p>
-        {onRetry ? (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="self-start rounded-xl bg-danger-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
-          >
-            {retryLabel}
-          </button>
-        ) : null}
-      </div>
+        {errorMessage}
+      </Alert>
     );
   }
 

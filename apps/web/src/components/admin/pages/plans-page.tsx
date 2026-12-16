@@ -8,6 +8,7 @@ import {
 } from "react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { DataTable } from "@/components/admin/data-table";
+import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
 import { AdminStatusBadge } from "@/components/admin/status-badge";
@@ -400,12 +401,7 @@ function PlanForm({
       </p>
 
       {error ? (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
-        >
-          {error}
-        </p>
+        <Alert size="xs">{error}</Alert>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
