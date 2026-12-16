@@ -33,7 +33,11 @@ services:
 
   api:
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_E2E_DB:-signalo_e2e}?schema=public
+      # Runtime role only (issue #21): the E2E API proves the same
+      # least-privilege connection as production. The role exists because
+      # the migrate service below bootstraps it (as owner, via DIRECT_URL)
+      # before applying migrations to this disposable database.
+      DATABASE_URL: postgresql://${RUNTIME_DB_USER:-signalo_runtime}:${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}@postgres:5432/${POSTGRES_E2E_DB:-signalo_e2e}?schema=public
       NODE_ENV: test
       BILLING_MODE: disabled
       ZARINPAL_CALLBACK_URL: http://127.0.0.1:8080/api/payments/callback
@@ -48,7 +52,14 @@ services:
 
   migrate:
     environment:
+      # Owner for the one-shot tools (seed-e2e-admin uses PrismaClient via
+      # DATABASE_URL; migrate deploy/db execute use DIRECT_URL). The
+      # chained bootstrap creates the runtime role the api service above
+      # connects with.
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_E2E_DB:-signalo_e2e}?schema=public
+      DIRECT_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_E2E_DB:-signalo_e2e}?schema=public
+      RUNTIME_DB_USER: ${RUNTIME_DB_USER:-signalo_runtime}
+      RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}
       NODE_ENV: test
       BILLING_MODE: disabled
       ZARINPAL_CALLBACK_URL: http://127.0.0.1:8080/api/payments/callback

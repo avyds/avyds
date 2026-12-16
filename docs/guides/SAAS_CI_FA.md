@@ -78,10 +78,17 @@ serviceها:
 envهای job:
 
 ```yaml
-DATABASE_URL: postgresql://signalo:signalo@127.0.0.1:5432/signalo_test?schema=public
-AUTH_TEST_DATABASE_URL: postgresql://signalo:signalo@127.0.0.1:5432/signalo_test?schema=public
+DATABASE_URL: postgresql://signalo_runtime:<ci-only>@127.0.0.1:5432/signalo_test?schema=public
+DIRECT_URL: postgresql://signalo:signalo@127.0.0.1:5432/signalo_test?schema=public
+AUTH_TEST_DATABASE_URL: postgresql://signalo_runtime:<ci-only>@127.0.0.1:5432/signalo_test?schema=public
+RUNTIME_DB_USER: signalo_runtime
+RUNTIME_DB_PASSWORD: <ci-only>
 AUTH_TEST_REDIS_URL: redis://127.0.0.1:6379/15
 ```
+
+از #21 اتصال runtime/test با نقش کم‌مجوز `signalo_runtime` است و `DIRECT_URL` اتصال
+owner فقط برای bootstrap/migrate/seed قدم‌های پایین؛ پسوردهای CI disposable و فقط
+داخل همین job معتبرند.
 
 ترتیب:
 
@@ -91,10 +98,11 @@ AUTH_TEST_REDIS_URL: redis://127.0.0.1:6379/15
 4. `npm --prefix apps/api run test`
 5. `npm --prefix apps/api run test:e2e` (mock)
 6. `npm --prefix apps/api run build`
-7. `npm --prefix apps/api run prisma:migrate:deploy`
+7. `npm --prefix apps/api run prisma:migrate:deploy` (اول bootstrap نقش runtime با owner از طریق `DIRECT_URL`، بعد migrationها)
 8. `npm --prefix apps/api run prisma:seed`
 9. همان seed دوباره برای اثبات idempotent بودن
-10. `npm --prefix apps/api run test:e2e:auth` (DB/Redis واقعی)
+10. `npm --prefix apps/api run db:verify-runtime` — اثبات #21: اتصال نقش runtime کار می‌کند ولی `DROP TABLE` برای آن permission denied است (probe در تراکنش rollback‌شده)
+11. `npm --prefix apps/api run test:e2e:auth` (DB/Redis واقعی، با اتصال runtime)
 
 هیچ migration یا seed روی دیتابیس توسعه یا production اجرا نمی‌شود؛ دیتابیس service container disposable است و با پایان job از بین می‌رود.
 

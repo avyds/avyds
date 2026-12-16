@@ -102,6 +102,12 @@ uvicorn signalo.app:app --host 127.0.0.1 --port 8000   # فقط شبکه محل�
 - منبع اسکیما: `apps/api/prisma/schema.prisma` (۱۴ مدل) + `prisma/migrations/` (۷ migration).
 - تغییر مدل = migration جدید با `prisma migrate dev` روی دیتابیس **یکبارمصرف/تست**؛
   `prisma:migrate:deploy` برای استقرار، `prisma:seed` idempotent است (پلن‌های free/pro).
+- runtime API فقط با نقش کم‌مجوز `signalo_runtime` وصل می‌شود (`DATABASE_URL`، فقط DML؛
+  `DROP TABLE`/DDL برایش permission denied است) و اتصال owner فقط در `DIRECT_URL` برای
+  ابزارهای migrate/seed است — هرگز وارد کانتینر api نشود. `apps/api/prisma/bootstrap-runtime-role.sql`
+  قبل از هر `migrate deploy` به‌صورت idempotent (از جمله روی volume موجود استیجینگ) نقش و
+  GRANTها (+ `ALTER DEFAULT PRIVILEGES`) را اعمال می‌کند؛ env قدیمیِ بدون `RUNTIME_DB_*`
+  با `scripts/ensure-runtime-db-env.sh` در اولین `make`/deploy بدون rotate پسورد owner آپگرید می‌شود.
 - `make reset-test-db` و `make down-clean` مخرب‌اند و فقط روی دیتابیس/ولوم disposable.
   روی دیتابیس اصلی هرگز بدون backup تازه (`make backup`) restore نکنید.
 - بک‌آپ/ریستور: `scripts/db-backup.sh` / `db-restore.sh` (pg_dump custom-format،

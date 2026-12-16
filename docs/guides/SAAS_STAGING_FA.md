@@ -74,16 +74,40 @@ chmod 600 infra/.env
 | `LLM_API_KEY` | از vault اپراتور | فقط در env سرور؛ هرگز در API/web |
 | `WEB_LOOPBACK_PORT` / `API_LOOPBACK_PORT` | `13000` / `13001` | با vhost هاست یکسان بمانند |
 | `ENABLE_SWAGGER` | `false` | پیش‌فرض امن |
+| `RUNTIME_DB_PASSWORD` / `DIRECT_URL` | توسط `make env` یا upgrade خودکار (پایین) | از #21؛ دستی فقط با اسکریپت ensure دست‌کاری شوند |
 
 رمزهای دیتابیس/Redis/JWT را `make env` به‌صورت تصادفی تولید می‌کند؛ همان‌ها در
 `DATABASE_URL` و `REDIS_URL` فایل env تزریق می‌شوند و نباید دستی دست‌کاری شوند.
+از #21، ‏`DATABASE_URL` نقش کم‌مجوز `signalo_runtime` (فقط DML) است و اتصال owner
+فقط در `DIRECT_URL` برای ابزار migrate/seed می‌ماند؛ کانتینر api هرگز `DIRECT_URL`
+نمی‌گیرد.
 
 از issue #13 همین یک `infra/.env` روی سرور بدون هیچ تغییر دستی سر جایش می‌ماند
 و merge آن روی سرور قدیمی قدم دستی نمی‌خواهد: فایل فقط منبع interpolation
 کامپوز است و هر کانتینر فقط allowlist خودش را از `infra/compose.yml` می‌گیرد
-(`LLM_*` فقط worker، SMTP/JWT/Zarinpal فقط api، ‏`migrate` فقط `DATABASE_URL`).
-کلید اختیاری‌ای که در env قدیمی سرور نباشد با همان پیش‌فرض کد کار می‌کند.
-جزئیات allowlistها در [`SAAS_LOCAL_DEV_FA.md`](SAAS_LOCAL_DEV_FA.md) بخش «محیط و secretها» است.
+(`LLM_*` فقط worker، SMTP/JWT/Zarinpal فقط api؛ ‏`migrate` ابزار owner-side با
+`DIRECT_URL` + ‏`RUNTIME_DB_*` است، استثنای عمدی #21). کلید اختیاری‌ای که در env
+قدیمی سرور نباشد با همان پیش‌فرض کد کار می‌کند. جزئیات allowlistها در
+[`SAAS_LOCAL_DEV_FA.md`](SAAS_LOCAL_DEV_FA.md) بخش «محیط و secretها» است.
+
+**اولین deploy بعد از merge #21 روی همین سرور هیچ قدم دستی نمی‌خواهد** و توالی
+خودکار آن این است (volume دیتابیس موجود و env قدیمی بدون کلیدهای جدید فرض شده‌اند؛
+اسکریپت‌های `docker-entrypoint-initdb.d` روی volume موجود دوباره اجرا نمی‌شوند):
+
+1. `scripts/deploy-staging.sh` قبل از هر اعتبارسنجی compose،
+   `scripts/ensure-runtime-db-env.sh` را اجرا می‌کند: `RUNTIME_DB_PASSWORD` تازه
+   append می‌شود و فقط خط‌های `DATABASE_URL` (به runtime) و `DIRECT_URL` (به owner
+   با همان `POSTGRES_PASSWORD` قبلی) بازنویسی می‌شوند — پسورد owner و همه‌ی
+   secretهای دیگر byte-for-byte حفظ می‌شوند و rotate نمی‌شوند.
+2. backup، build و بالا آمدن postgres/redis مثل همیشه.
+3. سرویس `migrate` با `DIRECT_URL` (owner) ابتدا نقش `signalo_runtime` را روی
+   جدول‌های موجود bootstrap می‌کند (ساخت نقش در صورت نبود + `ALTER ROLE` پسورد +
+   GRANTهای DML و `ALTER DEFAULT PRIVILEGES` برای آینده)، بعد migration و seed.
+4. استک با api روی `DATABASE_URL` نقش runtime بالا می‌آید؛ healthcheckهای اسکریپت
+   (`/api/health/ready`) همان مسیر runtime را ثابت می‌کنند.
+
+اجرای دستی `docker compose` روی env هنوز-upgrade‌نشده با خطای نبودن `DIRECT_URL`
+fail-closed می‌ایستد — مسیر درست همیشه `deploy-staging.sh` (یا `make` روی checkout) است.
 
 > توصیه امنیتی: چون رمز SMTP و توکن LLM خارج از کانال امن (چت) منتقل شده‌اند، بعد از
 > اولین تست موفق، هر دو را rotate کنید و مقدار جدید را فقط در `infra/.env` سرور

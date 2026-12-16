@@ -90,7 +90,9 @@ services:
     # result-contract.validator.ts / strategies.service.ts. The API is the
     # ONLY service that reads JWT_*, SMTP_*, ZARINPAL_* and the billing/mail
     # flags; it never receives LLM_* (worker-only), POSTGRES_PASSWORD or
-    # REDIS_PASSWORD (both already embedded in the URLs below).
+    # REDIS_PASSWORD (both already embedded in the URLs below). DATABASE_URL
+    # here is the least-privilege runtime role (issue #21); DIRECT_URL (the
+    # owner connection) is deliberately NOT passed to this container.
     environment:
       # This stack always terminates TLS at nginx. Pin production here so
       # Secure cookies and production-only guards cannot silently fall back to
@@ -327,12 +329,21 @@ services:
   migrate:
     image: signalo-api:local
     profiles: ["tools"]
-    # Only what `prisma migrate deploy` + the SQL seed read: schema.prisma
-    # resolves DATABASE_URL from the process env and seed.sql needs nothing.
+    # Owner-side tooling only (issue #21 supersedes the #13-era
+    # DATABASE_URL-only allowlist for this service, deliberately):
+    # - DIRECT_URL (owner) is what `prisma migrate deploy`, `prisma db
+    #   execute` (seed) and the chained runtime-role bootstrap actually
+    #   connect with (schema.prisma directUrl); DATABASE_URL is also set
+    #   so schema env resolution succeeds and any PrismaClient-based tool
+    #   in this one-shot container talks to the runtime role, never owner.
+    # - RUNTIME_DB_* let the bootstrap create/rotate the runtime role.
     # The E2E overlay adds its SEED_E2E_DATA / E2E_* keys explicitly. The
     # migrate container must not inherit JWT/SMTP/Zarinpal/LLM secrets.
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      DIRECT_URL: ${DIRECT_URL:?DIRECT_URL is required}
+      RUNTIME_DB_USER: ${RUNTIME_DB_USER:-signalo_runtime}
+      RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}
       HOME: /tmp
     depends_on:
       postgres:
