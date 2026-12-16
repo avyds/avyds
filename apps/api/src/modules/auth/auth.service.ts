@@ -397,6 +397,12 @@ export class AuthService {
         },
         data: { revokedAt: now },
       });
+
+      // Outstanding reset/email-change links are credentials too: whoever
+      // holds one could undo this change. API keys are deliberately kept:
+      // the product copy promises only other sessions are closed, and the
+      // caller is already authenticated with the current password.
+      await this.invalidateCredentialTokens(user.id, tx);
     });
 
     await this.mailService
@@ -460,10 +466,23 @@ export class AuthService {
         data: { passwordHash },
       });
 
+      const now = new Date();
+
+      // Recovery must leave no other way back in: every refresh session and
+      // every non-revoked API key dies with the old password, and pending
+      // reset/email-change links are burned. A new key can be minted after
+      // logging in with the new password.
       await tx.refreshToken.updateMany({
         where: { userId: target.id, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: now },
       });
+
+      await tx.apiKey.updateMany({
+        where: { userId: target.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      await this.invalidateCredentialTokens(target.id, tx);
 
       return target;
     });
@@ -632,6 +651,11 @@ export class AuthService {
           data: { revokedAt: new Date() },
         });
 
+        // The confirmed token is already consumed; burn any sibling pending
+        // links (a second email change, a password reset) so the old address
+        // cannot be used to steer the account afterwards.
+        await this.invalidateCredentialTokens(user.id, tx);
+
         return { oldEmail: user.email, newEmail: token.newEmail };
       });
     } catch (error) {
@@ -722,9 +746,17 @@ export class AuthService {
   }
 
   async revokeAllSessions(userId: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+
+      // "Log out everywhere" is the panic button: pending reset/email-change
+      // links would otherwise stay usable. API keys are kept because the UI
+      // copy (and the endpoint contract) is about sessions only; keys are
+      // listed and revoked separately in the API-keys section.
+      await this.invalidateCredentialTokens(userId, tx);
     });
   }
 
@@ -734,6 +766,29 @@ export class AuthService {
 
   canDeliverEmail(): boolean {
     return this.mailService.configured;
+  }
+
+  /**
+   * Burns every outstanding credential link for the user. Both purposes can
+   * change how the account is accessed (reset the password, move the email),
+   * so any credential change or "log out everywhere" invalidates both.
+   * EMAIL_VERIFICATION is intentionally left alone: it only marks the
+   * current address as verified and grants no access.
+   */
+  private async invalidateCredentialTokens(
+    userId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await this.authTokenService.invalidateForUser(
+      userId,
+      AuthTokenPurpose.PASSWORD_RESET,
+      tx,
+    );
+    await this.authTokenService.invalidateForUser(
+      userId,
+      AuthTokenPurpose.EMAIL_CHANGE,
+      tx,
+    );
   }
 
   private async sendVerificationEmail(user: {

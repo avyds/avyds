@@ -1,16 +1,20 @@
 import { createHash } from 'node:crypto';
 import { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { SubscriptionStatus } from '@prisma/client';
+import { AuthTokenPurpose, SubscriptionStatus } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { RedisService } from '../src/infra/redis/redis.service';
 import { API_KEY_PATTERN } from '../src/modules/api-keys/api-keys.types';
+import { hashAuthToken } from '../src/modules/auth/services/auth-token.service';
+import { MailService } from '../src/modules/mail/mail.service';
+import type { MailMessage } from '../src/modules/mail/mail.types';
 
 const TEST_EMAIL_PREFIX = 't60-';
 const PASSWORD = 'CorrectHorse123!';
+const NEW_PASSWORD = 'NewCorrectHorse456!';
 
 interface RegisteredUser {
   id: string;
@@ -66,6 +70,30 @@ describe('API keys (e2e, real Postgres)', () => {
 
   const logLines: string[] = [];
   const publicResponseBodies: unknown[] = [];
+  const sent: MailMessage[] = [];
+  const mailService = {
+    configured: true,
+    send: jest.fn((message: MailMessage): Promise<void> => {
+      sent.push(message);
+      return Promise.resolve();
+    }),
+  };
+
+  function findMailToken(to: string, pathFragment: string): string {
+    for (let index = sent.length - 1; index >= 0; index -= 1) {
+      const message = sent[index];
+
+      if (message?.to === to && message.text.includes(pathFragment)) {
+        const match = /token=([A-Za-z0-9_-]+)/.exec(message.text);
+
+        if (match?.[1]) {
+          return match[1];
+        }
+      }
+    }
+
+    throw new Error(`mail to ${to} containing ${pathFragment} was not sent`);
+  }
 
   const emailA = uniqueEmail('a');
   const emailB = uniqueEmail('b');
@@ -111,6 +139,8 @@ describe('API keys (e2e, real Postgres)', () => {
         ping: jest.fn().mockResolvedValue('PONG'),
         getClient: jest.fn(),
       })
+      .overrideProvider(MailService)
+      .useValue(mailService)
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -493,6 +523,87 @@ describe('API keys (e2e, real Postgres)', () => {
       .set('Authorization', `Bearer ${userA.accessToken}`);
 
     expect(revokeAgain.status).toBe(204);
+  });
+
+  it('password reset revokes the owner keys only, and a new key can be minted afterwards', async () => {
+    const freshA = await request(app.getHttpServer())
+      .post('/api/api-keys')
+      .set('Authorization', `Bearer ${userA.accessToken}`)
+      .send({ name: 'a-before-b-reset' });
+
+    expect(freshA.status).toBe(201);
+    const freshAKey = freshA.body.apiKey.key as string;
+
+    const forgot = await request(app.getHttpServer())
+      .post('/api/auth/password/forgot')
+      .send({ email: userB.email });
+
+    expect(forgot.status).toBe(202);
+
+    const token = findMailToken(userB.email, 'reset-password');
+
+    // A concurrent forgot request can leave a second live reset row; the
+    // reset transaction must burn it too.
+    const extraToken = `extra-reset-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 10)}`;
+    await prisma.authToken.create({
+      data: {
+        userId: userB.id,
+        purpose: AuthTokenPurpose.PASSWORD_RESET,
+        tokenHash: hashAuthToken(extraToken),
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+
+    const reset = await request(app.getHttpServer())
+      .post('/api/auth/password/reset')
+      .send({ token, newPassword: NEW_PASSWORD });
+
+    expect(reset.status).toBe(204);
+
+    const oldKey = await request(app.getHttpServer())
+      .get('/api/me')
+      .set('X-API-Key', createdB.key);
+
+    expect(oldKey.status).toBe(401);
+
+    const otherUserKey = await request(app.getHttpServer())
+      .get('/api/me')
+      .set('X-API-Key', freshAKey);
+
+    expect(otherUserKey.status).toBe(200);
+
+    const extraReuse = await request(app.getHttpServer())
+      .post('/api/auth/password/reset')
+      .send({ token: extraToken, newPassword: 'AnotherPassword789!' });
+
+    expect(extraReuse.status).toBe(400);
+
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email: userB.email, password: NEW_PASSWORD });
+
+    expect(login.status).toBe(200);
+
+    const minted = await request(app.getHttpServer())
+      .post('/api/api-keys')
+      .set('Authorization', `Bearer ${login.body.accessToken as string}`)
+      .send({ name: 'b-after-reset' });
+
+    expect(minted.status).toBe(201);
+
+    const mintedAuth = await request(app.getHttpServer())
+      .get('/api/me')
+      .set('X-API-Key', minted.body.apiKey.key as string);
+
+    expect(mintedAuth.status).toBe(200);
+
+    const storedB = await prisma.apiKey.findUnique({
+      where: { id: createdB.id },
+      select: { revokedAt: true },
+    });
+    expect(storedB?.revokedAt).toBeInstanceOf(Date);
   });
 
   it('rejects a non-UUID key id with 400 before touching the database', async () => {

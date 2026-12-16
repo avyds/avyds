@@ -70,6 +70,8 @@ curl -k -X POST https://localhost/api/api-keys \
 
 پاسخ `key` را فقط یک بار برمی‌گرداند. بعد از آن فقط `prefix`، `lastUsedAt`، `revokedAt` و `createdAt` در list دیده می‌شود؛ secret و hash هرگز برنمی‌گردند. کلید را در محیط امن نگه دارید و در docs/issue/log قرار ندهید.
 
+- `POST /api/auth/password/reset` همه‌ی refresh sessionها و همه‌ی API keyهای فعال را در همان تراکنش باطل می‌کند؛ `POST /api/auth/password/change`، `POST /api/auth/email/change/confirm` و `POST /api/auth/logout-all` نشست‌ها و لینک‌های اعتبارنامه‌ی در انتظار را باطل می‌کنند اما کلیدهای API را نه. جزئیات و دلیل هر ردیف در [`SAAS_PROFILE_FA.md`](SAAS_PROFILE_FA.md).
+
 ## ۴. ثبت‌نام، ورود و refresh
 
 ثبت‌نام:
