@@ -199,13 +199,14 @@ curl -H "Authorization: Bearer $ACCESS_TOKEN" http://127.0.0.1:3001/api/me/usage
 پاسخ شامل `planId`، `periodStart`/`periodEnd` و این سقف‌هاست:
 
 - `daily`: تعداد jobهای فعال یا موفق در روز UTC جاری (`QUEUED`/`RUNNING`/`DONE`)، با `resetsAt` نیمه‌شب UTC بعدی.
-- `monthly`: تعداد jobهای فعال یا موفق در بازه دوره subscription فعلی (`currentPeriodStart` تا `currentPeriodEnd`).
+- `monthly`: تعداد ردیف‌های `usage_ledger` بر اساس ستون ذخیره‌شده `periodStart` در بازه `[currentPeriodStart, currentPeriodEnd)` از اشتراک فعلی؛ مبنای monthly، `createdAt` نیست. سقف `daily` همچنان با `createdAt` روز UTC سنجیده می‌شود و با تمدید ریست نمی‌شود.
+- تمدید زودهنگام همان پلن پرداخت‌شده (و `extend`/`grant` ادمین برای همان پلن) دوره را زنجیره می‌کند: `currentPeriodStart` برابر `currentPeriodEnd` قبلی می‌شود و پایان دوره به‌اندازه دوره تمدید جلو می‌رود. مصرف دوره قبل (با `periodStart` قبلی) دیگر در monthly شمرده نمی‌شود و هر دوره پرداختی سهمیه ماهانه تازه دارد؛ رزروهای بعد از تمدید با `currentPeriodStart` جدید مهر می‌شوند. اشتراک منقضی‌شده زنجیره نمی‌شود و دوره جدید متمایز از «حال» ساخته می‌شود.
 - `concurrent`: تعداد jobهای `QUEUED`/`RUNNING` فعلی.
 - `maxCandles`: سقف کندل مجاز پلن.
 
 همه مرزهای روز و ماه بر مبنای UTC هستند. `MeteringService.assertQuota` قبل از ساخت job و در همان transaction، ردیف کاربر را با `SELECT ... FOR UPDATE` قفل می‌کند و سپس `maxCandles`، `allowedAnalyses`، `allowedMethods`، سقف daily، سقف monthly و سقف concurrent را بررسی می‌کند. `recordUsage` نیز در همان transaction یک ردیف `usage_ledger` با `cost_units=1` می‌نویسد؛ این ردیف سهمیه را رزرو می‌کند و اگر ساخت job شکست بخورد هیچ ledger یتیمی باقی نمی‌ماند.
 
-jobی که در پایان به `FAILED` یا `EXPIRED` برسد سهمیه مصرف نمی‌کند: consumer نتیجه در پایان نهایی `FAILED` (و همچنین `CONTRACT_ERROR`) و `JobsTimeoutSweeper` هنگام `EXPIRED` ردیف `usage_ledger` را در همان transaction با `MeteringService.releaseUsage` حذف می‌کنند. retryهای میانی رزرو را نگه می‌دارند تا job در صورت موفقیت فقط یک‌بار مصرف شود؛ یکتایی `usage_ledger.job_id` مانع ثبت دوباره مصرف است. rollover سهمیه و API refund همچنان وجود ندارد.
+jobی که در پایان به `FAILED` یا `EXPIRED` برسد سهمیه مصرف نمی‌کند: consumer نتیجه در پایان نهایی `FAILED` (و همچنین `CONTRACT_ERROR`) و `JobsTimeoutSweeper` هنگام `EXPIRED` ردیف `usage_ledger` را در همان transaction با `MeteringService.releaseUsage` حذف می‌کنند. retryهای میانی رزرو را نگه می‌دارند تا job در صورت موفقیت فقط یک‌بار مصرف شود؛ یکتایی `usage_ledger.job_id` مانع ثبت دوباره مصرف است. انتقال مصرف دوره قبل به دوره جدید وجود ندارد (شمارش monthly فقط با `periodStart` دوره جاری است) و API refund سهمیه همچنان وجود ندارد.
 
 ## ۱۷. ساخت job و outbox (T25)
 

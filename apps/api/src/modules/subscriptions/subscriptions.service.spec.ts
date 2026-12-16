@@ -54,9 +54,11 @@ function makeSubscription(
 }
 
 interface TransactionMock {
+  $queryRaw: jest.Mock;
   plan: { findUnique: jest.Mock };
   subscription: {
     findFirst: jest.Mock;
+    findUnique: jest.Mock;
     update: jest.Mock;
     create: jest.Mock;
   };
@@ -74,9 +76,11 @@ interface PrismaMock {
 
 function createTransactionMock(): TransactionMock {
   return {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     plan: { findUnique: jest.fn() },
     subscription: {
       findFirst: jest.fn(),
+      findUnique: jest.fn(),
       update: jest.fn(),
       create: jest.fn(),
     },
@@ -360,6 +364,137 @@ describe('SubscriptionsService', () => {
     expect(tx.subscription.update).toHaveBeenCalledWith({
       where: { id: expired.id },
       data: { status: SubscriptionStatus.EXPIRED },
+    });
+  });
+
+  it('chains the period on a paid same-plan early renewal', async () => {
+    const now = new Date();
+    const previousStart = new Date(now.getTime() - 20 * DAY_IN_MS);
+    const previousEnd = new Date(now.getTime() + 10 * DAY_IN_MS);
+    const active = makeSubscription(proPlan, {
+      currentPeriodStart: previousStart,
+      currentPeriodEnd: previousEnd,
+    });
+    const renewed = makeSubscription(proPlan, {
+      currentPeriodStart: previousEnd,
+      currentPeriodEnd: new Date(previousEnd.getTime() + 30 * DAY_IN_MS),
+    });
+
+    tx.plan.findUnique.mockResolvedValue(proPlan);
+    tx.subscription.findFirst.mockResolvedValue(active);
+    tx.subscription.update.mockResolvedValue(renewed);
+
+    const service = createService(prisma, plansService, 'manual');
+
+    await expect(
+      service.activatePaidPlanInTransaction(tx as never, USER_ID, 'pro', 30),
+    ).resolves.toBe(renewed);
+
+    // The payment -> plan lock order from the caller is preserved: the plan
+    // row lock is taken inside activatePaidPlanInTransaction before writes.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.subscription.update).toHaveBeenCalledWith({
+      where: { id: active.id },
+      data: {
+        currentPeriodStart: previousEnd,
+        currentPeriodEnd: new Date(previousEnd.getTime() + 30 * DAY_IN_MS),
+        planName: proPlan.name,
+      },
+      include: { plan: true },
+    });
+    expect(tx.subscription.create).not.toHaveBeenCalled();
+  });
+
+  it('does not chain or extend on a same-plan activation without renewal days', async () => {
+    const active = makeSubscription(proPlan);
+
+    tx.plan.findUnique.mockResolvedValue(proPlan);
+    tx.subscription.findFirst.mockResolvedValue(active);
+
+    const service = createService(prisma, plansService, 'manual');
+
+    await expect(
+      service.activatePaidPlanInTransaction(tx as never, USER_ID, 'pro'),
+    ).resolves.toBe(active);
+
+    expect(tx.subscription.update).not.toHaveBeenCalled();
+    expect(tx.subscription.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a distinct new period after expiry instead of chaining', async () => {
+    const now = new Date();
+    const previousEnd = new Date(now.getTime() - DAY_IN_MS);
+    const expired = makeSubscription(proPlan, {
+      currentPeriodStart: new Date(now.getTime() - 31 * DAY_IN_MS),
+      currentPeriodEnd: previousEnd,
+    });
+    const created = makeSubscription(proPlan, {
+      id: 'subscription-fresh-pro',
+    });
+
+    tx.plan.findUnique.mockResolvedValue(proPlan);
+    tx.subscription.findFirst.mockResolvedValue(expired);
+    tx.subscription.update.mockResolvedValue({
+      ...expired,
+      status: SubscriptionStatus.EXPIRED,
+    });
+    tx.subscription.create.mockResolvedValue(created);
+
+    const service = createService(prisma, plansService, 'manual');
+
+    const before = Date.now();
+    await expect(
+      service.activatePaidPlanInTransaction(tx as never, USER_ID, 'pro', 30),
+    ).resolves.toBe(created);
+    const after = Date.now();
+
+    expect(tx.subscription.update).toHaveBeenCalledWith({
+      where: { id: expired.id },
+      data: { status: SubscriptionStatus.EXPIRED },
+    });
+
+    const data = tx.subscription.create.mock.calls[0][0].data as {
+      currentPeriodStart: Date;
+      currentPeriodEnd: Date;
+    };
+    expect(data.currentPeriodStart.getTime()).toBeGreaterThanOrEqual(before);
+    expect(data.currentPeriodStart.getTime()).toBeLessThanOrEqual(after);
+    expect(data.currentPeriodStart.getTime()).not.toBe(previousEnd.getTime());
+    expect(
+      data.currentPeriodEnd.getTime() - data.currentPeriodStart.getTime(),
+    ).toBe(30 * DAY_IN_MS);
+  });
+
+  it('chains the period on admin extension of an ACTIVE subscription', async () => {
+    const now = new Date();
+    const previousEnd = new Date(now.getTime() + 10 * DAY_IN_MS);
+    const newEnd = new Date(now.getTime() + 40 * DAY_IN_MS);
+    const extended = makeSubscription(proPlan, {
+      currentPeriodStart: previousEnd,
+      currentPeriodEnd: newEnd,
+    });
+
+    tx.subscription.findUnique.mockResolvedValue({
+      id: 'subscription-1',
+      status: SubscriptionStatus.ACTIVE,
+      currentPeriodStart: new Date(now.getTime() - 20 * DAY_IN_MS),
+      currentPeriodEnd: previousEnd,
+    });
+    tx.subscription.update.mockResolvedValue(extended);
+
+    const service = createService(prisma, plansService, 'manual');
+
+    await expect(
+      service.extendForAdmin(tx as never, 'subscription-1', newEnd),
+    ).resolves.toBe(extended);
+
+    expect(tx.subscription.update).toHaveBeenCalledWith({
+      where: { id: 'subscription-1' },
+      data: {
+        currentPeriodStart: previousEnd,
+        currentPeriodEnd: newEnd,
+      },
+      include: { plan: true },
     });
   });
 

@@ -14,6 +14,7 @@ import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { RedisService } from '../src/infra/redis/redis.service';
 import { MeteringService } from '../src/modules/metering/metering.service';
 import { QuotaRequest } from '../src/modules/metering/metering.types';
+import { SubscriptionsService } from '../src/modules/subscriptions/subscriptions.service';
 
 const TEST_EMAIL_PREFIX = 't24-';
 const TEST_PLAN_PREFIX = 't24-';
@@ -57,6 +58,7 @@ describe('Metering and quota (e2e, real Postgres)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let metering: MeteringService;
+  let subscriptions: SubscriptionsService;
 
   const registeredEmail = uniqueEmail('registered');
   let registeredUserId: string;
@@ -158,6 +160,7 @@ describe('Metering and quota (e2e, real Postgres)', () => {
 
     prisma = app.get(PrismaService);
     metering = app.get(MeteringService);
+    subscriptions = app.get(SubscriptionsService);
 
     await prisma.user.deleteMany({
       where: { email: { startsWith: TEST_EMAIL_PREFIX } },
@@ -468,5 +471,217 @@ describe('Metering and quota (e2e, real Postgres)', () => {
     expect(usage.daily.used).toBe(0);
     expect(usage.monthly.used).toBe(0);
     expect(usage.concurrent.used).toBe(0);
+  });
+
+  it('counts monthly usage by stored periodStart, not ledger createdAt', async () => {
+    const now = new Date();
+    const user = await createUserWithPlan('periodstart-column', 'free', now);
+    const subscription = await prisma.subscription.findFirstOrThrow({
+      where: { userId: user.id, status: SubscriptionStatus.ACTIVE },
+    });
+
+    // Stamped with the current period but created (backdated) before it:
+    // monthly must count it via periodStart while daily (createdAt) must not.
+    await prisma.usageLedger.create({
+      data: {
+        userId: user.id,
+        jobId: null,
+        candles: 100,
+        costUnits: 1,
+        periodStart: subscription.currentPeriodStart,
+        createdAt: new Date(now.getTime() - 31 * DAY_IN_MS),
+      },
+    });
+
+    const usage = await metering.getUsage(user.id);
+    expect(usage.monthly.used).toBe(1);
+    expect(usage.daily.used).toBe(0);
+  });
+
+  it('resets the monthly quota on same-plan early renewal and chains the period', async () => {
+    const now = new Date();
+    const plan = await createPlan('early-renewal', {
+      monthlyJobQuota: 2,
+      dailyJobQuota: 100,
+      maxConcurrentJobs: 10,
+    });
+    const periodStart = new Date(now.getTime() - 10 * DAY_IN_MS);
+    const user = await createUserWithPlan(
+      'early-renewal',
+      plan.id,
+      periodStart,
+    );
+    const before = await prisma.subscription.findFirstOrThrow({
+      where: { userId: user.id, status: SubscriptionStatus.ACTIVE },
+    });
+
+    await createJob(user.id, validRequest({ candles: 100 }));
+    await createJob(user.id, validRequest({ candles: 100 }));
+
+    await expect(
+      createJob(user.id, validRequest({ candles: 100 })),
+    ).rejects.toMatchObject({
+      response: { code: 'QUOTA_EXCEEDED' },
+    });
+    expect((await metering.getUsage(user.id)).monthly.used).toBe(2);
+
+    const renewed = await prisma.$transaction((tx) =>
+      subscriptions.activatePaidPlanInTransaction(tx, user.id, plan.id, 30),
+    );
+
+    expect(renewed.id).toBe(before.id);
+    expect(renewed.currentPeriodStart.getTime()).toBe(
+      before.currentPeriodEnd.getTime(),
+    );
+    expect(renewed.currentPeriodEnd.getTime()).toBe(
+      before.currentPeriodEnd.getTime() + 30 * DAY_IN_MS,
+    );
+
+    const afterRenewal = await metering.getUsage(user.id);
+    expect(afterRenewal.monthly.used).toBe(0);
+    expect(afterRenewal.periodStart.getTime()).toBe(
+      before.currentPeriodEnd.getTime(),
+    );
+
+    const job = await createJob(user.id, validRequest({ candles: 100 }));
+    const ledger = await prisma.usageLedger.findUniqueOrThrow({
+      where: { jobId: job.id },
+    });
+    expect(ledger.periodStart.getTime()).toBe(
+      before.currentPeriodEnd.getTime(),
+    );
+    expect((await metering.getUsage(user.id)).monthly.used).toBe(1);
+  });
+
+  it('GET /api/me/usage monthly.used resets after early renewal', async () => {
+    const register = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email: uniqueEmail('usage-reset'), password: PASSWORD });
+    expect(register.status).toBe(201);
+    const token = register.body.accessToken as string;
+    const userId = register.body.user.id as string;
+
+    const before = await prisma.subscription.findFirstOrThrow({
+      where: { userId, status: SubscriptionStatus.ACTIVE },
+    });
+
+    await prisma.usageLedger.createMany({
+      data: Array.from({ length: 3 }, () => ({
+        userId,
+        jobId: null,
+        candles: 100,
+        costUnits: 1,
+        periodStart: before.currentPeriodStart,
+      })),
+    });
+
+    const used = await getUsage(token);
+    expect(used.status).toBe(200);
+    expect(used.body.monthly.used).toBe(3);
+
+    await prisma.$transaction((tx) =>
+      subscriptions.activatePaidPlanInTransaction(tx, userId, 'free', 30),
+    );
+
+    const reset = await getUsage(token);
+    expect(reset.status).toBe(200);
+    expect(reset.body.monthly.used).toBe(0);
+    expect(new Date(reset.body.periodStart).getTime()).toBe(
+      before.currentPeriodEnd.getTime(),
+    );
+    expect(new Date(reset.body.periodEnd).getTime()).toBe(
+      before.currentPeriodEnd.getTime() + 30 * DAY_IN_MS,
+    );
+  });
+
+  it('applies the same chaining semantics to admin extension', async () => {
+    const now = new Date();
+    const plan = await createPlan('admin-extend', {
+      monthlyJobQuota: 100,
+      dailyJobQuota: 100,
+      maxConcurrentJobs: 10,
+    });
+    const user = await createUserWithPlan(
+      'admin-extend',
+      plan.id,
+      new Date(now.getTime() - 5 * DAY_IN_MS),
+    );
+    const before = await prisma.subscription.findFirstOrThrow({
+      where: { userId: user.id, status: SubscriptionStatus.ACTIVE },
+    });
+
+    await createJob(user.id, validRequest({ candles: 100 }));
+    expect((await metering.getUsage(user.id)).monthly.used).toBe(1);
+
+    const newEnd = new Date(before.currentPeriodEnd.getTime() + 30 * DAY_IN_MS);
+    const extended = await prisma.$transaction((tx) =>
+      subscriptions.extendForAdmin(tx, before.id, newEnd),
+    );
+
+    expect(extended.id).toBe(before.id);
+    expect(extended.currentPeriodStart.getTime()).toBe(
+      before.currentPeriodEnd.getTime(),
+    );
+    expect(extended.currentPeriodEnd.getTime()).toBe(newEnd.getTime());
+    expect((await metering.getUsage(user.id)).monthly.used).toBe(0);
+
+    const job = await createJob(user.id, validRequest({ candles: 100 }));
+    const ledger = await prisma.usageLedger.findUniqueOrThrow({
+      where: { jobId: job.id },
+    });
+    expect(ledger.periodStart.getTime()).toBe(
+      before.currentPeriodEnd.getTime(),
+    );
+    expect((await metering.getUsage(user.id)).monthly.used).toBe(1);
+  });
+
+  it('creates a distinct new period after expiry instead of chaining', async () => {
+    const now = new Date();
+    const plan = await createPlan('after-expiry', {
+      monthlyJobQuota: 100,
+      dailyJobQuota: 100,
+      maxConcurrentJobs: 10,
+    });
+    const oldStart = new Date(now.getTime() - 40 * DAY_IN_MS);
+    const user = await createUserWithPlan('after-expiry', plan.id, oldStart);
+    const expired = await prisma.subscription.findFirstOrThrow({
+      where: { userId: user.id, status: SubscriptionStatus.ACTIVE },
+    });
+
+    await prisma.usageLedger.create({
+      data: {
+        userId: user.id,
+        jobId: null,
+        candles: 100,
+        costUnits: 1,
+        periodStart: expired.currentPeriodStart,
+      },
+    });
+
+    const renewStartedAt = Date.now();
+    const created = await prisma.$transaction((tx) =>
+      subscriptions.activatePaidPlanInTransaction(tx, user.id, plan.id, 30),
+    );
+    const renewFinishedAt = Date.now();
+
+    expect(created.id).not.toBe(expired.id);
+    expect(created.currentPeriodStart.getTime()).toBeGreaterThanOrEqual(
+      renewStartedAt,
+    );
+    expect(created.currentPeriodStart.getTime()).toBeLessThanOrEqual(
+      renewFinishedAt,
+    );
+    expect(created.currentPeriodStart.getTime()).not.toBe(
+      expired.currentPeriodEnd.getTime(),
+    );
+    expect(
+      created.currentPeriodEnd.getTime() - created.currentPeriodStart.getTime(),
+    ).toBe(30 * DAY_IN_MS);
+
+    const oldRow = await prisma.subscription.findUniqueOrThrow({
+      where: { id: expired.id },
+    });
+    expect(oldRow.status).toBe(SubscriptionStatus.EXPIRED);
+    expect((await metering.getUsage(user.id)).monthly.used).toBe(0);
   });
 });

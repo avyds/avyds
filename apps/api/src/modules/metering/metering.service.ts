@@ -117,10 +117,13 @@ export class MeteringService {
       });
     }
 
+    // Monthly usage is counted by the stored periodStart stamped at
+    // reservation time, not by createdAt: after a chained early renewal the
+    // previous period's rows keep their old periodStart and stop counting.
     const monthlyUsed = await tx.usageLedger.count({
       where: {
         userId,
-        createdAt: {
+        periodStart: {
           gte: subscription.currentPeriodStart,
           lt: subscription.currentPeriodEnd,
         },
@@ -157,6 +160,11 @@ export class MeteringService {
     };
   }
 
+  /**
+   * Stamps the ledger row with the subscription periodStart resolved by
+   * assertQuota in the same transaction, so monthly readers (which count by
+   * this column) attribute the reservation to that paid period.
+   */
   async recordUsage(
     tx: Prisma.TransactionClient,
     userId: string,
@@ -251,7 +259,7 @@ export class MeteringService {
       this.prisma.usageLedger.count({
         where: {
           userId,
-          createdAt: {
+          periodStart: {
             gte: subscription.currentPeriodStart,
             lt: subscription.currentPeriodEnd,
           },

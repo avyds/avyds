@@ -314,9 +314,14 @@ export class SubscriptionsService {
           active.currentPeriodEnd.getTime() + renewalDays * DAY_IN_MS,
         );
 
+        // Chain the new paid period onto the previous one so usage stamped
+        // with the previous periodStart no longer counts: each paid period
+        // gets a fresh monthly quota. Reservations made after this renewal
+        // are stamped with the new currentPeriodStart (the previous end).
         return tx.subscription.update({
           where: { id: active.id },
           data: {
+            currentPeriodStart: active.currentPeriodEnd,
             currentPeriodEnd: extendedEnd,
             planName: plan.name,
           },
@@ -350,7 +355,8 @@ export class SubscriptionsService {
    * Admin grant. Reuses the active row when the requested plan is already
    * active so the partial unique index (one ACTIVE row per user) is never
    * violated; otherwise the current ACTIVE row is canceled and a new one is
-   * created in the same transaction.
+   * created in the same transaction. The same-plan reuse goes through
+   * extendForAdmin, so it chains the period like a paid renewal.
    */
   async grantPlanForAdmin(
     tx: Prisma.TransactionClient,
@@ -396,7 +402,12 @@ export class SubscriptionsService {
     });
   }
 
-  /** Admin extension. Only an ACTIVE subscription may be extended. */
+  /**
+   * Admin extension. Only an ACTIVE subscription may be extended. Uses the
+   * same period-chaining semantics as a paid same-plan renewal: the new
+   * period starts at the previous currentPeriodEnd, so usage stamped with
+   * the previous periodStart stops counting against the monthly quota.
+   */
   async extendForAdmin(
     tx: Prisma.TransactionClient,
     subscriptionId: string,
@@ -407,6 +418,7 @@ export class SubscriptionsService {
       select: {
         id: true,
         status: true,
+        currentPeriodStart: true,
         currentPeriodEnd: true,
       },
     });
@@ -434,7 +446,10 @@ export class SubscriptionsService {
 
     return tx.subscription.update({
       where: { id: subscriptionId },
-      data: { currentPeriodEnd },
+      data: {
+        currentPeriodStart: subscription.currentPeriodEnd,
+        currentPeriodEnd,
+      },
       include: { plan: true },
     });
   }
