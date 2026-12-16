@@ -118,6 +118,9 @@ describe("ForecastForm", () => {
     expect(screen.getByLabelText(messages.forecastTimeframe)).toHaveValue(
       "4h",
     );
+    expect(screen.getByLabelText(messages.forecastSession)).toHaveValue(
+      "utc",
+    );
     expect(screen.getByLabelText(messages.forecastSymbol)).toHaveValue(
       "BTCUSDT",
     );
@@ -274,13 +277,47 @@ describe("ForecastForm", () => {
       market: "forex",
       symbol: "ethusdt",
       timeframe: "1d",
+      session: "utc",
       analysis: ["technical", "indicator"],
       method: ["ml"],
       candles: 300,
     });
-    expect(payload).not.toHaveProperty("session");
     expect(payload).not.toHaveProperty("futures");
     expect(payload).not.toHaveProperty("leverage");
+  });
+
+  it("sends the selected session and offers every API session", async () => {
+    const user = await renderLoadedForm();
+
+    const sessionSelect = screen.getByLabelText(messages.forecastSession);
+
+    expect(
+      Array.from(sessionSelect.querySelectorAll("option")).map(
+        (option) => option.value,
+      ),
+    ).toEqual(["utc", "new_york", "japan", "california", "england", "london"]);
+
+    await user.selectOptions(sessionSelect, "new_york");
+    expect(sessionSelect).toHaveValue("new_york");
+
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    await waitFor(() => {
+      expect(mocks.push).toHaveBeenCalledWith("/forecast/job-1");
+    });
+
+    const calls = forecastCalls();
+
+    expect(calls).toHaveLength(1);
+
+    const payload = JSON.parse(String(calls[0][1].body)) as Record<
+      string,
+      unknown
+    >;
+
+    expect(payload).toMatchObject({ session: "new_york" });
   });
 
   it("prevents double submit and exposes the busy state", async () => {

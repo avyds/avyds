@@ -25,6 +25,7 @@ import type {
   ForecastAnalysis,
   ForecastMarket,
   ForecastMethod,
+  ForecastSession,
   ForecastTimeframe,
   StrategiesResponse,
   StrategySummary,
@@ -50,10 +51,32 @@ const TIMEFRAMES: ForecastTimeframe[] = [
   "1d",
 ];
 
+const SESSIONS: ForecastSession[] = [
+  "utc",
+  "new_york",
+  "japan",
+  "california",
+  "england",
+  "london",
+];
+
+// Matches the API default (CreateForecastDto) so an untouched form sends
+// the same effective session as before this field was exposed.
+const DEFAULT_SESSION: ForecastSession = "utc";
+
 const MARKET_LABELS: Record<ForecastMarket, string> = {
   crypto: messages.forecastMarketCrypto,
   forex: messages.forecastMarketForex,
   stock: messages.forecastMarketStock,
+};
+
+const SESSION_LABELS: Record<ForecastSession, string> = {
+  utc: messages.forecastSessionUtc,
+  new_york: messages.forecastSessionNewYork,
+  japan: messages.forecastSessionJapan,
+  california: messages.forecastSessionCalifornia,
+  england: messages.forecastSessionEngland,
+  london: messages.forecastSessionLondon,
 };
 
 const ANALYSIS_OPTIONS: Array<{
@@ -77,6 +100,7 @@ const METHOD_OPTIONS: Array<{
 interface FieldErrors {
   market?: string;
   timeframe?: string;
+  session?: string;
   symbol?: string;
   analysis?: string;
   method?: string;
@@ -145,6 +169,7 @@ export function ForecastForm() {
   const [market, setMarket] = useState<ForecastMarket>("crypto");
   const [symbol, setSymbol] = useState("BTCUSDT");
   const [timeframe, setTimeframe] = useState<ForecastTimeframe>("4h");
+  const [session, setSession] = useState<ForecastSession>(DEFAULT_SESSION);
   const [analysis, setAnalysis] = useState<ForecastAnalysis[]>([
     "technical",
     "indicator",
@@ -159,8 +184,10 @@ export function ForecastForm() {
   const usageController = useRef<AbortController | null>(null);
   const marketId = useId();
   const timeframeId = useId();
+  const sessionId = useId();
   const marketErrorId = useId();
   const timeframeErrorId = useId();
+  const sessionErrorId = useId();
   const analysisErrorId = useId();
   const methodErrorId = useId();
   const strategyIdValue = useId();
@@ -274,6 +301,11 @@ export function ForecastForm() {
     clearError("timeframe");
   }
 
+  function handleSessionChange(event: ChangeEvent<HTMLSelectElement>) {
+    setSession(event.target.value as ForecastSession);
+    clearError("session");
+  }
+
   function handleModeChange(nextMode: ForecastMode) {
     setMode(nextMode);
     clearError("strategy");
@@ -355,6 +387,10 @@ export function ForecastForm() {
       nextErrors.market = messages.forecastOptionInvalid;
     }
 
+    if (!SESSIONS.includes(session)) {
+      nextErrors.session = messages.forecastOptionInvalid;
+    }
+
     if (!availableTimeframes.includes(timeframe)) {
       nextErrors.timeframe =
         mode === "strategy"
@@ -419,6 +455,7 @@ export function ForecastForm() {
       market,
       symbol: symbol.trim(),
       timeframe,
+      session,
       analysis: analysis.length > 0 ? analysis : ["technical"],
       method: method.length > 0 ? method : ["ml"],
       candles: Number(candles),
@@ -651,6 +688,35 @@ export function ForecastForm() {
                 className="text-sm font-medium text-red-700"
               >
                 {errors.timeframe}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor={sessionId} className="field-label">
+              {messages.forecastSession}
+            </label>
+            <select
+              id={sessionId}
+              name="session"
+              value={session}
+              onChange={handleSessionChange}
+              aria-invalid={errors.session ? true : undefined}
+              aria-describedby={errors.session ? sessionErrorId : undefined}
+              className={getSelectClasses(Boolean(errors.session))}
+            >
+              {SESSIONS.map((value) => (
+                <option key={value} value={value}>
+                  {SESSION_LABELS[value]}
+                </option>
+              ))}
+            </select>
+            {errors.session ? (
+              <p
+                id={sessionErrorId}
+                className="text-sm font-medium text-red-700"
+              >
+                {errors.session}
               </p>
             ) : null}
           </div>

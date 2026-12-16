@@ -132,6 +132,56 @@ describe("ForecastResultView", () => {
     expect(await screen.findByTestId("price-chart")).toBeInTheDocument();
   });
 
+  it("renders a minimal valid result with empty chart and strategy arrays absent", async () => {
+    const minimalResult: ForecastResult = {
+      ...doneResult,
+      chart: {},
+      strategy: {
+        id: "minimal_strategy",
+        name: "Minimal Strategy",
+        family: "test",
+        status: "READY",
+        actionability: "OBSERVATION",
+        direction: "LONG",
+        setupState: "VALIDATED",
+      },
+    };
+
+    render(<ForecastResultView result={minimalResult} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Minimal Strategy" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(messages.forecastStrategyNoOrders),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(messages.notAvailable).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(messages.forecastStrategyNoWarnings),
+    ).toBeInTheDocument();
+    expect(await screen.findByTestId("price-chart")).toBeInTheDocument();
+  });
+
+  it("renders a result with explicit null chart and strategy blocks", async () => {
+    const nullBlocksResult: ForecastResult = {
+      ...doneResult,
+      chart: null,
+      strategy: null,
+    };
+
+    render(<ForecastResultView result={nullBlocksResult} />);
+
+    expect(
+      screen.getByRole("heading", { name: messages.forecastPriceTitle }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(messages.forecastStrategyCardTitle),
+    ).not.toBeInTheDocument();
+    expect(await screen.findByTestId("price-chart")).toBeInTheDocument();
+  });
+
   it("shows an unknown warning code as-is", () => {
     render(
       <ForecastResultView

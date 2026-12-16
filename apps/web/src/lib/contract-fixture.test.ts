@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../../contracts/v1/fixtures/forecast-result.valid.json";
 import type {
+  ChartFibonacci,
+  ChartOverlay,
+  ChartPattern,
   ForecastAnalysis,
   ForecastMarket,
   ForecastMethod,
   ForecastOperation,
   ForecastResult,
   ForecastSession,
+  ForecastStrategyInfo,
   ForecastTimeframe,
   ForecastWarningCode,
   ModelDirection,
@@ -53,6 +57,83 @@ type NoExtraKeysObject<Actual extends object, Expected> =
 // Typecheck fails if the contract fixture and ForecastResult drift apart.
 const typedFixture = fixture satisfies JsonShape<ForecastResult> &
   NoExtraKeys<typeof fixture, ForecastResult>;
+
+// Minimal valid shapes per contracts/v1 $defs: every field the schema does
+// not require is omitted here, so this file fails typecheck if any web type
+// becomes stricter than the schema again.
+const minimalPattern: ChartPattern = {
+  id: "pattern-1",
+  name: "Minimal pattern",
+  startTime: 1730000000,
+  endTime: 1730003600,
+};
+
+const minimalFibonacci: ChartFibonacci = {
+  anchor: {
+    startTime: 1730000000,
+    endTime: 1730003600,
+    startPrice: 99000,
+    endPrice: 101000,
+  },
+  levels: [{ ratio: 0.5, price: 100000 }],
+};
+
+const minimalStrategy: ForecastStrategyInfo = {
+  id: "minimal_strategy",
+  name: "Minimal Strategy",
+  family: "test",
+  status: "READY",
+  actionability: "OBSERVATION",
+  direction: "LONG",
+  setupState: "VALIDATED",
+};
+
+const minimalOverlay: ChartOverlay = {
+  priceLines: [{ price: 100000, title: "Entry" }],
+  zones: [
+    {
+      startTime: 1730000000,
+      endTime: 1730003600,
+      low: 99000,
+      high: 101000,
+      label: "Zone",
+    },
+  ],
+  segments: [
+    {
+      startTime: 1730000000,
+      startPrice: 100000,
+      endTime: 1730003600,
+      endPrice: 101000,
+    },
+  ],
+  markers: [{ time: 1730000000 }],
+  lines: [{ id: "line-1", label: "Line", points: [] }],
+  patterns: [minimalPattern],
+  fibonacci: minimalFibonacci,
+  orderBlock: {
+    startTime: 1730000000,
+    endTime: 1730003600,
+    low: 99000,
+    high: 101000,
+    label: "Order block",
+  },
+  prediction: { time: 1730007200, price: 102000, label: "Prediction" },
+  candleHighlights: [{ time: 1730000000 }],
+};
+
+const minimalResult: ForecastResult = {
+  ...(fixture as unknown as ForecastResult),
+  chart: {},
+  strategy: minimalStrategy,
+};
+
+const nullBlocksResult: ForecastResult = {
+  ...(fixture as unknown as ForecastResult),
+  chart: null,
+  strategy: null,
+  llm: null,
+};
 
 const MARKETS: readonly ForecastMarket[] = ["crypto", "forex", "stock"];
 const TIMEFRAMES: readonly ForecastTimeframe[] = [
@@ -133,5 +214,35 @@ describe("forecast result contract fixture", () => {
     for (const warning of typedFixture.warnings) {
       expect(WARNING_CODES).toContain(warning.code);
     }
+  });
+
+  it("accepts a minimal valid result with no chart or strategy arrays", () => {
+    expect(minimalResult.chart).toEqual({});
+    expect(minimalResult.chart?.priceLines).toBeUndefined();
+    expect(minimalResult.chart?.patterns).toBeUndefined();
+    expect(minimalResult.strategy).toBe(minimalStrategy);
+    expect(minimalResult.strategy?.entryOrders).toBeUndefined();
+    expect(minimalResult.strategy?.reasons).toBeUndefined();
+    expect(minimalResult.strategy?.warnings).toBeUndefined();
+  });
+
+  it("accepts minimal chart and strategy nested objects", () => {
+    expect(minimalOverlay.levels).toBeUndefined();
+    expect(minimalOverlay.channel).toBeUndefined();
+    expect(minimalPattern.direction).toBeUndefined();
+    expect(minimalPattern.keyPoints).toBeUndefined();
+    expect(minimalPattern.boundaryLines).toBeUndefined();
+    expect(minimalFibonacci.direction).toBeUndefined();
+    expect(minimalFibonacci.goldenZone).toBeUndefined();
+    expect(minimalOverlay.priceLines?.[0].tone).toBeUndefined();
+    expect(minimalOverlay.markers?.[0].position).toBeUndefined();
+    expect(minimalOverlay.zones?.[0].opacity).toBeUndefined();
+    expect(minimalOverlay.prediction?.direction).toBeUndefined();
+  });
+
+  it("accepts explicit null chart, strategy, and llm blocks", () => {
+    expect(nullBlocksResult.chart).toBeNull();
+    expect(nullBlocksResult.strategy).toBeNull();
+    expect(nullBlocksResult.llm).toBeNull();
   });
 });

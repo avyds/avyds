@@ -87,7 +87,7 @@ function sanitizeVisibility(value: unknown): LayerVisibility {
   return next;
 }
 
-function lineStyle(style: string): LineStyle {
+function lineStyle(style: string | undefined): LineStyle {
   if (style === "dashed") {
     return LineStyle.Dashed;
   }
@@ -157,9 +157,10 @@ class ZonePrimitive implements ISeriesPrimitive<Time> {
                 const width = Math.max(1, Math.abs(x2 - x1));
                 const top = Math.min(yHigh, yLow);
                 const height = Math.max(1, Math.abs(yLow - yHigh));
-                const color = TONE_COLORS[zone.tone] ?? TONE_COLORS.neutral;
+                const color =
+                  TONE_COLORS[zone.tone ?? "neutral"] ?? TONE_COLORS.neutral;
                 const alpha = Math.round(
-                  Math.max(0, Math.min(1, zone.opacity)) * 255,
+                  Math.max(0, Math.min(1, zone.opacity ?? 0.12)) * 255,
                 )
                   .toString(16)
                   .padStart(2, "0");
@@ -211,19 +212,21 @@ interface SeriesRefs {
 }
 
 function overlayLineColor(line: ChartLine): string {
-  return TONE_COLORS[line.tone] ?? TONE_COLORS.level;
+  return TONE_COLORS[line.tone ?? "level"] ?? TONE_COLORS.level;
 }
 
-function mapMarkers(overlay: ChartOverlay | undefined): SeriesMarker<Time>[] {
+function mapMarkers(
+  overlay: ChartOverlay | null | undefined,
+): SeriesMarker<Time>[] {
   if (!overlay) {
     return [];
   }
 
-  return overlay.markers.slice(0, 60).map((marker) => ({
+  return (overlay.markers ?? []).slice(0, 60).map((marker) => ({
     time: marker.time as Time,
-    position: marker.position,
-    shape: marker.shape,
-    color: TONE_COLORS[marker.tone] ?? TONE_COLORS.neutral,
+    position: marker.position ?? "aboveBar",
+    shape: marker.shape ?? "circle",
+    color: TONE_COLORS[marker.tone ?? "neutral"] ?? TONE_COLORS.neutral,
     text: marker.text || undefined,
     size: 1,
   }));
@@ -314,11 +317,11 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     };
 
     if (overlay) {
-      for (const line of overlay.priceLines.slice(0, 20)) {
+      for (const line of (overlay.priceLines ?? []).slice(0, 20)) {
         add(
           line.price,
           line.title,
-          TONE_COLORS[line.tone] ?? TONE_COLORS.level,
+          TONE_COLORS[line.tone ?? "level"] ?? TONE_COLORS.level,
           lineStyle(line.style),
         );
       }
@@ -392,7 +395,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
       add(line.title, line.color);
     }
     for (const zone of overlay?.zones ?? []) {
-      add(zone.label, TONE_COLORS[zone.tone] ?? TONE_COLORS.neutral);
+      add(zone.label, TONE_COLORS[zone.tone ?? "neutral"] ?? TONE_COLORS.neutral);
     }
     for (const pattern of overlay?.patterns ?? []) {
       add(pattern.name, TONE_COLORS.bearish);
@@ -741,11 +744,11 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     };
 
     if (overlay) {
-      for (const line of overlay.priceLines.slice(0, 20)) {
+      for (const line of (overlay.priceLines ?? []).slice(0, 20)) {
         addPriceLine(
           line.price,
           line.title,
-          TONE_COLORS[line.tone] ?? TONE_COLORS.level,
+          TONE_COLORS[line.tone ?? "level"] ?? TONE_COLORS.level,
           lineStyle(line.style),
           refs.strategyPriceLines,
         );
@@ -802,7 +805,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
         lastValueVisible: false,
       });
       series.setData(
-        line.points.map((point) => ({
+        (line.points ?? []).map((point) => ({
           time: point.time as UTCTimestamp,
           value: point.value,
         })),
@@ -812,7 +815,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
 
     for (const segment of overlay?.segments ?? []) {
       const series = chart.addSeries(LineSeries, {
-        color: TONE_COLORS[segment.tone] ?? TONE_COLORS.level,
+        color: TONE_COLORS[segment.tone ?? "level"] ?? TONE_COLORS.level,
         lineWidth: 2,
         lineStyle: lineStyle(segment.style),
         title: segment.label || "segment",
@@ -833,7 +836,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     }
 
     for (const pattern of overlay?.patterns ?? []) {
-      for (const boundary of pattern.boundaryLines) {
+      for (const boundary of pattern.boundaryLines ?? []) {
         const series = chart.addSeries(LineSeries, {
           color: "#be123c",
           lineWidth: 1,
@@ -921,7 +924,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     }
 
     if (overlay?.fibonacci) {
-      for (const level of overlay.fibonacci.levels) {
+      for (const level of overlay.fibonacci.levels ?? []) {
         addPriceLine(
           level.price,
           `Fib ${(level.ratio * 100).toFixed(1)}%`,
