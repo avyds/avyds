@@ -16,6 +16,10 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
     return null;
   }
 
+  const entryOrders = strategy.entryOrders ?? [];
+  const reasons = strategy.reasons ?? [];
+  const strategyWarnings = strategy.warnings ?? [];
+
   return (
     <section
       aria-labelledby="forecast-strategy-title"
@@ -63,7 +67,7 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
           <h3 className="text-sm font-bold text-ink">
             {messages.forecastStrategyEntryOrders}
           </h3>
-          {strategy.entryOrders.length === 0 ? (
+          {entryOrders.length === 0 ? (
             <p className="mt-2 text-sm text-muted">
               {messages.forecastStrategyNoOrders}
             </p>
@@ -84,7 +88,7 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/70">
-                  {strategy.entryOrders.map((order, index) => (
+                  {entryOrders.map((order, index) => (
                     <tr key={`${order.price}-${index}`}>
                       <td dir="ltr" className="px-3 py-2 text-left font-mono text-xs">
                         {order.price}
@@ -97,7 +101,8 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
               </table>
             </div>
           )}
-          {strategy.direction !== "NO TRADE" && result.signal.takeProfits.length === 0 ? (
+          {strategy.direction !== "NO TRADE" &&
+          (result.signal.takeProfits ?? []).length === 0 ? (
             <p className="mt-2 text-xs text-muted">
               {messages.forecastStrategyDeferredTarget}
             </p>
@@ -108,11 +113,11 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
           <h3 className="text-sm font-bold text-ink">
             {messages.forecastStrategyReasons}
           </h3>
-          {strategy.reasons.length === 0 ? (
+          {reasons.length === 0 ? (
             <p className="mt-2 text-sm text-muted">{messages.notAvailable}</p>
           ) : (
             <ul className="mt-2 space-y-1.5 text-sm text-ink-soft">
-              {strategy.reasons.map((reason, index) => (
+              {reasons.map((reason, index) => (
                 <li key={`${reason}-${index}`} className="flex gap-2">
                   <span
                     aria-hidden="true"
@@ -126,13 +131,13 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
           <h3 className="mt-4 text-sm font-bold text-ink">
             {messages.forecastStrategyWarnings}
           </h3>
-          {strategy.warnings.length === 0 ? (
+          {strategyWarnings.length === 0 ? (
             <p className="mt-2 text-sm text-muted">
               {messages.forecastStrategyNoWarnings}
             </p>
           ) : (
             <ul className="mt-2 space-y-1.5 text-sm text-amber-800">
-              {strategy.warnings.map((warning, index) => (
+              {strategyWarnings.map((warning, index) => (
                 <li key={`${warning}-${index}`}>{warning}</li>
               ))}
             </ul>

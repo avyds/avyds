@@ -55,11 +55,13 @@ function isValidCandle(candle: ForecastCandle): boolean {
   );
 }
 
-export function mapCandles(candles: ForecastCandle[]): ChartCandlePoint[] {
+export function mapCandles(
+  candles: ForecastCandle[] | undefined | null,
+): ChartCandlePoint[] {
   const byTime = new Map<number, ChartCandlePoint>();
 
-  for (const candle of candles) {
-    if (!isValidCandle(candle)) {
+  for (const candle of candles ?? []) {
+    if (!candle || !isValidCandle(candle)) {
       continue;
     }
 
@@ -77,12 +79,12 @@ export function mapCandles(candles: ForecastCandle[]): ChartCandlePoint[] {
 }
 
 export function mapIndicator(
-  points: ForecastIndicatorPoint[],
+  points: ForecastIndicatorPoint[] | undefined | null,
 ): ChartLinePoint[] {
   const byTime = new Map<number, ChartLinePoint>();
 
-  for (const point of points) {
-    if (!isValidTime(point.time) || !isValidNumber(point.value)) {
+  for (const point of points ?? []) {
+    if (!point || !isValidTime(point.time) || !isValidNumber(point.value)) {
       continue;
     }
 
@@ -97,15 +99,15 @@ export function mapIndicator(
 
 export function mapPriceChartData(series: ForecastSeries): PriceChartData {
   return {
-    candles: mapCandles(series.candles),
-    ema12: mapIndicator(series.indicators.ema12),
-    ema26: mapIndicator(series.indicators.ema26),
-    bbUpper: mapIndicator(series.indicators.bbUpper),
-    bbLower: mapIndicator(series.indicators.bbLower),
-    rsi14: mapIndicator(series.indicators.rsi14 ?? []),
-    macd: mapIndicator(series.indicators.macd ?? []),
-    macdSignal: mapIndicator(series.indicators.macdSignal ?? []),
-    macdHistogram: mapIndicator(series.indicators.macdHistogram ?? []),
-    vwap: mapIndicator(series.indicators.vwap ?? []),
+    candles: mapCandles(series?.candles),
+    ema12: mapIndicator(series?.indicators?.ema12),
+    ema26: mapIndicator(series?.indicators?.ema26),
+    bbUpper: mapIndicator(series?.indicators?.bbUpper),
+    bbLower: mapIndicator(series?.indicators?.bbLower),
+    rsi14: mapIndicator(series?.indicators?.rsi14),
+    macd: mapIndicator(series?.indicators?.macd),
+    macdSignal: mapIndicator(series?.indicators?.macdSignal),
+    macdHistogram: mapIndicator(series?.indicators?.macdHistogram),
+    vwap: mapIndicator(series?.indicators?.vwap),
   };
 }

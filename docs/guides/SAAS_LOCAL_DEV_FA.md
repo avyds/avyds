@@ -374,7 +374,7 @@ make test-web
 
 `next build` با `output: "standalone"` اجرا می‌شود. در production هیچ rewrite فعال نیست؛ nginx مسیر `/` را به web و `/api` را به API هدایت می‌کند. Docker در T50 و nginx/SSL در T51 اضافه شدند (بخش ۲۲).
 
-تست `apps/web/src/lib/contract-fixture.test.ts` fixture واقعی `contracts/v1/fixtures/forecast-result.valid.json` را با typeهای `ForecastResult` هم‌راستا نگه می‌دارد. این تست از `satisfies` روی شکل widened‌شده JSON استفاده می‌کند تا تغییر نام یا حذف فیلد required در `ForecastResult` باعث شکست `typecheck` شود؛ علاوه بر آن enumهای کلیدی fixture را در runtime بررسی می‌کند.
+تست `apps/web/src/lib/contract-fixture.test.ts` fixture واقعی `contracts/v1/fixtures/forecast-result.valid.json` را با typeهای `ForecastResult` هم‌راستا نگه می‌دارد. این تست از `satisfies` روی شکل widened‌شده JSON استفاده می‌کند تا تغییر نام یا حذف فیلد required در `ForecastResult` باعث شکست `typecheck` شود؛ علاوه بر آن enumهای کلیدی fixture را در runtime بررسی می‌کند. همین تست یک نتیجه‌ی حداقلِ معتبر (بدون آرایه‌های `chart`/`strategy` و با بلوک‌های `null`) را هم در سطح تایپ پوشش می‌دهد و رندر آن در تست‌های `forecast-result-view` و `chart-data` بررسی می‌شود.
 
 قواعد session:
 
@@ -387,7 +387,7 @@ make test-web
 
 داشبورد در T42 پیاده شده است: هنگام mount مسیرهای `/me/usage` و `/forecast?limit=20` را موازی با `apiFetch` می‌خواند، مصرف daily/monthly/concurrent و jobهای اخیر را نشان می‌دهد و برای jobهای `QUEUED`/`RUNNING` هر ۳ ثانیه هر دو endpoint را دوباره می‌گیرد. polling با `setTimeout` بازگشتی است، با `AbortController` در unmount متوقف می‌شود و پس از terminal شدن همه jobها یا خطای refresh دیگر ادامه پیدا نمی‌کند. حالت‌های loading، empty، خطای فارسی و «تلاش دوباره» پوشش داده شده‌اند.
 
-فرم ساخت پیش‌بینی در `/forecast/new` (T43) پیاده شده است؛ `maxCandles` از `/api/me/usage` خوانده و در فرم اعمال می‌شود و پس از `POST /api/forecast` با پاسخ موفق به `/forecast/:jobId` هدایت می‌شود.
+فرم ساخت پیش‌بینی در `/forecast/new` (T43) پیاده شده است؛ `maxCandles` از `/api/me/usage` خوانده و در فرم اعمال می‌شود و پس از `POST /api/forecast` با پاسخ موفق به `/forecast/:jobId` هدایت می‌شود. سلکت «سشن بازار» (`utc`/`new_york`/`japan`/`california`/`england`/`london`) با پیش‌فرض `utc` — همان پیش‌فرض API — مقدار `session` را در بدنه‌ی `POST /api/forecast` می‌فرستد؛ اگر کاربر آن را تغییر ندهد، سشن مؤثر همان `utc` قبلی است.
 
 صفحه نتیجه `/forecast/[jobId]` در T44 پیاده شده است. این صفحه `GET /api/forecast/:jobId` را با `apiFetch` می‌خواند و برای jobهای `QUEUED`/`RUNNING` با `setTimeout` بازگشتی polling می‌کند. تأخیرها به ترتیب `1500 → 2250 → 3375 → 5000ms` هستند و بعد از آن روی سقف `5000ms` ثابت می‌مانند. سقف انتظار کلاینت `960` ثانیه است (پیش‌فرض ۹۰۰ ثانیه‌ی `FORECAST_JOB_TIMEOUT_SECONDS` + ۶۰ ثانیه margin)؛ در این سقف وضعیت timeout/still-running مستقل از پاسخ درخواست ثبت می‌شود و اگر درخواستی در جریان نباشد یک درخواست نهایی هم انجام می‌شود. اگر job هنوز `QUEUED`/`RUNNING` باشد پیام غیرمخرب «هنوز در حال پردازش است» با «تلاش دوباره» نمایش داده می‌شود. خطاهای گذرا (`NETWORK_ERROR`، `REQUEST_TIMEOUT`، `429` و `5xx`) تا ۵ بار متوالی با همان backoff دوباره تلاش می‌شوند و بعد از آن خطای بارگذاری با «تلاش دوباره» می‌آید؛ polling با `DONE`/`FAILED`/`EXPIRED`، خطای `404`، خطاهای غیرگذرا، پنج خطای گذرای متوالی یا رسیدن به سقف انتظار متوقف می‌شود. در unmount تایمرها پاک و request جاری abort می‌شود و fetch جدید تا پایان fetch قبلی شروع نمی‌شود. `durationMs` نتیجه هم از سمت worker شامل زمان دریافت داده و محاسبه است.
 

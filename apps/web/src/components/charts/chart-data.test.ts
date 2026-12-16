@@ -161,6 +161,30 @@ describe("chart-data", () => {
     expect(mapped.vwap).toHaveLength(1);
   });
 
+  it("returns empty arrays when input arrays are absent", () => {
+    expect(mapCandles(undefined)).toEqual([]);
+    expect(mapCandles(null)).toEqual([]);
+    expect(mapIndicator(undefined)).toEqual([]);
+    expect(mapIndicator(null)).toEqual([]);
+
+    const mapped = mapPriceChartData(
+      makeSeries({ candles: undefined, indicators: undefined }),
+    );
+
+    expect(mapped).toEqual({
+      candles: [],
+      ema12: [],
+      ema26: [],
+      bbUpper: [],
+      bbLower: [],
+      rsi14: [],
+      macd: [],
+      macdSignal: [],
+      macdHistogram: [],
+      vwap: [],
+    });
+  });
+
   it("rejects non-positive and non-integer timestamps", () => {
     const mapped = mapCandles([
       makeCandle({ time: 0 }),

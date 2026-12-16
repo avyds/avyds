@@ -29,7 +29,7 @@ const PriceChart = dynamic(
 );
 
 export function ForecastResultView({ result }: { result: ForecastResult }) {
-  const hasCandles = result.series.candles.length > 0;
+  const hasCandles = (result.series.candles ?? []).length > 0;
 
   return (
     <div className="space-y-6">

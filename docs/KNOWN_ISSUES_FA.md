@@ -114,13 +114,15 @@ audit در بخش DLQ راهنمای عملیات آمده است.
 افزودنش نیازمند تست روی فرانت و مسیر E2E است. (Swagger در صورت فعال‌بودن عمداً عمومی است؛
 در production روشن نماند — پیش‌فرض `ENABLE_SWAGGER=false` درست است.)
 
-### ۱۴. تایپ‌های وب سخت‌گیرانه‌تر از اسکیما
+### ۱۴. تایپ‌های وب سخت‌گیرانه‌تر از اسکیما — رفع شد (#25)
 
 در `apps/web/src/lib/contracts.ts` بخشی از فیلدهای chart/strategy که در اسکیما optional
-هستند required تعریف شده‌اند؛ payload حداقلِ معتبر سمت worker از نظر تایپ وب ناسازگار است.
-همسانی optional بودن با اسکیما لازم است (تست فعلی فقط fixture غنی را چک می‌کند).
-همچنین فرم وب فیلد `session` را نمی‌فرستد (همیشه `utc` از پیش‌فرض API)؛ تایپ
-`CreateForecastRequest.session` در این ممیزی اضافه شد ولی UI هنوز آن را exposed نمی‌کند.
+بودند required تعریف شده بودند؛ payload حداقلِ معتبر سمت worker از نظر تایپ وب ناسازگار بود.
+اکنون optional بودن تایپ‌های `forecast-result` (از جمله همه‌ی فیلدهای `ChartOverlay` و
+`strategy`/`chart` برابر `null`) دقیقاً با `contracts/v1/forecast-result.schema.json` هم‌تراز
+است، رندررهای chart/strategy در برابر آرایه/فیلد غایب گارد دارند و فرم وب سلکت `session` را
+با پیش‌فرض `utc` (پیش‌فرض API) نمایش و ارسال می‌کند. payload حداقلِ معتبر در تست‌های
+`contract-fixture.test.ts`، `chart-data.test.ts` و `forecast-result-view.test.tsx` پوشش داده می‌شود.
 
 ### ۱۵. سختی‌گیری ناهمگون ایمیج‌ها
 
