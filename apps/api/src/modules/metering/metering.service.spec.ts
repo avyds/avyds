@@ -319,6 +319,29 @@ describe('MeteringService', () => {
       });
     });
 
+    it('counts monthly usage by the stored periodStart window, not createdAt', async () => {
+      tx.usageLedger.count.mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+      tx.job.count.mockResolvedValueOnce(1);
+
+      await service.assertQuota(tx as never, USER_ID, validRequest());
+
+      expect(tx.usageLedger.count).toHaveBeenCalledTimes(2);
+      // Daily stays on createdAt...
+      expect(tx.usageLedger.count.mock.calls[0][0]).toMatchObject({
+        where: { userId: USER_ID, createdAt: { gte: expect.any(Date) } },
+      });
+      // ...while monthly uses the periodStart stamped at reservation time.
+      expect(tx.usageLedger.count.mock.calls[1][0]).toEqual({
+        where: {
+          userId: USER_ID,
+          periodStart: {
+            gte: subscription.currentPeriodStart,
+            lt: subscription.currentPeriodEnd,
+          },
+        },
+      });
+    });
+
     it('returns the resolved plan, subscription, and period when within quota', async () => {
       tx.usageLedger.count.mockResolvedValueOnce(1).mockResolvedValueOnce(2);
       tx.job.count.mockResolvedValueOnce(1);
@@ -392,6 +415,29 @@ describe('MeteringService', () => {
       expect(usage.daily.resetsAt.getUTCSeconds()).toBe(0);
       expect(usage.daily.resetsAt.getUTCMilliseconds()).toBe(0);
       expect(usage.daily.resetsAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('counts monthly usage by the stored periodStart window for /me/usage', async () => {
+      prisma.usageLedger.count
+        .mockResolvedValueOnce(2)
+        .mockResolvedValueOnce(3);
+      prisma.job.count.mockResolvedValueOnce(1);
+
+      await service.getUsage(USER_ID);
+
+      expect(prisma.usageLedger.count).toHaveBeenCalledTimes(2);
+      expect(prisma.usageLedger.count.mock.calls[0][0]).toMatchObject({
+        where: { userId: USER_ID, createdAt: { gte: expect.any(Date) } },
+      });
+      expect(prisma.usageLedger.count.mock.calls[1][0]).toEqual({
+        where: {
+          userId: USER_ID,
+          periodStart: {
+            gte: subscription.currentPeriodStart,
+            lt: subscription.currentPeriodEnd,
+          },
+        },
+      });
     });
   });
 });

@@ -199,7 +199,7 @@ curl -k -H "Authorization: Bearer $ACCESS_TOKEN" https://localhost/api/me/usage
 curl -k https://localhost/api/plans
 ```
 
-پاسخ usage شامل `planId`، `periodStart`/`periodEnd`، `daily` (با `resetsAt`)، `monthly`، `concurrent` و `maxCandles` است. مرزها UTC هستند. در پاسخ `GET /api/plans` قیمت پلن‌ها با فیلد `priceToman` و `currency: "IRT"` (تومان) برمی‌گردد.
+پاسخ usage شامل `planId`، `periodStart`/`periodEnd`، `daily` (با `resetsAt`)، `monthly`، `concurrent` و `maxCandles` است. مرزها UTC هستند. `monthly.used` بر اساس ستون ذخیره‌شده `periodStart` ردیف‌های `usage_ledger` در بازه دوره جاری شمرده می‌شود (نه `createdAt`)؛ در تمدید زودهنگام همان پلن، دوره زنجیره می‌شود (`currentPeriodStart` قبلیِ پایان دوره) و مصرف دوره قبل ریست می‌شود. سقف `daily` همچنان با `createdAt` روز UTC است. در پاسخ `GET /api/plans` قیمت پلن‌ها با فیلد `priceToman` و `currency: "IRT"` (تومان) برمی‌گردد.
 
 `POST /api/subscriptions` با body `{"planId":"free"}` پلن رایگان را فعال/تأیید می‌کند و `POST /payments/checkout` خرید پلن پرداختی را شروع می‌کند؛ هر دو فقط با Bearer JWT کار می‌کنند و `X-API-Key` برای آن‌ها `403 FORBIDDEN` می‌گیرد (فعال‌سازی اشتباه می‌تواند اشتراک پرداختی فعال را لغو کند). پلن پرداختی وقتی `BILLING_MODE=disabled` است با `501` و کد `PAYMENT_PROVIDER_NOT_CONFIGURED` رد می‌شود. برای خرید پلن پرداختی در حالت `BILLING_MODE=zarinpal`:
 
