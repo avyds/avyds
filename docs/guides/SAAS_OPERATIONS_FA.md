@@ -734,9 +734,12 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'r
 docker inspect signalo-worker-1 --format 'read_only={{.HostConfig.ReadonlyRootfs}} tmpfs={{json .HostConfig.Tmpfs}} security={{json .HostConfig.SecurityOpt}}'
 
 # headerهای بیرونی و CORS بسته
-curl -k -sSI https://localhost/ | grep -Ei 'strict-transport-security|x-content-type-options|x-frame-options|referrer-policy|permissions-policy|^server:'
+curl -k -sSI https://localhost/ | grep -Ei 'strict-transport-security|x-content-type-options|x-frame-options|referrer-policy|permissions-policy|content-security-policy|^server:'
 curl -k -sSI https://localhost/api/health | grep -Ei 'cache-control|content-security-policy|x-powered-by'
 curl -k -sS -D - -o /dev/null -H 'Origin: https://untrusted.example' https://localhost/api/health | grep -i access-control || echo 'CORS closed'
+# CSP وب باید روی HTML باشد و CSP API جدا بماند؛ برای هر کدام دقیقاً یک هدر انتظار می‌رود
+for p in / /login /dashboard /blog; do printf '%s: ' "$p"; curl -k -sSI "https://localhost$p" | grep -ci '^content-security-policy:'; done
+printf '/api/health: '; curl -k -sSI https://localhost/api/health | grep -ci '^content-security-policy:'
 
 # cookie فقط از مسیر register/login؛ مقدار آن را چاپ نکنید
 curl -k -sS -o /dev/null -D - -H 'Content-Type: application/json' \
@@ -744,7 +747,50 @@ curl -k -sS -o /dev/null -D - -H 'Content-Type: application/json' \
   https://localhost/api/auth/register | grep -i '^set-cookie:' | sed -E 's/(signalo_refresh=)[^;]+/\1<redacted>/'
 ```
 
-انتظار: `uid` غیر صفر، `read_only=true` برای worker، سقف منابع و `cap_drop=ALL` روی همه‌ی سرویس‌های long-running با `capadd` فقط به‌اندازه‌ی جدول بخش ۲۱ و `maxmemory` عددی روی Redis، فقط nginx با `80/443`، HSTS/nosniff/DENY/Referrer/Permissions روی HTTPS، `cache-control: no-store` روی API، نبود `x-powered-by` و `access-control-allow-origin`، و cookie با `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. در محیط production سرویس API باید `NODE_ENV=production` داشته باشد؛ Compose این مقدار را صریح ست می‌کند.
+انتظار: `uid` غیر صفر، `read_only=true` برای worker، سقف منابع و `cap_drop=ALL` روی همه‌ی سرویس‌های long-running با `capadd` فقط به‌اندازه‌ی جدول بخش ۲۱ و `maxmemory` عددی روی Redis، فقط nginx با `80/443`، HSTS/nosniff/DENY/Referrer/Permissions و CSP روی HTTPS، `cache-control: no-store` روی API، نبود `x-powered-by` و `access-control-allow-origin`، و cookie با `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. در محیط production سرویس API باید `NODE_ENV=production` داشته باشد؛ Compose این مقدار را صریح ست می‌کند.
+
+### CSP وب و API (issue #36)
+
+سه لبه‌ی nginx همین سیاست را برای HTML وب می‌فرستند و باید هم‌زمان به‌روزرسانی شوند:
+
+- `infra/nginx/conf.d/default.conf` (استک Compose)
+- `infra/nginx/host/signalo.avyd.ir.conf` (vhost سیستم‌nginx در staging)
+- `infra/nginx/conf.d/e2e.conf` (استک disposable پلی‌رایت)
+
+مقدار در `map $uri $web_csp` تعریف شده است: برای `/api/` رشته‌ی خالی است تا `add_header`
+هدر را اضافه نکند و پاسخ API فقط CSP خودش را از helmet داشته باشد (دو CSP هم‌زمان
+intersection می‌شوند و می‌توانند Swagger UI یا صفحه‌ی خطای API را بشکنند). برای HTML وب:
+
+| directive | مقدار | دلیل (بررسی‌شده در `apps/web`) |
+|---|---|---|
+| `default-src` | `'self'` | پیش‌فرض بسته برای هر مقصد تعریف‌نشده |
+| `script-src` | `'self' 'unsafe-inline'` | Next App Router داده‌ی RSC و bootstrap را در `<script>` inline می‌نویسد؛ CSP مبتنی بر nonce نیازمند middleware در خود وب است. `'unsafe-eval'` عمداً نیست: پشت لبه فقط build تولیدی standalone سرو می‌شود (`next dev` از nginx پروکسی نمی‌شود) |
+| `style-src` | `'self' 'unsafe-inline'` | استایل Tailwind از همان origin؛ style attributeهای React (نوار پیشرفت، legend چارت، `global-error`) |
+| `img-src` | `'self' data: https:` | تصاویر/آیکون‌های محلی، پس‌زمینه‌ی SVG به‌صورت `data:` در `globals.css`، و کاور بلاگ که ادمین URL خارجی دلخواه وارد می‌کند |
+| `font-src` | `'self'` | Vazirmatn از `@fontsource-variable/vazirmatn` و از همان origin سرو می‌شود |
+| `connect-src` | `'self'` | فقط fetchهای same-origin به `/api/`؛ web در build تولیدی WebSocket باز نمی‌کند (HMR فقط در dev) |
+| `object-src` | `'none'` | هیچ plugin/embedی استفاده نمی‌شود |
+| `base-uri` | `'self'` | جلوگیری از تزریق `<base>` |
+| `form-action` | `'self'` | فرم‌ها same-origin هستند؛ ریدایرکت درگاه پرداخت با `window.location` است نه submit فرم |
+| `frame-ancestors` | `'none'` | هم‌راستا با `X-Frame-Options: DENY` |
+
+نکته‌های rollout:
+
+- سیاست مستقیماً enforcing است (نه Report-Only) چون کل مجموعه‌ی Playwright با آن سبز شد:
+  ۱۸ تست شامل چارت‌ها و fontها، بدون هیچ خطای CSP در console. fixture خودکار
+  `apps/web/e2e/fixtures.ts` هر تست e2e را روی هر خطای console مرتبط با CSP fail می‌کند و
+  `apps/web/e2e/csp.spec.ts` روی مسیرهای marketing/auth/dashboard/blog دقیقاً یک CSP
+  (و برای `/api/health` فقط CSP ‏helmet) را assert می‌کند.
+- اگر تغییر آینده‌ای سیاست را شکست، به‌جای حذف آن، در هر سه فایل نام هدر را موقتاً به
+  `Content-Security-Policy-Report-Only` (با همان مقدار) تغییر دهید، خطاها را از console
+  مرورگر/گزارش e2e جمع کنید، منبع را مجاز یا کد را اصلاح کنید و سپس دوباره enforcing کنید.
+  collector ‏`report-uri` نداریم؛ console مرورگر و خروجی Playwright منبع گزارش هستند.
+- تله‌ی `add_header`: اگر یک `location` هر `add_header` خودش را تعریف کند، همه‌ی
+  هدرهای سطح `server` برای آن location حذف می‌شوند. هدرها را در سطح server نگه دارید یا
+  مجموعه‌ی کامل را در location تکرار کنید؛ بعد از هر تغییر با curl روی همان مسیرها
+  بررسی کنید.
+- vhost میزبان و `default.conf` باید همیشه یک سیاست داشته باشند (کامنت بالای فایل‌ها هم
+  همین را می‌گوید)؛ e2e.conf همان سیاست را برای تست واقعی مرورگر اجرا می‌کند.
 
 ### Incident: لو رفتن token یا API key
 
