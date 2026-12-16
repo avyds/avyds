@@ -45,10 +45,11 @@ build: check-env
 certs:
 	./scripts/dev-certs.sh
 
-# Build the API image first so the tools-profile migrate service always has
-# signalo-api:local available. The seed is idempotent, so re-running is safe.
+# Build the API runtime image and the tools image the migrate service uses
+# (issue #30: migrate no longer runs from the slim runtime image). The seed is
+# idempotent, so re-running is safe.
 migrate: check-env
-	$(COMPOSE_CMD) build api
+	$(COMPOSE_CMD) build api migrate
 	$(COMPOSE_CMD) --profile tools run --rm migrate
 
 # Create certs, migrate/seed, then start the full stack and wait for every
@@ -214,11 +215,11 @@ test-e2e: check-env
 	printf 'E2E_ADMIN_PASSWORD=%s\nE2E_CUSTOMER_PASSWORD=%s\n' "$$E2E_ADMIN_PASSWORD" "$$E2E_CUSTOMER_PASSWORD" > "$$e2e_env_file"; \
 	echo "e2e: cleaning previous $(E2E_PROJECT) project"; \
 	down_e2e_project; \
-	echo "e2e: building api, web and worker images"; \
+	echo "e2e: building api, web, worker and migrate(tools) images"; \
 	buildkit=1; \
 	if [ "$${COMPOSE_BUILD_NETWORK:-}" = "host" ] || grep -q '^COMPOSE_BUILD_NETWORK=host' "$(ENV_FILE)"; then buildkit=0; fi; \
 	export DOCKER_BUILDKIT="$$buildkit"; \
-	e2e_compose build api web worker; \
+	e2e_compose build api web worker migrate; \
 	echo "e2e: applying migrations and seed to the disposable database"; \
 	e2e_compose --profile tools run --rm migrate; \
 	echo "e2e: starting postgres, redis, api, web, worker and nginx-e2e"; \
