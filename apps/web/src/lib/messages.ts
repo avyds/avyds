@@ -262,6 +262,8 @@ export const messages = {
   forecastStrategy: "استراتژی",
   forecastStrategyLoading: "در حال دریافت استراتژی‌ها...",
   forecastStrategyLoadError: "دریافت فهرست استراتژی‌ها ممکن نشد. دوباره تلاش کنید.",
+  forecastStrategyRetry: "تلاش دوباره",
+  forecastStrategyEmpty: "در حال حاضر استراتژی‌ای برای انتخاب در دسترس نیست.",
   forecastStrategySelect: "یک استراتژی انتخاب کنید",
   forecastStrategyTimeframeHint: (timeframes: string): string =>
     `تایم‌فریم‌های مجاز: ${timeframes}`,
