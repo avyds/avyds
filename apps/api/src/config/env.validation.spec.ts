@@ -45,6 +45,8 @@ describe('validateEnv', () => {
       FORECAST_RETRY_MAX_SECONDS: 300,
       FORECAST_RESULTS_TRIM_ENABLED: true,
       FORECAST_RESULTS_TRIM_EVERY: 100,
+      FORECAST_DLQ_MAXLEN: 10000,
+      FORECAST_DLQ_ALERT_AT: 8000,
       FORECAST_RETENTION_ENABLED: true,
       FORECAST_RETENTION_DAYS: 30,
       FORECAST_RETENTION_BATCH_SIZE: 500,
@@ -142,6 +144,8 @@ describe('validateEnv', () => {
       FORECAST_RETRY_MAX_SECONDS: 300,
       FORECAST_RESULTS_TRIM_ENABLED: true,
       FORECAST_RESULTS_TRIM_EVERY: 100,
+      FORECAST_DLQ_MAXLEN: 10000,
+      FORECAST_DLQ_ALERT_AT: 8000,
       FORECAST_RETENTION_ENABLED: true,
       FORECAST_RETENTION_DAYS: 30,
       FORECAST_RETENTION_BATCH_SIZE: 500,
@@ -594,6 +598,63 @@ describe('validateEnv', () => {
       ).toThrow(
         'FORECAST_RESULTS_TRIM_EVERY must be an integer between 1 and 10000',
       );
+    },
+  );
+
+  it('defaults the DLQ cap and derives the alert threshold from it', () => {
+    expect(validateEnv({ ...VALID_ENV })).toMatchObject({
+      FORECAST_DLQ_MAXLEN: 10000,
+      FORECAST_DLQ_ALERT_AT: 8000,
+    });
+
+    expect(
+      validateEnv({ ...VALID_ENV, FORECAST_DLQ_MAXLEN: '500' }),
+    ).toMatchObject({
+      FORECAST_DLQ_MAXLEN: 500,
+      FORECAST_DLQ_ALERT_AT: 400,
+    });
+  });
+
+  it('accepts an explicit DLQ alert threshold below the cap', () => {
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_DLQ_MAXLEN: '500',
+        FORECAST_DLQ_ALERT_AT: '450',
+      }),
+    ).toMatchObject({
+      FORECAST_DLQ_MAXLEN: 500,
+      FORECAST_DLQ_ALERT_AT: 450,
+    });
+  });
+
+  it('rejects a DLQ alert threshold above the cap', () => {
+    expect(() =>
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_DLQ_MAXLEN: '100',
+        FORECAST_DLQ_ALERT_AT: '101',
+      }),
+    ).toThrow('FORECAST_DLQ_ALERT_AT must be an integer between 1 and 100');
+  });
+
+  it.each(['0', '10000001', 'abc', '2.5'])(
+    'fails for invalid FORECAST_DLQ_MAXLEN: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, FORECAST_DLQ_MAXLEN: value }),
+      ).toThrow(
+        'FORECAST_DLQ_MAXLEN must be an integer between 1 and 10000000',
+      );
+    },
+  );
+
+  it.each(['0', '10001', 'abc', '2.5'])(
+    'fails for invalid FORECAST_DLQ_ALERT_AT: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, FORECAST_DLQ_ALERT_AT: value }),
+      ).toThrow('FORECAST_DLQ_ALERT_AT must be an integer between 1 and 10000');
     },
   );
 

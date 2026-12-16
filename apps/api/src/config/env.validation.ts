@@ -36,6 +36,8 @@ const DEFAULT_FORECAST_RETRY_BASE_SECONDS = 5;
 const DEFAULT_FORECAST_RETRY_MAX_SECONDS = 300;
 const DEFAULT_FORECAST_RESULTS_TRIM_ENABLED = true;
 const DEFAULT_FORECAST_RESULTS_TRIM_EVERY = 100;
+const DEFAULT_FORECAST_DLQ_MAXLEN = 10000;
+const FORECAST_DLQ_MAXLEN_LIMIT = 10_000_000;
 const DEFAULT_FORECAST_RETENTION_ENABLED = true;
 const DEFAULT_FORECAST_RETENTION_DAYS = 30;
 const DEFAULT_FORECAST_RETENTION_BATCH_SIZE = 500;
@@ -103,6 +105,8 @@ export interface EnvConfig {
   FORECAST_RETRY_MAX_SECONDS: number;
   FORECAST_RESULTS_TRIM_ENABLED: boolean;
   FORECAST_RESULTS_TRIM_EVERY: number;
+  FORECAST_DLQ_MAXLEN: number;
+  FORECAST_DLQ_ALERT_AT: number;
   FORECAST_RETENTION_ENABLED: boolean;
   FORECAST_RETENTION_DAYS: number;
   FORECAST_RETENTION_BATCH_SIZE: number;
@@ -726,6 +730,26 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     errors,
   );
 
+  const forecastDlqMaxlen = readBoundedInteger(
+    config,
+    'FORECAST_DLQ_MAXLEN',
+    DEFAULT_FORECAST_DLQ_MAXLEN,
+    1,
+    FORECAST_DLQ_MAXLEN_LIMIT,
+    errors,
+  );
+
+  // Empty/unset tracks 80% of the configured cap, so raising only MAXLEN can
+  // never leave the alert threshold above the cap.
+  const forecastDlqAlertAt = readBoundedInteger(
+    config,
+    'FORECAST_DLQ_ALERT_AT',
+    Math.max(1, Math.floor(forecastDlqMaxlen * 0.8)),
+    1,
+    forecastDlqMaxlen,
+    errors,
+  );
+
   const forecastRetentionEnabled = readStrictBoolean(
     config,
     'FORECAST_RETENTION_ENABLED',
@@ -907,6 +931,8 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     FORECAST_RETRY_MAX_SECONDS: forecastRetryMaxSeconds,
     FORECAST_RESULTS_TRIM_ENABLED: forecastResultsTrimEnabled,
     FORECAST_RESULTS_TRIM_EVERY: forecastResultsTrimEvery,
+    FORECAST_DLQ_MAXLEN: forecastDlqMaxlen,
+    FORECAST_DLQ_ALERT_AT: forecastDlqAlertAt,
     FORECAST_RETENTION_ENABLED: forecastRetentionEnabled,
     FORECAST_RETENTION_DAYS: forecastRetentionDays,
     FORECAST_RETENTION_BATCH_SIZE: forecastRetentionBatchSize,

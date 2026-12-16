@@ -1023,3 +1023,59 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c
 اگر بعد از فعال‌شدن پلن هم پرداخت گیرکرده ماند، backoff (حداکثر `RETRY_MAX_SECONDS`) را در نظر بگیرید و لاگ `stuck_payment reconcile failed` را با `paymentId` جست‌وجو کنید. اگر پلن عمداً غیرفعال است، این حالت تا فعال‌شدن آن طبیعی و مورد انتظار است.
 
 - در تست‌های e2e مقدار `PAYMENTS_RECONCILE_ENABLED=false` در `setup-env.ts` و `setup-auth-env.ts` تنظیم شده تا interval هنگام تست مزاحم نشود؛ sweeper در تست مستقیم با `sweepOnce()` صدا زده می‌شود. تست‌های واحد: `payments-reconciliation.sweeper.spec.ts`.
+
+## ۲۴. Retention streamهای Redis: trim امن و سقف DLQ (issue #32)
+
+`forecast:jobs` و `forecast:dlq` بدون سقف رشد می‌کردند: entryها ACK می‌شدند ولی حذف/trim نمی‌شدند و DLQ فقط اضافه می‌شد. حالا هر سه stream سیاست مشخص دارند:
+
+| stream | نویسنده | مصرف‌کننده (owner گروه) | سیاست |
+|---|---|---|---|
+| `forecast:jobs` | API (`JobPublisherService`) | worker (گروه `forecast-workers`) | trim امن بعد از ACK، سمت worker |
+| `forecast:results` | worker | API (`forecast-api`) | trim امن بعد از ACK، سمت API (T62، بدون تغییر) |
+| `forecast:dlq` | API consumer + worker | فقط ابزار replay/ops | سقف `MAXLEN ~` روی هر XADD + alert طول |
+
+### چرا trim کارها سمت worker است؟
+
+هر stream را همان سرویسی trim می‌کند که گروه مصرف‌کننده و ACKهایش را دارد. worker گروه `forecast:jobs` را می‌سازد، claim می‌کند و ACK می‌دهد؛ API فقط publish می‌کند و حتی نام گروه worker را در env ندارد. trim سمت API برای jobs نیازمند دانستن گروه سرویس دیگر و یک حلقه‌ی دوره‌ای جدا بود، در حالی که trim بعد از ACK در worker دقیقاً همان الگوی `ResultsStreamTrimmer` است.
+
+### اثبات ایمنی trim
+
+قبل از هر `XTRIM MINID` این سه شرط بررسی می‌شود (در `StreamTrimmer` پایتون و `ResultsStreamTrimmer` Nest):
+
+1. `XPENDING <stream> <group>` صفر باشد. اگر pending> 0 یا وضعیت ناشناخته باشد، هیچ trimی انجام نمی‌شود؛ یعنی هیچ entry تحویل‌شده‌ی ACK‌نشده هرگز حذف نمی‌شود.
+2. ID پیام ACK‌شده از `last-delivered-id` گروه کوچک‌تر نباشد. مقایسه عددی است (milliseconds و sequence جدا)، چون مقایسه متنی `10-0` را قبل از `9-0` می‌گذارد. ACK قدیمی‌تر می‌تواند entry جدیدتری را که consumer دیگری هنوز ACK نکرده پنهان کند، پس trim نمی‌شود.
+3. `MINID` برابر «یک ID بزرگ‌تر از ACK‌شده» است (`nextStreamId`/`_next_stream_id`)، پس خود entryی که همین حالا ACK شد هم حذف می‌شود و entryهای جدیدتر دست‌نخورده می‌مانند.
+
+خطای `XPENDING`/`XINFO`/`XTRIM` هرگز ACK را fail نمی‌کند؛ فقط event امن `stream_trim_failed` لاگ می‌شود (بدون ID، payload یا credential). با چند worker هم‌زمان، pending سایر workerها trim را عقب می‌اندازد؛ این عقب‌افتادن عمدی و امن است و بعد از خالی‌شدن pending دوباره trim انجام می‌شود.
+
+### سقف و alerting برای DLQ
+
+- هر XADD به `forecast:dlq` (هم در API و هم در worker) با `MAXLEN ~ FORECAST_DLQ_MAXLEN` انجام می‌شود. trim تقریبی O(1) است و ممکن است چند entry بیش از سقف نگه دارد (یک macro node)، ولی رشد بی‌نهایت ممکن نیست.
+- در سقف، قدیمی‌ترین entryها حذف می‌شوند. این یعنی DLQ یک buffer تشخیصی محدود است، نه آرشیو دائمی: اگر entryی ارزش بررسی دارد، قبل از رسیدن به سقف replay یا archive کنید.
+- بعد از هر نوشتن DLQ، طول با `XLEN` خوانده می‌شود: از `FORECAST_DLQ_ALERT_AT` به بعد `warn` (`dlq_near_capacity`) و در `FORECAST_DLQ_MAXLEN` به بعد `error` (`dlq_capacity_reached`). شکست خود `XLEN` فقط `dlq_length_check_failed` را لاگ می‌کند و نه XADD را fail می‌کند نه ACK را.
+- `GET /api/admin/overview` همان `queue.dlqLength` را نشان می‌دهد و هنگام خواندن، همین سطح هشدار را لاگ می‌کند؛ قرارداد API تغییر نکرده (فیلد جدیدی اضافه نشده).
+
+### envها
+
+| کلید | سرویس | پیش‌فرض | بازه | توضیح |
+|---|---|---|---|---|
+| `FORECAST_JOBS_TRIM_ENABLED` | worker | `true` | `true`/`false` | trim امن `forecast:jobs` بعد از ACK |
+| `FORECAST_JOBS_TRIM_EVERY` | worker | `100` | ۱ تا ۱۰۰۰۰ | هر چند ACK یک بار بررسی شود |
+| `FORECAST_RESULTS_TRIM_ENABLED` | API | `true` | `true`/`false` | trim امن `forecast:results` |
+| `FORECAST_RESULTS_TRIM_EVERY` | API | `100` | ۱ تا ۱۰۰۰۰ | هر چند ACK یک بار بررسی شود |
+| `FORECAST_DLQ_MAXLEN` | API + worker | `10000` | ۱ تا ۱۰۰۰۰۰۰۰ | سقف تقریبی `forecast:dlq` |
+| `FORECAST_DLQ_ALERT_AT` | API + worker | ۸۰٪ `MAXLEN` (`8000`) | ۱ تا `MAXLEN` | آستانه‌ی warn؛ خالی یعنی مشتق از سقف |
+
+`infra/.env` قدیمی که این کلیدها را ندارد با همین پیش‌فرض‌ها boot می‌شود؛ compose.yml هم همان پیش‌فرض‌ها را تکرار می‌کند. اگر فقط `FORECAST_DLQ_MAXLEN` را تغییر دهید، `FORECAST_DLQ_ALERT_AT` خالی خودش ۸۰٪ سقف جدید می‌شود. `FORECAST_JOBS_TRIM_*` فقط در allowlist سرویس worker و `FORECAST_DLQ_*` در هر دو سرویس API و worker قرار دارند (#13).
+
+### بررسی وضعیت
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:jobs forecast-workers'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:dlq'
+```
+
+- `XLEN forecast:jobs` باید حدود تعداد entryهای پردازش‌نشده/pending بماند، نه تعداد کل jobهای تاریخی.
+- اگر `XPENDING` صفر نیست و `XLEN` مدام رشد می‌کند، consumer مرده یا گیرکرده دارید؛ trim عمداً متوقف می‌ماند تا پیام گم نشود (بخش ۷ و ۸).
+- اگر لاگ `dlq_capacity_reached` دیدید، DLQ در سقف است: با `XRANGE`/ابزار replay بررسی کنید، entryهای مهم را replay یا archive کنید و در صورت نیاز `FORECAST_DLQ_MAXLEN` را (همراه با alert) بالا ببرید.

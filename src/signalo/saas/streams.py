@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -10,6 +11,7 @@ import redis
 from redis.exceptions import ResponseError
 
 DEFAULT_DLQ_STREAM = "forecast:dlq"
+MAX_STREAM_SEQUENCE = 2**64 - 1
 
 
 @dataclass(frozen=True)
@@ -119,6 +121,83 @@ def _normalize_claim_response(response: Any) -> list[StreamMessage]:
     return []
 
 
+def _parse_stream_id(value: Any) -> tuple[int, int] | None:
+    """Parse a Redis stream ID into numeric (milliseconds, sequence) parts."""
+    if value is None:
+        return None
+    parts = _decode(value).split("-")
+    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+        return None
+    milliseconds, sequence = int(parts[0]), int(parts[1])
+    if sequence > MAX_STREAM_SEQUENCE:
+        return None
+    return milliseconds, sequence
+
+
+def _compare_stream_ids(left: Any, right: Any) -> int | None:
+    """Return -1/0/1 for valid stream IDs and None when either is malformed.
+
+    Numeric comparison is required because ``10-0`` sorts before ``9-0`` as
+    text.
+    """
+    first = _parse_stream_id(left)
+    second = _parse_stream_id(right)
+    if first is None or second is None:
+        return None
+    if first == second:
+        return 0
+    return -1 if first < second else 1
+
+
+def _next_stream_id(value: Any) -> str | None:
+    """Smallest ID strictly greater than ``value``; used as XTRIM MINID."""
+    parsed = _parse_stream_id(value)
+    if parsed is None:
+        return None
+    milliseconds, sequence = parsed
+    if sequence < MAX_STREAM_SEQUENCE:
+        return f"{milliseconds}-{sequence + 1}"
+    return f"{milliseconds + 1}-0"
+
+
+def _pending_count(response: Any) -> int | None:
+    """Read the pending count from either redis-py XPENDING response shape."""
+    if isinstance(response, dict):
+        raw = response.get("pending")
+    elif isinstance(response, (list, tuple)) and response:
+        raw = response[0]
+    else:
+        return None
+    try:
+        count = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return count if count >= 0 else None
+
+
+def _group_last_delivered_id(groups: Any, group_name: str) -> str | None:
+    """Find ``last-delivered-id`` for one group in an XINFO GROUPS response."""
+    if not groups:
+        return None
+    for group in groups:
+        if isinstance(group, dict):
+            name = group.get("name")
+            last_delivered = group.get("last-delivered-id")
+        elif isinstance(group, (list, tuple)):
+            fields = _normalize_fields(group)
+            name = fields.get("name")
+            last_delivered = fields.get("last-delivered-id")
+        else:
+            continue
+        if (
+            name is not None
+            and _decode(name) == group_name
+            and last_delivered is not None
+        ):
+            return _decode(last_delivered)
+    return None
+
+
 class StreamsClient:
     """Redis Streams client used by the worker, healthcheck, and tests."""
 
@@ -158,12 +237,23 @@ class StreamsClient:
             if "BUSYGROUP" not in str(exc):
                 raise
 
-    def add(self, stream: str, payload: str) -> str:
-        message_id = self.client.xadd(stream, {"payload": payload})
+    def add(
+        self,
+        stream: str,
+        payload: str,
+        *,
+        maxlen: int | None = None,
+    ) -> str:
+        kwargs: dict[str, Any] = {}
+        if maxlen is not None:
+            # Approximate trimming keeps XADD cheap; Redis may retain a few
+            # entries beyond the cap (one macro node), never unbounded growth.
+            kwargs = {"maxlen": int(maxlen), "approximate": True}
+        message_id = self.client.xadd(stream, {"payload": payload}, **kwargs)
         return _decode(message_id)
 
-    def add_dlq(self, payload: str) -> str:
-        return self.add(self.dlq_stream, payload)
+    def add_dlq(self, payload: str, *, maxlen: int | None = None) -> str:
+        return self.add(self.dlq_stream, payload, maxlen=maxlen)
 
     def read_group(
         self,
@@ -206,6 +296,23 @@ class StreamsClient:
     def ack(self, stream: str, group: str, message_id: str) -> int:
         return int(self.client.xack(stream, group, message_id))
 
+    def pending_count(self, stream: str, group: str) -> int | None:
+        return _pending_count(self.client.xpending(stream, group))
+
+    def group_last_delivered_id(self, stream: str, group: str) -> str | None:
+        return _group_last_delivered_id(
+            self.client.xinfo_groups(stream),
+            group,
+        )
+
+    def trim_before(self, stream: str, min_id: str) -> int:
+        return int(
+            self.client.xtrim(name=stream, minid=min_id, approximate=False)
+        )
+
+    def stream_length(self, stream: str) -> int:
+        return int(self.client.xlen(stream))
+
     def heartbeat(self, key: str, ttl_seconds: int) -> None:
         timestamp = (
             datetime.now(timezone.utc)
@@ -231,3 +338,72 @@ class StreamsClient:
             except Exception:
                 # Closing is best-effort; shutdown must stay clean.
                 pass
+
+
+class StreamTrimmer:
+    """Pending-safe stream trimming after ACKs.
+
+    Mirrors the API-side ``ResultsStreamTrimmer``: entries are removed only
+    when the consumer group has no pending entries and the ACKed ID covers the
+    newest entry delivered to the group. Any inspection or trim error is
+    swallowed so an ACK is never turned into a processing failure.
+    """
+
+    def __init__(
+        self,
+        streams: StreamsClient,
+        *,
+        stream: str,
+        group: str,
+        enabled: bool = True,
+        every: int = 100,
+        logger: logging.Logger | None = None,
+    ) -> None:
+        self.streams = streams
+        self.stream = stream
+        self.group = group
+        self.enabled = bool(enabled)
+        self.every = max(1, int(every))
+        self.logger = logger or logging.getLogger(__name__)
+        self._acked_since_last_check = 0
+
+    def record_ack(self, acked_id: str) -> None:
+        if not self.enabled:
+            return
+        self._acked_since_last_check += 1
+        if self._acked_since_last_check < self.every:
+            return
+        self._acked_since_last_check = 0
+        try:
+            self._trim_if_safe(acked_id)
+        except Exception:
+            # Never leak stream contents or credentials through an ACK path.
+            self.logger.warning(
+                "stream_trim_failed",
+                extra={"errorCode": "STREAM_TRIM_FAILED"},
+            )
+
+    def _trim_if_safe(self, acked_id: str) -> None:
+        pending = self.streams.pending_count(self.stream, self.group)
+        # Unknown pending state is treated as unsafe.
+        if pending is None or pending > 0:
+            return
+
+        last_delivered = self.streams.group_last_delivered_id(
+            self.stream,
+            self.group,
+        )
+        if last_delivered is None:
+            return
+
+        comparison = _compare_stream_ids(acked_id, last_delivered)
+        # Only trim when this ACK covers the newest delivered entry. An older
+        # ACK can hide a newer entry that another consumer has not ACKed yet.
+        if comparison is None or comparison < 0:
+            return
+
+        trim_before = _next_stream_id(acked_id)
+        if trim_before is None:
+            return
+
+        self.streams.trim_before(self.stream, trim_before)

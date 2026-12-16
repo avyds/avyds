@@ -38,7 +38,7 @@ from signalo.saas.result_builder import (
     build_forecast_result,
 )
 from signalo.saas.settings import Settings
-from signalo.saas.streams import StreamMessage, StreamsClient
+from signalo.saas.streams import StreamMessage, StreamTrimmer, StreamsClient
 
 LOGGER = logging.getLogger("signalo.saas.worker")
 
@@ -187,6 +187,16 @@ class Worker:
             settings.heartbeat_interval_seconds,
             logger=LOGGER,
         )
+        # The worker owns the forecast:jobs consumer group, so it also owns
+        # pending-safe trimming of that stream (the API owns forecast:results).
+        self.trimmer = StreamTrimmer(
+            self.streams,
+            stream=settings.jobs_stream,
+            group=settings.consumer_group,
+            enabled=settings.jobs_trim_enabled,
+            every=settings.jobs_trim_every,
+            logger=LOGGER,
+        )
         self.logger = LOGGER
         self._closed = False
 
@@ -203,7 +213,43 @@ class Worker:
             ),
             failedAt=_utc_now(),
         )
-        self.streams.add_dlq(to_payload(entry))
+        self.streams.add_dlq(
+            to_payload(entry),
+            maxlen=self.settings.dlq_maxlen,
+        )
+        self._alert_dlq_capacity()
+
+    def _alert_dlq_capacity(self) -> None:
+        """Log near/full DLQ once per write; never fail the DLQ path."""
+        try:
+            length = self.streams.stream_length(self.settings.dlq_stream)
+        except Exception:
+            self.logger.warning(
+                "dlq_length_check_failed",
+                extra={"errorCode": "DLQ_LENGTH_CHECK_FAILED"},
+                exc_info=False,
+            )
+            return
+        if length >= self.settings.dlq_maxlen:
+            self.logger.error(
+                "dlq_capacity_reached",
+                extra={
+                    "dlqLength": length,
+                    "dlqMaxlen": self.settings.dlq_maxlen,
+                    "errorCode": "DLQ_CAPACITY_REACHED",
+                },
+                exc_info=False,
+            )
+        elif length >= int(self.settings.dlq_alert_at or 0):
+            self.logger.warning(
+                "dlq_near_capacity",
+                extra={
+                    "dlqLength": length,
+                    "dlqMaxlen": self.settings.dlq_maxlen,
+                    "errorCode": "DLQ_NEAR_CAPACITY",
+                },
+                exc_info=False,
+            )
 
     def _ack(self, message: StreamMessage) -> None:
         try:
@@ -223,6 +269,8 @@ class Worker:
                 exc_info=False,
             )
             raise
+        # Trim errors are swallowed by the trimmer: the ACK already happened.
+        self.trimmer.record_ack(message.id)
 
     def _publish(self, envelope: ResultEnvelope) -> None:
         self.streams.add(self.settings.results_stream, to_payload(envelope))
