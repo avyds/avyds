@@ -2,6 +2,8 @@
 
 این سند pipeline GitHub Actions، gateهای امنیتی، artifactهای شکست، check نهایی `ci-success` و وضعیت branch protection اعمال‌شده روی `main` را توضیح می‌دهد. فایل workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
+> **وضعیت (#23، 2026-12-16): gateهای supply-chain در job `audit` فعال شدند** — `pip-audit` پین‌شده روی `requirements.txt` + `requirements-worker.txt` (حل‌شده، بدون baseline)، پین SHA کامل همه‌ی actionها با `persist-credentials: false` برای همه‌ی checkoutها، و secret scan گسترده‌تر روی فایل‌های tracked (فقط نام فایل + برچسب الگو چاپ می‌شود). جزئیات در بخش‌های ۲، ۳ («جزئیات `audit`») و ۸.
+>
 > **وضعیت (#22، 2026-12-16): branch protection روی `main` فعال و راستی‌آزمایی شده است.**
 > در 2026-12-16 با `PUT /repos/avyds/avyds/branches/main/protection`، check الزامی `ci-success` (با `strict: true`) و `enforce_admins: true` اعمال شد؛ `GET` بعدی همین مقادیر را نشان می‌دهد و آزمون push مستقیم commit خالی روی `main` با خطای `GH006` رد شد (SHA ریموت `4a1f70f...` بدون تغییر ماند؛ جزئیات در بخش ۵). سابقه تاریخی T66: اولین run واقعی پس از رفع یک باگ تست (مسیر fixture در `test_worker.py`) با run [`44054436976`](https://github.com/mohammad-fazeli/signalo/actions/runs/44054436976) سبز شده بود.
 
@@ -22,6 +24,8 @@
 | concurrency | `ci-${{ github.workflow }}-${{ github.ref }}` با `cancel-in-progress: true` |
 | env سراسری | `CI=true`، `NEXT_TELEMETRY_DISABLED=1` |
 | runner | همه‌ی jobها `ubuntu-latest` |
+| پین actionها (#23) | همه‌ی `uses:` با SHA کامل commit پین شده‌اند و کامنت نسخه (major فعلی) کنارشان است؛ هیچ ref متغیری (برچسب major) در workflowها نیست. به‌روزرسانی: resolve برچسب با `gh api repos/{owner}/{repo}/commits/{tag}`، راستی‌آزمایی SHA و جایگزینی در همان PR؛ هرگز برنگردید به برچسب متغیر |
+| credential توکن checkout (#23) | همه‌ی stepهای `actions/checkout` در `ci.yml` و `deploy-staging.yml` با `persist-credentials: false` اجرا می‌شوند؛ هیچ jobی به credential توکار push نیاز ندارد. اگر روزی jobای push کند، آن استثنا باید صریح، مستند و محدود به همان job باشد |
 
 `cancel-in-progress` فقط اجرای قبلی همان ref را لغو می‌کند؛ بنابراین push جدید روی یک PR از ادامه‌ی اجرای قدیمی و اشغال بی‌دلیل runner جلوگیری می‌کند.
 
@@ -33,7 +37,7 @@
 | `python-integration` | ۱۵ دقیقه | — | `pytest -q -o addopts="" -m integration tests/saas` با Redis 7 واقعی روی `127.0.0.1:6379/15` | pip با دو فایل requirements |
 | `api` | ۳۰ دقیقه | — | Prisma generate، lint، unit، mock e2e، build، migrate deploy، seed (دو بار برای اثبات idempotency)، auth/DB e2e | npm با `apps/api/package-lock.json` |
 | `web` | ۲۰ دقیقه | — | `npm --prefix apps/web run verify` و بررسی وجود `apps/web/.next/standalone/server.js` | npm با `apps/web/package-lock.json` |
-| `audit` | ۱۰ دقیقه | — | audit runtime High/Critical، audit کامل dev به‌صورت informational، secret scan سبک | ندارد؛ `npm audit` از lockfile کار می‌کند |
+| `audit` | ۲۰ دقیقه | — | audit runtime npm در High/Critical، `pip-audit` پین‌شده روی requirements حل‌شده (#23)، audit کامل dev به‌صورت informational، secret scan گسترده روی فایل‌های tracked | pip با `requirements.txt` + `requirements-worker.txt` (فقط setup-python)؛ `npm audit` از lockfile کار می‌کند |
 | `e2e` | ۴۵ دقیقه | `python`, `api`, `web` | Playwright Chromium، `make env`، `make test-e2e` روی Compose project جدا | npm با lockfile وب + cache مرورگرهای Playwright |
 | `ci-success` | ۵ دقیقه | همه‌ی jobهای بالا | aggregator نهایی برای branch protection | ندارد |
 
@@ -118,15 +122,17 @@ E2E در این job اجرا نمی‌شود؛ `e2e` job جدا با Docker Comp
 
 ### جزئیات `audit`
 
-- gate اصلی: `npm --prefix apps/api audit --omit=dev --audit-level=high` و همان برای `apps/web`. طبق T65، runtimeها صفر High/Critical دارند.
+- gate اصلی npm: `npm --prefix apps/api audit --omit=dev --audit-level=high` و همان برای `apps/web`. طبق T65، runtimeها صفر High/Critical دارند.
 - audit کامل (شامل dev) با `continue-on-error: true` اجرا می‌شود؛ Moderateهای dev که T65 پذیرفته است باعث قرمز شدن pipeline نمی‌شوند.
-- `pip-audit` gate نیست و در workflow اجرا نمی‌شود: در T65 نصب نبود و requirements فعلی lock/pin ندارند؛ نتیجه‌اش قابل تکرار نبود. این مورد در P2 (pin/lock + audit دوره‌ای) باقی است و «اجرا نشد» ثبت می‌شود، نه PASS.
-- secret scan:
-  - فقط فایل‌های tracked را با `git grep` بررسی می‌کند.
-  - headerهای private key و الگوی کامل `sgk_<16 hex>_<64 hex>` را پیدا می‌کند.
-  - فقط **نام فایل** را چاپ می‌کند، نه خط match را؛ بنابراین یک secret واقعی در log عمومی چاپ نمی‌شود.
-  - placeholderهای مستندات مثل `sgk_<prefix>_<secret>` با regex کامل match نمی‌شوند.
-  - در صورت پیدا شدن مورد، job قرمز می‌شود.
+- gate پایتون (#23): `pip-audit==2.10.1` (نسخه پین‌شده) در یک venv ایزوله زیر `RUNNER_TEMP` نصب می‌شود و با `--strict` روی هر دو فایل `requirements.txt` و `requirements-worker.txt` اجرا می‌شود؛ pip-audit هر دو فایل را به‌صورت union حل می‌کند (شامل dependencyهای انتقالی؛ برای نمونه قیدهای بازه‌ای به آخرین نسخه سازگار حل می‌شوند و قید `pandas>=2.0,<3` فایل worker روی union غالب است). `--strict` یعنی خطای جمع‌آوری اطلاعات هر dependency هم gate را قرمز می‌کند (fail closed). نصب ابزار در env جدا از env پروژه انجام می‌شود تا dependencyهای خود pip-audit با dependencyهای پروژه قاطی نشوند.
+  - شواهد محلی #23 (2026-12-16): روی درخت تمیز، هم نصب واقعی union در venv موقت و اجرای env-mode و هم حالت حل‌شده با `--strict -r` برای هر دو فایل نتیجه «No known vulnerabilities found» دادند؛ پس **هیچ baselineای وجود ندارد و gate سخت‌گیرانه (strict) است**. برای اثبات قرمز شدن gate، یک فایل requirements موقت با نسخه آسیب‌پذیر شناخته‌شده پین شد و همان دستور pip-audit با exit code 1 و ده‌ها مورد آسیب‌پذیری تمام شد (fixture پس از آزمون حذف شد و commit نشد).
+  - رویه baseline (فقط وقتی آسیب‌پذیری فعلی با ارتقای امن رفع نمی‌شود): در همان PR یک فایل tracked به نام `.github/pip-audit-baseline.txt` ساخته شود؛ هر خط آن فقط شناسه آسیب‌پذیری باشد و step برای هر شناسه یک `--ignore-vuln` بفرستد؛ بالای هر شناسه کامنتی با دلیل توجیه (چرا فعلاً قابل قبول است)، مالک بررسی و تاریخ بازبینی بعدی نوشته شود؛ ترجیح همیشه ارتقای dependency است و baseline فقط پل موقت تا نسخه fixدار. چرخش baseline: در هر PRای که requirements را دست می‌زند (و دست‌کم دوره‌ای) baseline بدون `--ignore-vuln`ها دوباره اجرا شود؛ شناسه‌ای که دیگر match نمی‌شود یا نسخه fixدارش در محیط حل‌شده آمده است باید از baseline حذف شود؛ baseline کهنه با شناسه‌های بی‌مورد نباید نگه داشته شود.
+- secret scan گسترده (#23):
+  - فقط فایل‌های **tracked** را با `git grep` (بدون حساسیت به بزرگی/کوچکی حروف، `-lIiE`، `-- .`) بررسی می‌کند؛ فایل‌های untracked محلی (مثل گزارش‌های موقت) اسکن نمی‌شوند و gate را trip نمی‌کنند.
+  - فقط **نام فایل + برچسب الگو** را چاپ می‌کند، نه خط match و نه خود مقدار؛ بنابراین secret واقعی در log عمومی چاپ نمی‌شود. در صورت match، job با exit code 1 قرمز می‌شود. خطای خود `git grep` (غیر از «بدون match») هم fail closed است.
+  - الگوها (به ترتیب برچسب در log): headerهای private key؛ کلید کامل `sgk_`؛ انتساب کلیدهای حساس (نام شامل PASSWORD/PASSWD/SECRET/TOKEN/API_KEY) با مقدار hex بلند (دست‌کم ۳۲ کاراکتر hex)؛ همان انتساب حساس با مقدار literal بلند (دست‌کم ۲۰ کاراکتر)؛ انتساب‌های `.env`-شکل در ابتدای خط با مقدار الفبایی‌عددی بلند (دست‌کم ۳۲ کاراکتر)؛ کلیدهای سبک OpenAI (`sk-` و ادامه بلند)؛ شناسه کلید دسترسی AWS؛ توکن‌های GitHub. regex کامل همه الگوها در بخش ۷ آمده است.
+  - شکل الگوها placeholderها را نادیده می‌گیرد: مقدار خالی، placeholderهای `__...__` در `.env.example`، placeholderهای `<...>` مستندات، ارجاع متغیر شل (`$...`)، میان‌یابی f-string (آکولاد)، fixtureهای تست نقل‌قول‌شده با فاصله در دو سوی `=` و کلمات literal کوتاه (مثل کلماتی که اسکریپت‌ها به‌جای مقدار چاپ می‌کنند) match نمی‌شوند. مقادیر جعلی `testonly-...` در `tests/saas/unit/test_runtime_db_env.py` به همین شکل‌ها زیر آستانه می‌مانند؛ آن فایل از اسکن حذف نشده است.
+  - اثبات محلی #23: یک فایل موقت tracked با انتساب حساس و مقدار hex ساختگی ۶۴کاراکتری ساخته و staged شد؛ اسکن آن را با نام فایل و برچسب الگو گرفت (exit 1) و مقدار در خروجی نبود؛ سپس fixture حذف و اسکن روی درخت تمیز سبز شد.
 
 ### جزئیات `e2e`
 
@@ -163,7 +169,7 @@ retention-days: 7
 
 | مورد | سیاست |
 |---|---|
-| pip | `actions/setup-python` cache با hash دو فایل requirements |
+| pip | `actions/setup-python` cache با hash دو فایل requirements (jobهای `python`/`python-integration` با requirements متنی+dev و job `audit` با هر دو فایل runtime) |
 | npm | `actions/setup-node` cache با lockfile مربوط به هر app |
 | Playwright | `actions/cache` روی `~/.cache/ms-playwright` با hash lockfile وب؛ در mismatch، `playwright install` نسخه‌ی لازم را نصب می‌کند |
 | Docker build | cache پایدار layer بین runnerها وجود ندارد؛ در هر اجرا imageهای `signalo-api`, `signalo-web`, `signalo-worker` دوباره build می‌شوند. cache npm/pip/Playwright فقط بخشی از هزینه را کم می‌کند. این محدودیت تا افزودن registry یا buildx cache backend باقی است. |
@@ -281,9 +287,21 @@ npm --prefix apps/web audit --omit=dev --audit-level=high
 npm --prefix apps/api audit || true
 npm --prefix apps/web audit || true
 
-# Secret scan سبک (همان منطق workflow، فقط نام فایل‌ها)
-git grep -lIE -e '-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----' -- .
-git grep -lIE -e 'sgk_[a-f0-9]{16}_[a-f0-9]{64}' -- .
+# pip-audit پین‌شده (#23، همان step در job audit؛ venv ایزوله موقت)
+python -m venv /tmp/pip-audit-venv
+/tmp/pip-audit-venv/bin/pip install "pip-audit==2.10.1"
+/tmp/pip-audit-venv/bin/pip-audit --strict -r requirements.txt -r requirements-worker.txt
+
+# Secret scan گسترده (#23، همان الگوهای workflow؛ فقط نام فایل‌ها چاپ می‌شود
+# و نبود match یعنی exit code 1 برای git grep)
+git grep -lIiE -e '-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----' -- .
+git grep -lIiE -e 'sgk_[a-f0-9]{16}_[a-f0-9]{64}' -- .
+git grep -lIiE -e '[A-Z0-9_]*(PASSWORD|PASSWD|SECRET|TOKEN|API_KEY)[A-Z0-9_]*=[A-F0-9]{32,}' -- .
+git grep -lIiE -e '[A-Z0-9_]*(PASSWORD|PASSWD|SECRET|TOKEN|API_KEY)[A-Z0-9_]*=[A-Za-z0-9][A-Za-z0-9_.\-]{19,}' -- .
+git grep -lIiE -e '^[A-Z][A-Z0-9_]{2,}=[A-Za-z0-9]{32,}' -- .
+git grep -lIiE -e 'sk-[A-Za-z0-9_-]{20,}' -- .
+git grep -lIiE -e '(AKIA|ASIA)[A-Z0-9]{16}' -- .
+git grep -lIiE -e 'gh[pousr]_[A-Za-z0-9]{30,}' -- .
 
 # E2E
 make env        # فقط اگر infra/.env وجود ندارد
@@ -292,10 +310,11 @@ make test-e2e
 # اعتبارسنجی YAML
 python3 - <<'PY'
 import yaml
-with open('.github/workflows/ci.yml', encoding='utf-8') as f:
-    data = yaml.safe_load(f)
-assert data and 'jobs' in data
-print('ci.yml: valid YAML, jobs:', ', '.join(data['jobs']))
+for path in ('.github/workflows/ci.yml', '.github/workflows/deploy-staging.yml'):
+    with open(path, encoding='utf-8') as f:
+        data = yaml.safe_load(f)
+    assert data and 'jobs' in data and data.get('permissions') == {'contents': 'read'}
+    print(path + ': valid YAML, jobs:', ', '.join(data['jobs']))
 PY
 ```
 
@@ -312,7 +331,9 @@ PY
 - local manual gates با Python 3.14.4 و Node 24.19.0 اجرا می‌شوند؛ workflow نسخه‌های Python 3.12 و Node 22 را pin می‌کند. نتیجه‌ی محلی معادل کامل runner نیست و این تفاوت در گزارش T66 ثبت شده است.
 - Playwright فقط Chromium است؛ cross-browser matrix در دامنه‌ی T52/T66 نیست.
 - Docker layer cache بین اجراها پایدار نیست؛ cacheهای npm/pip/Playwright پوشش اصلی هستند.
-- `pip-audit` gate نیست و اجرا نشد؛ requirements بدون lock هستند و این مورد در P2 باقی است.
+- از #23: `pip-audit==2.10.1` gate سخت job `audit` است (`--strict` روی union حل‌شده هر دو requirements؛ بدون baseline). اجرای محلی روی درخت تمیز سبز بود و فایل موقت با نسخه آسیب‌پذیر پین‌شده gate را قرمز کرد (جزئیات در «جزئیات `audit`»). requirements همچنان lockfile ندارند؛ قیدها بازه‌ای‌اند و pip-audit آن‌ها را هنگام حل به نسخه‌های مشخص تبدیل می‌کند، پس نتیجه به تاریخ حل وابسته است — این محدودیت در #23 رفع نشده و فقط gate روی محیط حل‌شده اضافه شده است.
+- از #23: همه‌ی `uses:` در هر دو workflow با SHA کامل پین شده‌اند (همان majorهای قبلی) و با `gh api` راستی‌آزمایی شدند؛ grep روی workflowها هیچ ref متغیر `@v…`ای نشان نمی‌دهد و همه‌ی checkoutها `persist-credentials: false` دارند.
+- از #23: secret scan گسترده روی درخت تمیز سبز است (از جمله `.env.example` و fixtureهای `testonly-...` بدون حذف فایل از اسکن) و انتساب حساس ساختگی با مقدار hex بلند در فایل tracked موقت را فقط با نام فایل گرفت (exit 1، بدون چاپ مقدار)؛ fixture پس از آزمون حذف شد.
 
 ## ۹. سیاست secret
 
