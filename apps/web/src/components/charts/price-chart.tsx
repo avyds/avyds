@@ -20,6 +20,7 @@ import {
   type IPriceLine,
   type ISeriesMarkersPluginApi,
 } from "lightweight-charts";
+import { chartTokens } from "@/lib/chart-tokens";
 import { formatNumber } from "@/lib/format";
 import { messages } from "@/lib/messages";
 import type {
@@ -31,19 +32,7 @@ import type {
 } from "@/lib/contracts";
 import { mapPriceChartData } from "./chart-data";
 
-const TONE_COLORS: Record<ChartTone, string> = {
-  bullish: "#109c5f",
-  bearish: "#e05252",
-  neutral: "#69726a",
-  entry: "#0d7c4c",
-  stop: "#dc2626",
-  target: "#0e7490",
-  support: "#0e7490",
-  resistance: "#a16207",
-  level: "#4b5563",
-  warning: "#be123c",
-  prediction: "#7c3aed",
-};
+const TONE_COLORS: Record<ChartTone, string> = chartTokens.tone;
 
 type LayerKey =
   | "volume"
@@ -374,19 +363,19 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     };
 
     if (data.ema12.length > 0) {
-      add(messages.forecastChartEma12, "#0d7c4c");
+      add(messages.forecastChartEma12, chartTokens.series.ema12);
     }
     if (data.ema26.length > 0) {
-      add(messages.forecastChartEma26, "#d9a441");
+      add(messages.forecastChartEma26, chartTokens.series.ema26);
     }
     if (data.bbUpper.length > 0) {
-      add(messages.forecastChartBbUpper, "#4b5563");
+      add(messages.forecastChartBbUpper, chartTokens.series.bollingerUpper);
     }
     if (data.bbLower.length > 0) {
-      add(messages.forecastChartBbLower, "#94a3b8");
+      add(messages.forecastChartBbLower, chartTokens.series.bollingerLower);
     }
     if (data.vwap.length > 0) {
-      add(messages.forecastChartVwap, "#7c3aed");
+      add(messages.forecastChartVwap, chartTokens.series.vwap);
     }
     for (const line of overlay?.lines ?? []) {
       add(line.label, overlayLineColor(line));
@@ -515,19 +504,19 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     const chart = createChart(container, {
       autoSize: true,
       layout: {
-        background: { color: "#fcfbf7" },
-        textColor: "#69726a",
+        background: { color: chartTokens.chart.background },
+        textColor: chartTokens.chart.text,
         fontFamily:
-          '"Vazirmatn Variable", Vazirmatn, Tahoma, system-ui, sans-serif',
+          chartTokens.chart.fontFamily,
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: "#e8e7dd" },
-        horzLines: { color: "#e8e7dd" },
+        vertLines: { color: chartTokens.chart.grid },
+        horzLines: { color: chartTokens.chart.grid },
       },
-      rightPriceScale: { borderColor: "#d7d6cb" },
+      rightPriceScale: { borderColor: chartTokens.chart.axisBorder },
       timeScale: {
-        borderColor: "#d7d6cb",
+        borderColor: chartTokens.chart.axisBorder,
         timeVisible: true,
         secondsVisible: false,
       },
@@ -544,11 +533,11 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     seriesRefs.current = refs;
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: "#109c5f",
-      downColor: "#e05252",
+      upColor: chartTokens.tone.bullish,
+      downColor: chartTokens.tone.bearish,
       borderVisible: false,
-      wickUpColor: "#109c5f",
-      wickDownColor: "#e05252",
+      wickUpColor: chartTokens.tone.bullish,
+      wickDownColor: chartTokens.tone.bearish,
     });
 
     refs.candle = candleSeries;
@@ -568,7 +557,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
       data.candles.map((candle) => ({
         time: candle.time,
         value: candle.volume,
-        color: candle.close >= candle.open ? "#109c5f66" : "#e0525266",
+        color: candle.close >= candle.open ? chartTokens.alpha.bullish : chartTokens.alpha.bearish,
       })),
     );
 
@@ -576,7 +565,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
       const rsi = chart.addSeries(
         LineSeries,
         {
-          color: "#7c3aed",
+          color: chartTokens.series.rsi,
           lineWidth: 2,
           priceLineVisible: false,
           lastValueVisible: false,
@@ -587,7 +576,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
       rsi.setData(data.rsi14);
       rsi.createPriceLine({
         price: 70,
-        color: "#e0525288",
+        color: chartTokens.alpha.overbought,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: false,
@@ -595,7 +584,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
       });
       rsi.createPriceLine({
         price: 30,
-        color: "#109c5f88",
+        color: chartTokens.alpha.oversold,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: false,
@@ -614,7 +603,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
         data.macdHistogram.map((point) => ({
           time: point.time,
           value: point.value,
-          color: point.value >= 0 ? "#109c5f66" : "#e0525266",
+          color: point.value >= 0 ? chartTokens.alpha.bullish : chartTokens.alpha.bearish,
         })),
       );
 
@@ -622,7 +611,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
         const macd = chart.addSeries(
           LineSeries,
           {
-            color: "#0e7490",
+            color: chartTokens.series.macd,
             lineWidth: 2,
             priceLineVisible: false,
             lastValueVisible: false,
@@ -637,7 +626,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
         const signal = chart.addSeries(
           LineSeries,
           {
-            color: "#d9a441",
+            color: chartTokens.series.macdSignal,
             lineWidth: 1,
             priceLineVisible: false,
             lastValueVisible: false,
@@ -651,7 +640,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
 
     if (data.vwap.length > 0) {
       const vwap = chart.addSeries(LineSeries, {
-        color: "#7c3aed",
+        color: chartTokens.series.vwap,
         lineWidth: 2,
         priceLineVisible: false,
         lastValueVisible: false,
@@ -662,7 +651,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
 
     if (data.ema12.length >= 2) {
       const ema12 = chart.addSeries(LineSeries, {
-        color: "#0d7c4c",
+        color: chartTokens.series.ema12,
         lineWidth: 2,
         title: messages.forecastChartEma12,
         priceLineVisible: false,
@@ -674,7 +663,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
 
     if (data.ema26.length >= 2) {
       const ema26 = chart.addSeries(LineSeries, {
-        color: "#d9a441",
+        color: chartTokens.series.ema26,
         lineWidth: 2,
         title: messages.forecastChartEma26,
         priceLineVisible: false,
@@ -686,7 +675,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
 
     if (data.bbUpper.length >= 2) {
       const bbUpper = chart.addSeries(LineSeries, {
-        color: "#4b5563",
+        color: chartTokens.series.bollingerUpper,
         lineWidth: 1,
         title: messages.forecastChartBbUpper,
         priceLineVisible: false,
@@ -698,7 +687,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
 
     if (data.bbLower.length >= 2) {
       const bbLower = chart.addSeries(LineSeries, {
-        color: "#94a3b8",
+        color: chartTokens.series.bollingerLower,
         lineWidth: 1,
         title: messages.forecastChartBbLower,
         priceLineVisible: false,
@@ -838,7 +827,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
     for (const pattern of overlay?.patterns ?? []) {
       for (const boundary of pattern.boundaryLines ?? []) {
         const series = chart.addSeries(LineSeries, {
-          color: "#be123c",
+          color: chartTokens.series.pattern,
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           title: pattern.name,
@@ -928,7 +917,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
         addPriceLine(
           level.price,
           `Fib ${(level.ratio * 100).toFixed(1)}%`,
-          "#0e7490",
+          chartTokens.series.fibonacci,
           LineStyle.Dotted,
           refs.strategyPriceLines,
         );
@@ -976,26 +965,26 @@ export function PriceChart({ result }: { result: ForecastResult }) {
   }, [visibility, applyVisibility]);
 
   const layers: Array<{ key: LayerKey; label: string; color: string }> = [
-    { key: "ema12", label: messages.forecastChartEma12, color: "#0d7c4c" },
-    { key: "ema26", label: messages.forecastChartEma26, color: "#d9a441" },
+    { key: "ema12", label: messages.forecastChartEma12, color: chartTokens.series.ema12 },
+    { key: "ema26", label: messages.forecastChartEma26, color: chartTokens.series.ema26 },
     {
       key: "bollinger",
       label: messages.forecastChartBollinger,
-      color: "#4b5563",
+      color: chartTokens.series.bollingerUpper,
     },
-    { key: "rsi", label: messages.forecastChartRsi, color: "#7c3aed" },
-    { key: "macd", label: messages.forecastChartMacd, color: "#0e7490" },
-    { key: "vwap", label: messages.forecastChartVwap, color: "#7c3aed" },
-    { key: "volume", label: messages.forecastChartVolume, color: "#109c5f" },
+    { key: "rsi", label: messages.forecastChartRsi, color: chartTokens.series.rsi },
+    { key: "macd", label: messages.forecastChartMacd, color: chartTokens.series.macd },
+    { key: "vwap", label: messages.forecastChartVwap, color: chartTokens.series.vwap },
+    { key: "volume", label: messages.forecastChartVolume, color: chartTokens.series.volume },
     {
       key: "tradeLevels",
       label: messages.forecastChartTradeLevels,
-      color: "#0d7c4c",
+      color: chartTokens.series.ema12,
     },
     {
       key: "strategyOverlays",
       label: messages.forecastChartStrategyOverlays,
-      color: "#be123c",
+      color: chartTokens.series.pattern,
     },
   ];
 
@@ -1028,7 +1017,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => toggleLayer(layer.key)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
                   isActive
                     ? "border-ink bg-paper text-ink"
                     : "border-line bg-canvas text-muted line-through"
@@ -1046,7 +1035,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
         </div>
       </div>
 
-      <ul className="flex flex-wrap gap-2 text-[11px] text-muted">
+      <ul className="flex flex-wrap gap-2 text-caption text-muted">
         {legend.map((item) => (
           <li
             key={`${item.label}-${item.color}`}

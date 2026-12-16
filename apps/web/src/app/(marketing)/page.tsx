@@ -11,6 +11,7 @@ import {
   SparkIcon,
   TrendUpIcon,
 } from "@/components/ui/icons";
+import { chartTokens } from "@/lib/chart-tokens";
 
 export const metadata: Metadata = {
   title: "سیگنالو — پیش‌بینی هوشمند بازار با تحلیل چندلایه و مدل‌های ML/DL",
@@ -171,7 +172,7 @@ export default function LandingPage() {
       {/* HERO */}
       <section
         aria-labelledby="landing-hero"
-        className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-12"
+        className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-12"
       >
         <div
           aria-hidden="true"
@@ -184,31 +185,31 @@ export default function LandingPage() {
             fill="none"
             className="absolute left-12 top-1/2 h-48 w-96 -translate-y-1/2"
           >
-            <path d="M8 20v132M8 152h300" stroke="#141815" strokeOpacity="0.12" />
+            <path d="M8 20v132M8 152h300" stroke={chartTokens.brand.ink} strokeOpacity="0.12" />
             <path
               d="M64 20v132M128 20v132M192 20v132M256 20v132"
-              stroke="#141815"
+              stroke={chartTokens.brand.ink}
               strokeOpacity="0.06"
             />
             <path
               d="M40 124v-22M58 116v-30M76 120v-18M94 100v-28M112 108v-24M130 88v-24M148 96v-20M166 76v-26M184 84v-18M202 62v-26M220 70v-20M238 48v-26M256 56v-18M274 34v-24"
-              stroke="#141815"
+              stroke={chartTokens.brand.ink}
               strokeWidth="7"
               strokeLinecap="round"
             />
             <path
               d="M52 112v-14M70 104v-16M88 108v-12M106 88v-14M124 96v-12M142 76v-14M160 84v-12M178 64v-14M196 72v-12M214 50v-14M232 58v-12M250 36v-14M268 44v-12"
-              stroke="#45ce8d"
+              stroke={chartTokens.brand.mint400}
               strokeWidth="4"
               strokeLinecap="round"
             />
             <path
               d="M18 128c30 4 46-14 74-10 26 4 38 20 66 8 30-13 42-40 76-36 24 3 38 16 68 4"
-              stroke="#1ebe77"
+              stroke={chartTokens.brand.mint500}
               strokeWidth="2.5"
               strokeLinecap="round"
             />
-            <circle cx="302" cy="94" r="4" fill="#1ebe77" />
+            <circle cx="302" cy="94" r="4" fill={chartTokens.brand.mint500} />
           </svg>
         </div>
 
@@ -219,13 +220,13 @@ export default function LandingPage() {
           </p>
           <h1
             id="landing-hero"
-            className="mt-3 text-3xl font-black leading-[1.4] tracking-tight text-ink sm:text-4xl lg:text-[2.75rem] lg:leading-[1.35]"
+            className="mt-3 text-3xl font-black leading-[1.4] tracking-tight text-ink sm:text-4xl lg:text-hero lg:leading-[1.35]"
           >
             بازار را شفاف‌تر ببینید؛
             <span className="text-mint-700"> پیش‌بینی هوشمند</span> با تحلیل
             چندلایه و ML
           </h1>
-          <p className="mt-4 max-w-xl text-sm leading-8 text-muted sm:text-[15px] sm:leading-9">
+          <p className="mt-4 max-w-xl text-sm leading-8 text-muted sm:text-subtitle sm:leading-9">
             سیگنالو تحلیل تکنیکال، بنیادی، الگوهای کندلی و اندیکاتورها را با
             مدل‌های یادگیری ماشین و یادگیری عمیق ترکیب می‌کند و در یک گزارش
             واحد تحویل می‌دهد: سیگنال خرید/فروش، سطوح ورود و خروج، حد ضرر،
@@ -255,7 +256,7 @@ export default function LandingPage() {
                 <dt className="text-lg font-black text-ink" dir="ltr">
                   {s.value}
                 </dt>
-                <dd className="mt-1 text-[11px] leading-5 text-muted">{s.label}</dd>
+                <dd className="mt-1 text-caption leading-5 text-muted">{s.label}</dd>
               </div>
             ))}
           </dl>
@@ -270,7 +271,7 @@ export default function LandingPage() {
             بدون نیاز به نصب — مستقیم در مرورگر
           </span>
           <span aria-hidden="true" className="ms-auto hidden text-line-strong sm:inline">{"///"}</span>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-caption font-semibold text-muted">
             {["BTCUSDT", "ETHUSDT", "EURUSD", "XAUUSD", "بورس تهران"].map((m) => (
               <span
                 key={m}
@@ -312,7 +313,7 @@ export default function LandingPage() {
                 <SparkIcon className="h-5 w-5" />
               </span>
               <h3 className="mt-3 text-base font-black text-ink">{f.title}</h3>
-              <p className="mt-2 text-[13px] leading-7 text-muted">{f.body}</p>
+              <p className="mt-2 text-body leading-7 text-muted">{f.body}</p>
             </li>
           ))}
         </ul>
@@ -341,7 +342,7 @@ export default function LandingPage() {
             <li key={s.no} className="relative rounded-2xl border border-line bg-paper p-5 shadow-card">
               <span aria-hidden="true" className="text-3xl font-black text-mint-200">{s.no}</span>
               <h3 className="mt-2 text-base font-black text-ink">{s.title}</h3>
-              <p className="mt-2 text-[13px] leading-7 text-muted">{s.body}</p>
+              <p className="mt-2 text-body leading-7 text-muted">{s.body}</p>
             </li>
           ))}
         </ol>
@@ -366,8 +367,8 @@ export default function LandingPage() {
                 <TrendUpIcon className="h-5 w-5 text-mint-700" />
                 <h3 className="text-base font-black text-ink">{m.title}</h3>
               </div>
-              <p dir="ltr" className="mt-2 text-left text-[11px] font-bold tracking-wide text-muted">{m.sample}</p>
-              <p className="mt-2 text-[13px] leading-7 text-muted">{m.body}</p>
+              <p dir="ltr" className="mt-2 text-left text-caption font-bold tracking-wide text-muted">{m.sample}</p>
+              <p className="mt-2 text-body leading-7 text-muted">{m.body}</p>
             </article>
           ))}
         </div>
@@ -375,9 +376,9 @@ export default function LandingPage() {
 
       {/* RISK / TRUST */}
       <section aria-labelledby="landing-risk" className="mt-12">
-        <div className="grid gap-4 rounded-[2rem] border border-ink/10 bg-ink p-6 text-paper shadow-card sm:p-8 lg:grid-cols-2 lg:p-10">
+        <div className="grid gap-4 rounded-panel border border-ink/10 bg-ink p-6 text-paper shadow-card sm:p-8 lg:grid-cols-2 lg:p-10">
           <div>
-            <p className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.16em] text-mint-300">
+            <p className="inline-flex items-center gap-2 text-caption font-bold tracking-[0.16em] text-mint-300">
               <LockIcon className="h-4 w-4" />
               شفافیت و مدیریت ریسک
             </p>
@@ -410,15 +411,15 @@ export default function LandingPage() {
               </div>
               <div className="flex items-center justify-between rounded-xl bg-paper/[0.06] px-3 py-2.5">
                 <dt className="text-paper/60">ورود / حد ضرر</dt>
-                <dd dir="ltr" className="font-mono text-[13px]">67,400 / 65,900</dd>
+                <dd dir="ltr" className="font-mono text-body">67,400 / 65,900</dd>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-paper/[0.06] px-3 py-2.5">
                 <dt className="text-paper/60">اهداف سود</dt>
-                <dd dir="ltr" className="font-mono text-[13px]">69,200 → 71,500</dd>
+                <dd dir="ltr" className="font-mono text-body">69,200 → 71,500</dd>
               </div>
               <div className="flex items-center justify-between rounded-xl bg-paper/[0.06] px-3 py-2.5">
                 <dt className="text-paper/60">ریسک به ریوارد</dt>
-                <dd dir="ltr" className="font-mono text-[13px]">1 : 2.4</dd>
+                <dd dir="ltr" className="font-mono text-body">1 : 2.4</dd>
               </div>
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
@@ -429,7 +430,7 @@ export default function LandingPage() {
                 دیدن پلن‌ها
               </Link>
             </div>
-            <p className="mt-3 flex items-center gap-2 text-[11px] text-paper/50">
+            <p className="mt-3 flex items-center gap-2 text-caption text-paper/50">
               <ChartIcon className="h-4 w-4" />
               اعداد بالا نمونه آموزشی است، نه توصیه مالی.
             </p>
@@ -454,7 +455,7 @@ export default function LandingPage() {
             <h3 className="text-lg font-black text-ink">رایگان</h3>
             <p className="mt-1 text-xs text-muted">برای آشنایی و تست موتور</p>
             <p className="mt-3 text-3xl font-black text-ink">رایگان</p>
-            <ul className="mt-4 space-y-2 text-[13px] text-muted">
+            <ul className="mt-4 space-y-2 text-body text-muted">
               {["۲۰ پیش‌بینی در ماه", "۵ پیش‌بینی در روز", "حداکثر ۱۰۰۰ کندل", "۲ اجرای هم‌زمان", "همه تحلیل‌ها و هر دو روش ML/DL"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <CheckIcon className="h-4 w-4 shrink-0 text-mint-600" />
@@ -465,13 +466,13 @@ export default function LandingPage() {
             <Link href="/register" className="btn-secondary mt-5 w-full">فعال‌سازی رایگان</Link>
           </article>
           <article className="relative rounded-2xl border-2 border-mint-500 bg-paper p-6 shadow-card">
-            <span className="absolute -top-3 start-5 rounded-full bg-mint-500 px-3 py-1 text-[11px] font-black text-white">پیشنهاد سیگنالو</span>
+            <span className="absolute -top-3 start-5 rounded-full bg-mint-500 px-3 py-1 text-caption font-black text-white">پیشنهاد سیگنالو</span>
             <h3 className="text-lg font-black text-ink">حرفه‌ای</h3>
             <p className="mt-1 text-xs text-muted">برای تریدرهای فعال روزانه</p>
             <p className="mt-3 text-3xl font-black text-ink">
               ۱۹۰٬۰۰۰ <span className="text-sm font-semibold text-muted">تومان / ماه</span>
             </p>
-            <ul className="mt-4 space-y-2 text-[13px] text-muted">
+            <ul className="mt-4 space-y-2 text-body text-muted">
               {["۵۰۰ پیش‌بینی در ماه", "۵۰ پیش‌بینی در روز", "حداکثر ۵۰۰۰ کندل", "۵ اجرای هم‌زمان", "اولویت صف + پرداخت امن زرین‌پال"].map((t) => (
                 <li key={t} className="flex items-center gap-2">
                   <CheckIcon className="h-4 w-4 shrink-0 text-mint-600" />
@@ -504,7 +505,7 @@ export default function LandingPage() {
                   <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line text-muted group-open:rotate-45 group-open:border-mint-500 group-open:text-mint-700">+</span>
                 </span>
               </summary>
-              <p className="mt-2 text-[13px] leading-7 text-muted">{f.a}</p>
+              <p className="mt-2 text-body leading-7 text-muted">{f.a}</p>
             </details>
           ))}
         </div>
@@ -515,14 +516,14 @@ export default function LandingPage() {
       </section>
 
       {/* BLOG / SEO TEXT */}
-      <section aria-labelledby="landing-seo" className="mt-12 space-y-4 rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+      <section aria-labelledby="landing-seo" className="mt-12 space-y-4 rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8">
         <div className="flex items-center gap-3">
           <LayersIcon className="h-5 w-5 text-mint-700" />
           <h2 id="landing-seo" className="section-heading text-xl">
             سیگنالو برای چه کسانی است؟
           </h2>
         </div>
-        <div className="grid gap-4 text-[13px] leading-8 text-muted md:grid-cols-2">
+        <div className="grid gap-4 text-body leading-8 text-muted md:grid-cols-2">
           <p>
             اگر در بازار ارز دیجیتال، فارکس یا سهام فعالیت می‌کنید و از تصمیم‌گیری بر اساس حدس و شایعه خسته شده‌اید، سیگنالو برای شماست. موتور تحلیل ما داده‌های تکنیکال (اندیکاتورها، سطوح، الگوها) را با زمینه بنیادی و خروجی مدل‌های یادگیری ماشین ترکیب می‌کند تا به‌جای یک «پیش‌گویی»، یک «گزارش قابل راستی‌آزمایی» بگیرید: هر عدد، یک دلیل و هر مدل، یک معیار کیفیت دارد.
           </p>
@@ -532,7 +533,7 @@ export default function LandingPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {["پیش‌بینی قیمت بیت‌کوین", "سیگنال فارکس", "تحلیل تکنیکال سهام", "مدیریت ریسک در ترید", "الگوی کندلی", "آموزش ترید با هوش مصنوعی"].map((tag) => (
-            <Link key={tag} href="/blog" className="rounded-full border border-line bg-canvas/60 px-3 py-1.5 text-[11px] font-semibold text-muted hover:text-ink">
+            <Link key={tag} href="/blog" className="rounded-full border border-line bg-canvas/60 px-3 py-1.5 text-caption font-semibold text-muted hover:text-ink">
               {tag}
             </Link>
           ))}
@@ -540,7 +541,7 @@ export default function LandingPage() {
       </section>
 
       {/* FINAL CTA */}
-      <section aria-labelledby="landing-cta" className="mt-8 overflow-hidden rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
+      <section aria-labelledby="landing-cta" className="mt-8 overflow-hidden rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
         <p className="eyebrow justify-center">شروع در کمتر از یک دقیقه</p>
         <h2 id="landing-cta" className="mx-auto mt-2 max-w-xl text-2xl font-black leading-snug text-ink sm:text-3xl">
           اولین تحلیل هوشمند خود را همین امروز بسازید
