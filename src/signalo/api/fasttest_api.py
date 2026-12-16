@@ -1,7 +1,7 @@
 from pathlib import Path
 from threading import Lock
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from signalo.paths import PathContainmentError, default_output_dir, resolve_write_path
 
@@ -13,8 +13,8 @@ class FastTestRunRequest(BaseModel):
     asset: str = "LOCAL_DATA"
     timeframe: str = "1h"
     strategy: str = ""
-    max_rows: int = 2000
-    simulations: int = 1000
+    max_rows: int = Field(default=2000, ge=1, le=20_000)
+    simulations: int = Field(default=1000, ge=0, le=10_000)
     output_dir: str | None = None
 
 @router.get("/status")

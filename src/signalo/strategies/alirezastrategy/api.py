@@ -19,7 +19,7 @@ _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="strategy-alire
 class AnalyzeRequest(BaseModel):
     symbol: str = "BTCUSDT"
     timeframe: str = "1h"
-    candle_count: int = Field(1000, ge=1)
+    candle_count: int = Field(1000, ge=1, le=20_000)
     market_type: str = "crypto"
     raw_csv: str | None = None
     use_ml: bool = True

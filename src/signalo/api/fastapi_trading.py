@@ -1,11 +1,11 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import pandas as pd
 from signalo.intelligence.assistant_service import TradingAssistant
 
 router=APIRouter(prefix="/api/v2/trading",tags=["trading-intelligence"])
 class AnalyzeRequest(BaseModel):
-    asset:str="BTCUSDT"; timeframe:str="1h"; candles:list[dict]; model_predictions:list[float]=[]; account_equity:float|None=None
+    asset:str="BTCUSDT"; timeframe:str="1h"; candles:list[dict]=Field(max_length=20_000); model_predictions:list[float]=Field(default_factory=list,max_length=20_000); account_equity:float|None=Field(default=None,ge=0)
 @router.post("/analyze")
 def analyze(req:AnalyzeRequest):
     try: return TradingAssistant().analyze(pd.DataFrame(req.candles),req.asset,req.timeframe,req.model_predictions,req.account_equity).model_dump()

@@ -290,6 +290,18 @@ target نهایی از میانهٔ پیش‌بینی‌های معتبر مدل
 
 مسیرهای `raw_csv` و `output_dir` در مرز API محدود می‌شوند (#11): `raw_csv` فقط زیر `data/samples` یا `data/outputs` و `output_dir` فقط زیر `data/outputs` (با دنبال‌کردن symlink)؛ مسیر بیرون از این ریشه‌ها با HTTP 422 رد می‌شود و پیش‌فرض `output_dir` برابر `data/outputs/predict` است.
 
+کران ورودی‌های عددی/لیستی در همه اپ‌های legacy یکدست شد (#15) و مقدار بیرون از کران با HTTP 422 رد می‌شود (مقادیر پیش‌فرض قبلی بدون تغییرند):
+
+| ورودی | کران |
+|---|---|
+| `candles` در `/predict` و `/combined/analyze` | ۱۰۰ تا ۲۰۰۰۰ |
+| `candle_count` در APIهای `alirezastrategy` و `market_predictor` | ۱ تا ۲۰۰۰۰ |
+| `max_rows` در `/fasttest/run` | ۱ تا ۲۰۰۰۰ |
+| `simulations` در `/fasttest/run` | ۰ تا ۱۰۰۰۰ |
+| `candles` و `model_predictions` در `/api/v2/trading/analyze` | حداکثر ۲۰۰۰۰ عضو در هر لیست |
+| `analysis_candles` در پروفایل scheduler | ۸۰ تا ۲۰۰۰۰ (با `ValueError` رد می‌شود) |
+| `chart_candles` در پروفایل scheduler | ۱۵ تا ۳۰۰ |
+
 ## 9. ساختار خروجی مدل
 
 | فیلد | معنا |
