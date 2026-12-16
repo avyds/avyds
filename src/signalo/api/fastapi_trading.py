@@ -13,6 +13,18 @@ def analyze(req:AnalyzeRequest):
 @router.post("/signal")
 def signal(req:AnalyzeRequest): return analyze(req)
 @router.get("/health")
-def health(): return {"api_status":"ok","model_status":"AVAILABLE","risk_status":"PASS","drift_status":"UNKNOWN"}
+def health():
+    # Honest status (#17): this router loads no persisted model artifact
+    # (predictions are supplied per-request to /analyze) and has no
+    # portfolio risk inputs, so model/risk cannot be claimed
+    # AVAILABLE/PASS. A cheap real check — the assistant must be
+    # constructible — distinguishes UNAVAILABLE from UNKNOWN. Same keys
+    # as before; only the fabricated values changed.
+    try:
+        TradingAssistant()
+        model_status="UNKNOWN"
+    except Exception:
+        model_status="UNAVAILABLE"
+    return {"api_status":"ok","model_status":model_status,"risk_status":"UNKNOWN","drift_status":"UNKNOWN"}
 @router.get("/explain")
 def explain(): return {"message":"Explainability is included in audit.components, decision_reason, warnings, and structure fields."}

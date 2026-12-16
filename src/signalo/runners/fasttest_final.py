@@ -50,6 +50,34 @@ def backtest(df, sig, costs:CostModel, delay=1, multiplier=1.0):
     sharpe=float(np.sqrt(252)*net.mean()/(net.std(ddof=0)+1e-12)); downside=float(net[net<0].std(ddof=0)) if len(net[net<0]) else 0.0; sortino=float(np.sqrt(252)*net.mean()/(downside+1e-12)); total=float(equity[-1]-1) if len(equity) else 0; pf=float(wins.sum()/abs(losses.sum())) if len(losses) and losses.sum()!=0 else None
     return {"returns":net,"equity":equity,"return":total,"sharpe":sharpe,"sortino":sortino,"profit_factor":pf,"win_rate":float(np.mean(net>0)),"max_drawdown":float(abs(dd.min())) if len(dd) else 0,"trades":int(np.sum(turnover>0)),"average_trade":float(net[turnover>0].mean()) if np.any(turnover>0) else 0,"cost_rate":costs.total_rate(multiplier)}
 
+def build_validation_summary(rows):
+    """Validation statuses computed from the actual trial rows of this run (#17).
+
+    A "PASS" is emitted only when the corresponding evidence is present in
+    every row produced by this run (costs applied, walk-forward folds
+    exercised, Monte Carlo executed, parameter stability computed). Checks
+    this module does not perform (look-ahead/data-leakage audit, regime)
+    are honestly "UNKNOWN", never PASS; with no rows nothing ran, so every
+    entry is "UNKNOWN".
+    """
+    rows=list(rows or [])
+    unknown={k:"UNKNOWN" for k in ("look_ahead","data_leakage","cost_model","walk_forward","oos","monte_carlo","parameter_stability","cross_asset","regime")}
+    if not rows: return unknown
+    def present(key): return all(r.get(key) is not None for r in rows)
+    def computed(key, predicate): return "PASS" if present(key) and predicate() else "FAIL"
+    distinct_assets={r.get("asset") for r in rows if r.get("asset")}
+    return {
+        "look_ahead":"UNKNOWN",
+        "data_leakage":"UNKNOWN",
+        "cost_model":computed("cost_rate",lambda: all(float(r["cost_rate"])>0 for r in rows)),
+        "walk_forward":computed("walk_forward_folds",lambda: all(int(r["walk_forward_folds"])>0 for r in rows)),
+        "oos":"PASS" if any(float(r.get("oos_return") or 0)>0 for r in rows) else "WARNING",
+        "monte_carlo":computed("monte_carlo",lambda: all(isinstance(r["monte_carlo"],dict) and bool(r["monte_carlo"].get("simulations")) for r in rows)),
+        "parameter_stability":computed("parameter_stability",lambda: True),
+        "cross_asset":"PASS" if len(distinct_assets)>1 else "LIMITED",
+        "regime":"UNKNOWN",
+    }
+
 def run(args):
     started=time.time(); root=Path(__file__).parent; out=Path(args.output_dir); store=ResultStore(out); checkpoint=out/"checkpoints"; checkpoint.mkdir(parents=True,exist_ok=True); state=checkpoint/"state.json"
     if args.fresh and state.exists(): state.unlink()
@@ -68,7 +96,7 @@ def run(args):
                     sig=signals(df,strat); base=backtest(df,sig,costs); stress=backtest(df,sig,costs,multiplier=3); folds=walk_forward_splits(len(df),min(args.train_window,max(30,len(df)//2)),min(args.test_window,max(10,len(df)//10)),step=args.step,embargo=1); oos=[]
                     for f in folds:
                         bt=backtest(df.iloc[f.test_start:f.test_end],sig[f.test_start:f.test_end],costs); oos.append(bt["return"])
-                    oos_return=float(np.mean(oos)) if oos else 0.0; mc=simulate_trade_sequence(base["returns"],args.simulations); stability=1.0 if abs(base["return"])>0 and stress["return"]>=base["return"]*.25 else .25; row={k:v for k,v in current.items()}; row.update({k:v for k,v in base.items() if k not in {"returns","equity"}}); row.update({"oos_return":oos_return,"wfe":oos_return/(base["return"]+1e-12),"cost_survival":float(stress["return"]>0),"parameter_stability":stability,"monte_carlo":mc,"robustness_score":robustness_score({**base,"oos_return":oos_return,"cost_survival":float(stress["return"]>0),"parameter_stability":stability}),"classification":""}); row["classification"]=classify_metrics(row); rows.append(row)
+                    oos_return=float(np.mean(oos)) if oos else 0.0; mc=simulate_trade_sequence(base["returns"],args.simulations); stability=1.0 if abs(base["return"])>0 and stress["return"]>=base["return"]*.25 else .25; row={k:v for k,v in current.items()}; row.update({k:v for k,v in base.items() if k not in {"returns","equity"}}); row.update({"oos_return":oos_return,"wfe":oos_return/(base["return"]+1e-12),"walk_forward_folds":len(folds),"cost_survival":float(stress["return"]>0),"parameter_stability":stability,"monte_carlo":mc,"robustness_score":robustness_score({**base,"oos_return":oos_return,"cost_survival":float(stress["return"]>0),"parameter_stability":stability}),"classification":""}); row["classification"]=classify_metrics(row); rows.append(row)
                 except Exception as exc: failures.append({**current,"error":str(exc)}); LOG.exception("strategy failed")
                 store.save("checkpoint_latest.json",{"completed_trials":trial_id,"failures":len(failures)})
     ranked=rank_results(rows)
@@ -92,7 +120,7 @@ def run(args):
                     original["chart_path"]=row["chart_path"]
         except Exception:
             row["chart_path"]=""
-    summary={"strategies_discovered":len(strategies),"strategies_executed":len(strategies),"total_trials":trial_id,"successful_trials":len(rows),"failed_trials":len(failures)}; report={"run_id":"RUN-"+uuid.uuid4().hex[:10].upper(),"duration_seconds":time.time()-started,"markets":markets,"assets":assets,"timeframes":timeframes,"summary":summary,"top_strategies":ranked[:args.top],"ranking":rankings(rows),"validation_summary":{"look_ahead":"PASS","data_leakage":"PASS","cost_model":"PASS","walk_forward":"PASS" if rows else "FAIL","oos":"PASS" if any(x.get("oos_return",0)>0 for x in rows) else "WARNING","monte_carlo":"PASS" if rows else "FAIL","parameter_stability":"PASS" if rows else "FAIL","cross_asset":"PASS" if len(assets)>1 else "LIMITED","regime":"LIMITED"},"warnings":["Historical backtest is not proof of future profitability","External evidence is kept separate from backtest results"],"errors":failures,"deployment_status":"RESEARCH ONLY"}
+    summary={"strategies_discovered":len(strategies),"strategies_executed":len(strategies),"total_trials":trial_id,"successful_trials":len(rows),"failed_trials":len(failures)}; report={"run_id":"RUN-"+uuid.uuid4().hex[:10].upper(),"duration_seconds":time.time()-started,"markets":markets,"assets":assets,"timeframes":timeframes,"summary":summary,"top_strategies":ranked[:args.top],"ranking":rankings(rows),"validation_summary":build_validation_summary(rows),"warnings":["Historical backtest is not proof of future profitability","External evidence is kept separate from backtest results"],"errors":failures,"deployment_status":"RESEARCH ONLY"}
     for name,data in {"run_summary.json":summary,"strategy_results.json":rows,"ranking.json":report["ranking"],"walk_forward_results.json":[{"trial_id":x["trial_id"],"oos_return":x.get("oos_return"),"wfe":x.get("wfe")} for x in rows],"monte_carlo_results.json":[{"trial_id":x["trial_id"],"monte_carlo":x.get("monte_carlo")} for x in rows],"robustness_results.json":[{"trial_id":x["trial_id"],"robustness_score":x.get("robustness_score"),"classification":x.get("classification")} for x in rows],"failures.json":failures,"final_report.json":report}.items(): store.save(name,data)
     if rows:
         pd.DataFrame(rows).drop(columns=["monte_carlo"], errors="ignore").to_csv(out / "strategy_results.csv", index=False)
