@@ -159,8 +159,7 @@ curl -fsS https://signalo.avyd.ir/api/health/ready
   recreate می‌شود، روی اولین deploy تازه ساخته می‌شوند، و اگر کانفیگ عوض نشده و
   healthy باشند no-op است) و بعد، اگر postgres در حال اجرا باشد، بک‌آپ می‌گیرد
   (`/root/srv/signalo-backups`، خارج از repo).
-- بک‌آپ زمان‌بندی‌شده: نمونه‌ی cron در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md)
-  بخش ۱۴ را با مسیرهای `/root/srv/signalo` تنظیم کنید.
+- بک‌آپ زمان‌بندی‌شده: `staging-host-setup.sh` تایمر روزانه‌ی `signalo-backup.timer` را نصب و فعال می‌کند (تنظیمات در `/etc/signalo/backup.env`، کپی off-host با `OFFSITE_RSYNC_TARGET`). جزئیات و دستورهای بررسی: [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۴.
 - rollback و restore طبق بخش‌های ۳ و ۵ همان سند انجام می‌شود؛ روی استیجینگ هم
   `down-clean` و حذف volume ممنوع است مگر روی دیتابیس disposable.
 

@@ -15,6 +15,9 @@
 # Environment overrides:
 #   DEPLOY_DIR          checkout to deploy (default /root/srv/signalo)
 #   DEPLOY_BRANCH       branch to deploy (default main)
+#   DEPLOY_LOCK_FILE    flock file serializing deploys
+#                       (default /run/lock/signalo-deploy.lock)
+#   DEPLOY_LOCK_WAIT    seconds to wait for a concurrent deploy (default 1800)
 #   ALLOW_FETCH_FAIL=1  warn instead of failing when git fetch fails
 #                       (first run from a local copy before the server has a
 #                       working GitHub deploy key; never set this for CI)
@@ -24,6 +27,40 @@ set -euo pipefail
 
 deploy_dir="${DEPLOY_DIR:-/root/srv/signalo}"
 branch="${DEPLOY_BRANCH:-main}"
+
+# --- single-instance lock (issue #33) ------------------------------------
+# A manual deploy and a CI deploy can overlap; two concurrent runs would race
+# on git pull, migrations and container recreation. Serialize the WHOLE deploy
+# (including the pull/re-exec below) with flock on FD 9: the descriptor and
+# the lock survive the exec, and the lock is released exactly when the deploy
+# process exits. Waiting is chosen over failing fast: the second deploy then
+# runs against the already-updated tree instead of dying with an obscure
+# error, while DEPLOY_LOCK_WAIT bounds a stuck first deploy (the CI job
+# itself times out after 60 minutes).
+deploy_lock_file="${DEPLOY_LOCK_FILE:-/run/lock/signalo-deploy.lock}"
+deploy_lock_wait="${DEPLOY_LOCK_WAIT:-1800}"
+if [[ "${SIGNALO_DEPLOY_LOCKED:-0}" != "1" ]]; then
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "error: flock not found (util-linux); cannot serialize deploys" >&2
+    exit 1
+  fi
+  if [[ ! -d "$(dirname -- "$deploy_lock_file")" ]]; then
+    mkdir -p -- "$(dirname -- "$deploy_lock_file")" || {
+      echo "error: cannot create lock directory for $deploy_lock_file" >&2
+      exit 1
+    }
+  fi
+  if ! { exec 9>"$deploy_lock_file"; }; then
+    echo "error: cannot open lock file $deploy_lock_file" >&2
+    exit 1
+  fi
+  if ! flock -w "$deploy_lock_wait" 9; then
+    echo "error: timed out after ${deploy_lock_wait}s waiting for $deploy_lock_file; another deploy is still running" >&2
+    exit 75
+  fi
+  export SIGNALO_DEPLOY_LOCKED=1
+  echo "==> deploy lock acquired: $deploy_lock_file"
+fi
 
 # --- update code, then re-exec -------------------------------------------
 # Re-exec after the pull: when this file itself is replaced by the pull, the

@@ -13,7 +13,7 @@ TEST_COMPOSE_CMD = $(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) -f $(COM
 # Full-stack build/up lives in T50. Postgres backup/restore was added in T63;
 # generic integration tests remain separate. Test-DB targets cover T21-T27.
 .PHONY: env check-env config build certs up migrate up-data down down-clean ps logs \
-	health-data test-python test-unit test-contract test-web test-all \
+	health-data test-python test-unit test-contract test-web test-all test-backup \
 	test-db-up test-db-down migrate-test reset-test-db seed-test verify-db \
 	backup restore-test test-api-auth e2e-install test-e2e \
 	admin-grant admin-revoke admin-list
@@ -159,6 +159,11 @@ test-api-auth: check-env seed-test
 
 test-python:
 	python3 -m pytest -q
+
+# Offline shell tests for backup retention, checksum-verified restore and
+# deploy locking (issue #33). No Docker/Postgres/systemd is touched.
+test-backup:
+	bash scripts/test-backup-tooling.sh
 
 test-unit:
 	python3 -m pytest -q tests/saas/unit

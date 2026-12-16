@@ -8,6 +8,13 @@
 #
 # Secrets are sourced from infra/.env, passed into the Postgres container via
 # its own environment, and never printed or placed on a host command line.
+#
+# Every successful dump gets a <dump>.sha256 sidecar (verified by
+# scripts/db-restore.sh before it drops or restores anything). Afterwards the
+# directory is pruned by scripts/db-backup-prune.sh to the documented
+# 7 daily / 4 weekly / 12 monthly set (issue #33), so the per-deploy snapshots
+# taken by scripts/deploy-staging.sh cannot grow without bound. Disable the
+# prune with BACKUP_PRUNE_DISABLED=1 or tune it with BACKUP_RETENTION_*.
 set -euo pipefail
 
 script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -106,6 +113,30 @@ mv -f "$tmp_file" "$final_path"
 tmp_file=""
 chmod 600 "$final_path"
 
+# SHA-256 sidecar for scripts/db-restore.sh. Written atomically after the dump
+# rename and verified immediately, so a half-written sidecar never survives.
+sidecar="$final_path.sha256"
+sidecar_tmp="$sidecar.tmp"
+cleanup_sidecar() { rm -f -- "$sidecar_tmp"; }
+trap 'cleanup; cleanup_sidecar' EXIT
+if ! (cd "$backup_dir" && sha256sum "$dump_name" >"$dump_name.sha256.tmp"); then
+  fail "could not compute the SHA-256 checksum for $final_path"
+fi
+chmod 600 "$backup_dir/$dump_name.sha256.tmp"
+mv -f -- "$backup_dir/$dump_name.sha256.tmp" "$sidecar"
+chmod 600 "$sidecar"
+if ! (cd "$backup_dir" && sha256sum -c --quiet "$dump_name.sha256"); then
+  fail "the SHA-256 sidecar does not match the dump: $sidecar"
+fi
+
+# Keep the directory bounded (7/4/12 by default). A prune failure must not
+# invalidate a good dump, so it is reported but does not fail the backup.
+if [[ "${BACKUP_PRUNE_DISABLED:-0}" != "1" && -x "$script_dir/db-backup-prune.sh" ]]; then
+  if ! BACKUP_DIR="$backup_dir" "$script_dir/db-backup-prune.sh"; then
+    printf 'warning: retention pruning failed; the backup itself is intact\n' >&2
+  fi
+fi
+
 finished_at="$(date +%s)"
 duration_seconds="$((finished_at - started_at))"
 size_bytes="$(wc -c <"$final_path" | tr -d ' ')"
@@ -114,5 +145,6 @@ size_human="$(du -h "$final_path" | cut -f1)"
 printf 'BACKUP_OK\n'
 printf '  database: %s\n' "$backup_database"
 printf '  file: %s\n' "$final_path"
+printf '  checksum: %s\n' "$sidecar"
 printf '  size: %s bytes (%s)\n' "$size_bytes" "$size_human"
 printf '  duration: %ss\n' "$duration_seconds"

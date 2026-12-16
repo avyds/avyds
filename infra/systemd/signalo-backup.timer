@@ -1,0 +1,22 @@
+# Daily backup timer for the SaaS stack (issue #33).
+#
+# Installed and enabled by scripts/staging-host-setup.sh:
+#   systemctl list-timers signalo-backup.timer
+#   systemctl start signalo-backup.service   # manual run
+#   journalctl -u signalo-backup.service -n 50
+#
+# Persistent=true catches up a missed run after downtime. RandomizedDelaySec
+# spreads the load on the shared host; 02:17 local time matches the cron
+# sample this replaces.
+[Unit]
+Description=Daily Signalo Postgres backup timer
+
+[Timer]
+OnCalendar=*-*-* 02:17:00
+Persistent=true
+RandomizedDelaySec=300
+AccuracySec=1min
+Unit=signalo-backup.service
+
+[Install]
+WantedBy=timers.target
