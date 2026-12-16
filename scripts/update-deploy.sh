@@ -6,7 +6,7 @@
 #      GitHub, npm, PyPI and Debian are reachable through it
 #   2. fetches the latest commit of the *current* branch through that proxy and
 #      fast-forwards the worktree
-#   3. builds the api, web and worker images with the proxy injected only as a
+#   3. builds the api, web, worker and migrate(tools) images with the proxy injected only as a
 #      build argument
 #   4. runs the one-shot migration/seed service
 #   5. starts the stack and waits for every healthcheck
@@ -372,7 +372,7 @@ ensure_certs() {
 check_image_proxy_leak() {
   local image envs
 
-  for image in signalo-api:local signalo-web:local signalo-worker:local; do
+  for image in signalo-api:local signalo-api-tools:local signalo-web:local signalo-worker:local; do
     docker image inspect "$image" >/dev/null 2>&1 || continue
     envs="$(docker image inspect "$image" --format '{{range .Config.Env}}{{println .}}{{end}}')"
     if [[ "$envs" == *"$PROXY"* ]]; then
@@ -438,7 +438,7 @@ main() {
   log "Validating Compose configuration"
   "${COMPOSE[@]}" config --quiet
 
-  log "Building api, web and worker images through proxy"
+  log "Building api, web, worker and migrate(tools) images through proxy"
   if ! "${COMPOSE[@]}" build \
     --build-arg "http_proxy=$PROXY" \
     --build-arg "https_proxy=$PROXY" \
@@ -450,7 +450,7 @@ main() {
     --build-arg "FTP_PROXY=$PROXY" \
     --build-arg "no_proxy=$NO_PROXY_VALUE" \
     --build-arg "NO_PROXY=$NO_PROXY_VALUE" \
-    api web worker; then
+    api web worker migrate; then
     die "Docker build failed. If base-image pulls failed, dockerd needs its own proxy; client proxy variables cannot proxy daemon pulls."
   fi
 

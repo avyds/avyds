@@ -103,7 +103,8 @@ services:
     # are inherited from the base service.
 
   nginx-e2e:
-    image: nginx:1.27-alpine
+    # nginx:1.27-alpine, pinned by manifest-list digest (issue #30).
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     # #28: same ceilings as the base nginx service. Exceptions are the
     # subset this HTTP-only variant provably needs (boot-verified): it
     # listens on 80 and drops workers to the nginx user, but mounts no TLS
@@ -120,6 +121,15 @@ services:
       - CHOWN
       - SETUID
       - SETGID
+    # #30: same read-only rootfs + tmpfs set as the base nginx (no TLS key
+    # here). Boot-verified by the E2E stack run.
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     ports:
       # Loopback only (issue #29), like compose.test.yml/compose.staging.yml.
       - "127.0.0.1:${E2E_HTTP_PORT:-8080}:80"

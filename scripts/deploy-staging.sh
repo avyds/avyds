@@ -8,7 +8,7 @@
 #
 #   git fetch + ff-only pull  ->  recreate postgres/redis with the current
 #   compose config (healthy)   ->  backup (if postgres is running)
-#   -> build api/web/worker   ->  migrate + seed
+#   -> build api/web/worker/migrate(tools) -> migrate + seed
 #   -> up --wait (staging overlay: host nginx in front, loopback ports)
 #   -> health checks
 #
@@ -112,8 +112,8 @@ else
   echo "==> postgres not running yet; skipping pre-deploy backup"
 fi
 
-echo "==> building images (api, web, worker)"
-"${compose_cmd[@]}" build api web worker
+echo "==> building images (api, web, worker, migrate tools)"
+"${compose_cmd[@]}" build api web worker migrate
 
 echo "==> starting data plane"
 "${compose_cmd[@]}" up -d --wait postgres redis

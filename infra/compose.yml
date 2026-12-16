@@ -34,6 +34,14 @@
 # (interpolation into the redis command ONLY; it is never injected as a
 # container environment variable anywhere, so the #13 secret-isolation
 # allowlists are unaffected) while keeping --maxmemory-policy noeviction.
+#
+# Uniform hardening (#30): every long-running service is read_only with
+# tmpfs only for the paths it actually writes, no-new-privileges:true, and
+# its base image pinned by manifest-list digest (readable tag in the comment
+# above each image). The API image is split into a slim runtime (prod deps +
+# dist) and a `tools` stage used by the one-shot migrate service. Per-service
+# matrix, exceptions, boot evidence and the digest update procedure:
+# docs/guides/SAAS_OPERATIONS_FA.md section 22.
 
 name: signalo
 
@@ -45,7 +53,9 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:16-alpine
+    # postgres:16-alpine, pinned by manifest-list digest (issue #30). Update
+    # procedure: docs/guides/SAAS_OPERATIONS_FA.md section 22.
+    image: postgres:16-alpine@sha256:74da1b01945a2d0fa0970e7fdcb172e5b8efc45f87d0ead19be6f95f0c0e663d
     # #28 limits: generous for the default shared_buffers (128m) plus
     # connection backends/work_mem headroom; see ops doc section 21.
     deploy:
@@ -75,6 +85,17 @@ services:
       - SETGID
       - DAC_OVERRIDE
       - FOWNER
+    # #30 hardening: the rootfs is read-only; the only writable paths are
+    # PGDATA (the pgdata volume), the unix-socket directory and /tmp. tmpfs
+    # content is lost on recreate, which is fine for a socket and temp files.
+    # no-new-privileges does not block the entrypoint's privilege DROP to
+    # postgres (su/setpriv). Existing-volume boot evidence: ops doc section 22.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-signalo}
       POSTGRES_USER: ${POSTGRES_USER:-signalo}
@@ -94,7 +115,8 @@ services:
       - backend-net
 
   redis:
-    image: redis:7-alpine
+    # redis:7-alpine, pinned by manifest-list digest (issue #30).
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     # #28 limits: the container ceiling (768m) deliberately sits above
     # --maxmemory (default 512mb, REDIS_MAXMEMORY below) to leave headroom
     # for client output buffers, fragmentation and the copy-on-write spike
@@ -123,6 +145,15 @@ services:
       - SETUID
       - SETGID
       - DAC_OVERRIDE
+    # #30 hardening: /data (the redisdata volume) stays writable for AOF/RDB;
+    # the rootfs is read-only with /tmp as the only tmpfs. no-new-privileges
+    # does not block the entrypoint's privilege DROP to redis. Existing-volume
+    # boot evidence: ops doc section 22.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     command:
       - redis-server
       - --appendonly
@@ -173,6 +204,15 @@ services:
           cpus: "2.0"
           pids: 256
     cap_drop: ["ALL"]
+    # #30 hardening: the API only writes to /tmp (HOME/TMPDIR: Prisma engine
+    # cache, argon2 scratch), so the rootfs is read-only with a /tmp tmpfs.
+    # MAIL_MODE=log (file outbox) is rejected in production and would need a
+    # writable volume for MAIL_OUTBOX_DIR if ever used outside it.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     # Allowlist derived from apps/api/src/config/env.validation.ts (every
     # validated key) plus the two path keys read via ConfigService in
     # result-contract.validator.ts / strategies.service.ts. The API is the
@@ -283,6 +323,16 @@ services:
           cpus: "1.0"
           pids: 256
     cap_drop: ["ALL"]
+    # #30 hardening: read-only rootfs. Next.js standalone still writes its
+    # ISR/fetch/image cache under .next/cache (rss.xml revalidate=60,
+    # sitemap revalidate=3600) and temp files under /tmp, so both are tmpfs;
+    # cache content is disposable and rebuilt after every recreate.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    security_opt:
+      - no-new-privileges:true
     environment:
       NODE_ENV: production
       PORT: "3000"
@@ -313,7 +363,8 @@ services:
   # web and /api/ to api over frontend-net; it is intentionally not attached to
   # backend-net.
   nginx:
-    image: nginx:1.27-alpine
+    # nginx:1.27-alpine, pinned by manifest-list digest (issue #30).
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     # #28 limits: small proxy footprint (worker_connections 1024, 10m SSL
     # session cache); the ceiling only bounds a pathological burst.
     deploy:
@@ -338,6 +389,18 @@ services:
       - CHOWN
       - SETUID
       - SETGID
+    # #30 hardening: read-only rootfs. nginx writes only its temp/cache dirs
+    # (client_body/proxy/fastcgi/uwsgi/scgi_temp), the pid file under /run and
+    # occasional /tmp files; access/error logs stay symlinked to stdout/stderr
+    # in the image, so /var/log/nginx needs no tmpfs. Existing-state boot
+    # evidence (host-mounted mode-600 TLS key): ops doc section 22.
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
@@ -368,7 +431,8 @@ services:
   # then set MAIL_MODE=smtp, SMTP_HOST=mailpit, SMTP_PORT=1025 in infra/.env.
   # The web UI is bound to loopback only; SMTP stays on the backend network.
   mailpit:
-    image: axllent/mailpit:v1.27
+    # axllent/mailpit:v1.27, pinned by manifest-list digest (issue #30).
+    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
     # #28 limits: dev-only inbox (profile `mail`); verified to boot and
     # serve its UI/SMTP with cap_drop: [ALL] and no caps back (ports
     # 1025/8025 are >1024, no entrypoint privilege juggling).
@@ -379,6 +443,13 @@ services:
           cpus: "0.5"
           pids: 128
     cap_drop: ["ALL"]
+    # #30 hardening: dev inbox with an in-memory store; read-only rootfs plus
+    # /tmp tmpfs boots and serves UI/SMTP (ops doc section 22).
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     profiles: ["mail"]
     ports:
       - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
@@ -466,10 +537,21 @@ services:
     logging: *default-logging
 
   # One-shot schema migration + idempotent plan seed. Run it with
-  # `make migrate` (or `docker compose --profile tools run --rm migrate`)
-  # before starting the stack; `docker compose up` never starts it implicitly.
+  # `make migrate` before starting the stack; `docker compose up` never
+  # starts it implicitly. When invoking Compose directly, build this service
+  # first (`docker compose build migrate`) and then
+  # `docker compose --profile tools run --rm migrate`.
   migrate:
-    image: signalo-api:local
+    # Issue #30: the slim API runtime image has no Prisma CLI/ts-node/src, so
+    # the one-shot owner tooling builds the `tools` stage instead. It keeps
+    # the full dependency tree and the ts-node scripts that migrate/seed and
+    # the operator commands need.
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+      target: tools
+      network: ${COMPOSE_BUILD_NETWORK:-default}
+    image: signalo-api-tools:local
     profiles: ["tools"]
     # Owner-side tooling only (issue #21 supersedes the #13-era
     # DATABASE_URL-only allowlist for this service, deliberately):
@@ -487,6 +569,16 @@ services:
       RUNTIME_DB_USER: ${RUNTIME_DB_USER:-signalo_runtime}
       RUNTIME_DB_PASSWORD: ${RUNTIME_DB_PASSWORD:?RUNTIME_DB_PASSWORD is required}
       HOME: /tmp
+    # #30 hardening: proved read-only with /tmp tmpfs (Prisma engine cache and
+    # the bootstrap temp SQL file live there), no-new-privileges and
+    # cap_drop ALL on a disposable database, twice (idempotent seed). Evidence:
+    # ops doc section 22.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
     depends_on:
       postgres:
         condition: service_healthy

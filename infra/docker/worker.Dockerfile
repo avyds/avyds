@@ -1,4 +1,7 @@
-FROM python:3.12-slim AS builder
+# Issue #30: base image pinned by manifest-list digest; the readable tag is
+# python:3.12-slim (as of 2026-12-16). Update per the procedure in
+# docs/guides/SAAS_OPERATIONS_FA.md section 22.
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -15,7 +18,7 @@ RUN python -m pip install --no-cache-dir "setuptools>=61" wheel \
     && python -m pip install --prefix=/install --no-deps --no-build-isolation -e .
 
 
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgomp1 ca-certificates \

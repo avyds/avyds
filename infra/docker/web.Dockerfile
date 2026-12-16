@@ -5,8 +5,12 @@
 # flattening apps/web into /app. There is no apps/web/public directory today, so
 # no public COPY is declared; adding an unconditional COPY would fail every
 # build. If public assets are added later, add the COPY here.
+#
+# Issue #30: every base image is pinned by manifest-list digest. The readable
+# tag is node:22-bookworm-slim (as of 2026-12-16); update the digest with the
+# procedure in docs/guides/SAAS_OPERATIONS_FA.md section 22.
 
-FROM node:22-bookworm-slim AS deps
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS deps
 
 WORKDIR /app/apps/web
 
@@ -14,7 +18,7 @@ COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 
-FROM node:22-bookworm-slim AS build
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS build
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -32,7 +36,7 @@ COPY contracts/v1 /app/contracts/v1
 RUN npm run build
 
 
-FROM node:22-bookworm-slim AS runner
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS runner
 
 ENV NODE_ENV=production \
     PORT=3000 \

@@ -838,7 +838,7 @@ make admin-revoke EMAIL=admin@example.com
 - **nginx-e2e:** همان تست با کانفیگ HTTP-only ‏e2e و بدون `DAC_OVERRIDE` هم بوت شد (کلید TLS ندارد) — فقط همان چهار cap برگردانده شد.
 - **api/web/worker/mailpit:** کاربر نهایی غیرروت (یا در mailpit پورت‌های بالای ۱۰۲۴) است؛ در boot کامل استک یکتا همه healthy بالا آمدند و `CapAdd` آن‌ها خالی ماند.
 
-> توجه: ‏`read_only`، ‏`no-new-privileges` و digest pinning دست‌نخورده مانده‌اند — آن‌ها چرخه‌ی جدا هستند (issue #30).
+> توجه: از issue #30 ‏`read_only`، ‏`no-new-privileges`، tmpfsهای لازم و digest pinning هم اعمال شده‌اند؛ جدول و شواهد در بخش ۲۲ آمده است.
 
 ### Redis: سقف `maxmemory` و معناشناسی rejection
 
@@ -879,3 +879,75 @@ services:
 ### اثبات containment
 
 روی استک یکتا، یک کانتینر throwaway با همان پروفایل worker (`2g`/دو CPU/`512` PID و `cap_drop: [ALL]`) عمداً با تخصیص حافظه balloon شد و در سقف خودش `OOMKilled` گرفت (exit 137)؛ در همان فاصله Postgres روی `pg_isready` و `SELECT 1` پاسخ داد و همه‌ی سرویس‌ها healthy ماندند. همین تست را هرگز روی کانتینر واقعی worker/postgres اجرا نکنید — فقط کانتینر یک‌بارمصرف با همان پروفایل.
+
+## ۲۲. سخت‌سازی imageها: read_only، no-new-privileges و digest pinning (issue #30)
+
+از #30 همه‌ی سرویس‌های long-running علاوه بر محدودیت‌ها/capهای #28 (بخش ۲۱) این‌ها را هم دارند: root filesystem فقط-خواندنی (`read_only: true`)، `security_opt: [no-new-privileges:true]` و tmpfs فقط برای مسیرهایی که واقعاً نوشته می‌شوند. `worker` از قبل همین وضع را داشت و دست‌نخورده ماند. تصاویر پایه هم با digest پین شده‌اند (پایین) و image مربوط به API به دو image تقسیم شده است: runtime باریک و tools.
+
+### read_only و tmpfs هر سرویس
+
+| سرویس | `read_only` | `tmpfs` | `no-new-privileges` | نوشتنی‌های پایدار/استثنا |
+|---|---|---|---|---|
+| `postgres` | بله | `/tmp`، `/var/run/postgresql` | بله | `pgdata` volume روی `/var/lib/postgresql/data` (socket و temp با restart پاک می‌شوند و مشکلی نیست) |
+| `redis` | بله | `/tmp` | بله | `redisdata` volume روی `/data` برای AOF/RDB |
+| `api` | بله | `/tmp` | بله | فقط `HOME`/`TMPDIR=/tmp` (کش موتور Prisma و فایل‌های موقت argon2/Node) |
+| `web` | بله | `/tmp`، `/app/.next/cache` | بله | کش ISR/fetch/image نکست (قابل دور ریختن؛ بعد از هر recreate از نو ساخته می‌شود) |
+| `worker` | بله (از قبل) | `/tmp` | بله (از قبل) | — |
+| `nginx` | بله | `/var/cache/nginx`، `/run`، `/tmp` | بله | logها در image به stdout/stderr سیم‌لینک‌اند؛ TLS و کانفیگ فقط mount خواندنی |
+| `nginx-e2e` (overlay) | بله | همان `nginx` | بله | همان `nginx` بدون کلید TLS و بدون `DAC_OVERRIDE` |
+| `mailpit` (پروفایل `mail`) | بله | `/tmp` | بله | store در حافظه است؛ فقط سرویس توسعه‌ای |
+| `migrate` (پروفایل `tools`) | بله | `/tmp` | بله | `cap_drop: [ALL]`؛ Prisma engine cache و فایل موقت SQL بوت‌استرپ فقط در `/tmp` نوشته می‌شوند |
+
+- `no-new-privileges` مانع **افتادن** سطح دسترسی entrypointهای root به کاربر سرویس (su/setpriv در postgres/redis و user nginx) نمی‌شود؛ فقط گرفتن privilege جدید از طریق setuid/setgid باینری‌ها یا file capability را می‌بندد.
+- capها همان‌هایی هستند که در بخش ۲۱ با شواهد مشخص شده‌اند (`postgres`: ‏`CHOWN`/`SETUID`/`SETGID`/`DAC_OVERRIDE`/`FOWNER`; `redis`: چهار cap بدون `FOWNER`; `nginx`: ‏`NET_BIND_SERVICE`/`DAC_OVERRIDE`/`CHOWN`/`SETUID`/`SETGID`). `read_only`/`no-new-privileges` این capها را حذف نکرده‌اند.
+- استثنای مستند: `MAIL_MODE=log` (فقط خارج از production؛ production آن را رد می‌کند) فایل‌ها را در `MAIL_OUTBOX_DIR` می‌نویسد. با rootfs خواندنی، یا `MAIL_OUTBOX_DIR` را به یک volume/tmpfs قابل نوشتن اشاره دهید یا برای آن محیط `read_only` را در overlay بردارید. حالت پیش‌فرض `disabled` و حالت `smtp` نوشتنی روی دیسک لازم ندارند.
+- tmpfsها عمداً ephemeral هستند: socket پستگرس، فایل‌های temp nginx، cache ISR و `/tmp` بعد از restart/recreate خالی می‌شوند. هیچ داده‌ی پایدار یا صفی آن‌جا نگهداری نمی‌شود؛ داده‌ی واقعی فقط در volumeها و Postgres/Redis است.
+
+### شواهد boot روی volume موجود
+
+برای هر hardening که رفتار runtime را عوض می‌کند، الگوی اثبات این بود: **اول boot ساده روی volume تازه، نوشتن داده، سپس recreate با همان volume و تنظیمات سخت‌شده** (بعد از #28 که فقط روی volume تازه تست کرده بود و روی staging شکست):
+
+- **postgres:** boot ساده، ساخت جدول و درج رکورد، حذف کانتینر؛ boot سخت‌شده (`--read-only --tmpfs /tmp --tmpfs /var/run/postgresql --security-opt no-new-privileges --cap-drop ALL` + پنج cap بخش ۲۱) روی همان volume: `pg_isready` سبز، `SELECT` رکورد قبلی را برگرداند و log بدون خطای `chmod`/`find` بود.
+- **redis:** boot ساده با AOF، نوشتن کلید و `SAVE`، حذف کانتینر؛ boot سخت‌شده روی همان volume: `PING` سبز، کلید خوانده شد و log بارگذاری `appendonly.aof*` را نشان داد.
+- **nginx:** nginx هیچ volume پایدار ندارد؛ وضعیت «موجود» معادلش کلید TLS متعلق به کاربر هاست با mode 600 و دایرکتوری‌های cache در لایه‌ی کانتینر است. boot ساده، سپس recreate سخت‌شده با همان mountها: `curl -k https://127.0.0.1/healthz` پاسخ `200` داد و pid/tempها در tmpfs ساخته شدند.
+- **استک کامل یکتا (پروژه‌ی جدا + env تولیدشده‌ی موقت):** همه‌ی سرویس‌های پایه (`postgres`، `redis`، `api`، `web`، `worker`، `nginx`) با `up -d --wait` healthy شدند؛ صفحه‌ی `/login`، `/healthz`، `/api/health/ready`، `/sitemap.xml` و `/blog/rss.xml` (مسیرهای ISR) با TLS خودامضا `200` دادند.
+- **E2E کامل روی همان نوع استک یکتا:** ۱۶ تست Playwright سبز شد، از جمله «submits a forecast, polls to DONE…» و «runs a catalog strategy…» که یک job پیش‌بینی را از UI تا worker تا نتیجه‌ی DONE پوشش می‌دهند؛ seed و `seed:e2e-admin` هم با `migrate` سخت‌شده اجرا شدند.
+
+بررسی وضعیت runtime:
+
+```bash
+docker inspect <container> --format '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.SecurityOpt}} {{.HostConfig.Tmpfs}}'
+```
+
+### Digest pinning تصاویر پایه
+
+هر `FROM` در `infra/docker/*.Dockerfile` و هر `image:` در Compose (postgres/redis/nginx/mailpit و nginx-e2e) به digest لیست manifest (multi-arch index) پین شده است؛ تگ خوانا در comment همان خط/بالای آن می‌ماند:
+
+| تصویر (تگ خوانا) | digest پین‌شده | تاریخ |
+|---|---|---|
+| `node:22-bookworm-slim` | `sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070` | 2026-12-16 |
+| `python:3.12-slim` | `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016` | 2026-12-16 |
+| `postgres:16-alpine` | `sha256:74da1b01945a2d0fa0970e7fdcb172e5b8efc45f87d0ead19be6f95f0c0e663d` | 2026-12-16 |
+| `redis:7-alpine` | `sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe` | 2026-12-16 |
+| `nginx:1.27-alpine` | `sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10` | 2026-12-16 |
+| `axllent/mailpit:v1.27` | `sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68` | 2026-12-16 |
+
+**رویه‌ی به‌روزرسانی (کادنس پیشنهادی: ماهانه، هنگام advisory امنیتی تصویر پایه، و قبل از release):**
+
+1. digest فعلی تگ را ببینید: `docker buildx imagetools inspect <tag>` (فیلد `Digest` همان index digest است). هرگز digest یک manifest مخصوص پلتفرم را پین نکنید؛ index digest روی amd64/arm64 هر دو کار می‌کند.
+2. همان مقدار را در همه‌ی محل‌های تکرار (هر `FROM` و هر `image:`) جایگزین کنید و تاریخ comment را به‌روز کنید. برای یک تگ مشترک (مثل node در api/web) همه‌ی تکرارها باید یکی بمانند.
+3. اعتبارسنجی: `docker compose --env-file infra/.env -f infra/compose.yml config --quiet` و همان دستور با `-f infra/compose.test.yml`، `-f infra/compose.staging.yml` و `-f infra/compose.e2e.yml` (برای E2E متغیرهای `E2E_*_PASSWORD` لازم‌اند).
+4. build و boot روی یک پروژه‌ی یکتا (`docker compose -p <unique> ...`) و در صورت دسترس `make test-e2e E2E_PROJECT=<unique>`؛ سپس `down -v` فقط برای همان پروژه.
+5. اگر تگ وجود نداشت یا digest عوض شده بود، اول changelog/breaking changes تصویر را بخوانید؛ برای postgres/redis صرفاً به‌خاطر تگ جدید، major/minor را جابه‌جا نکنید.
+
+### Image مربوط به API: runtime باریک در مقابل tools
+
+- `runtime` (stage آخر `api.Dockerfile`؛ همان `signalo-api:local`): فقط dependencyهای production (`npm ci --omit=dev --omit=optional`)، `dist/`، `prisma/` (schema/migrations/seed)، `package.json`، `contracts/v1` و کاتالوگ استراتژی. `src/`، `scripts/`، tsconfigها، ts-node، TypeScript، Jest و Prisma CLI عمداً نیستند. `source-map-support` چون در `dist/main.js` واقعاً require می‌شود به `dependencies` منتقل شد (نه devDependency).
+- `tools` (`--target tools`؛ `signalo-api-tools:local`): dependency کامل، `src/`، `scripts/`، tsconfig و Prisma CLI/ts-node. مصرف‌کننده‌ها: سرویس `migrate`، دستورهای `admin:grant`/`admin:revoke`/`admin:list`، `dlq:requeue` و `seed:e2e-admin`. `make migrate` هر دو image را build می‌کند.
+- بررسی محتوا:
+
+```bash
+docker run --rm signalo-api:local sh -c 'ls /app && ls /app/apps/api && npm ls --omit=dev --depth=0'
+```
+
+باید بدون `src/`، `scripts/`، `tsconfig.json`، `ts-node`، `typescript` و `prisma` باشد. اندازه‌ی image runtime در همین تغییر از ~۶۴۵MB به ~۳۷۶MB رسید (حذف devDependencies و ابزارهای تکراری).
