@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandLink } from "@/components/brand/brand-mark";
@@ -30,6 +36,16 @@ const navigation = [
   },
 ];
 
+function getMenuItems(container: HTMLElement | null): HTMLElement[] {
+  if (!container) {
+    return [];
+  }
+
+  return Array.from(
+    container.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
@@ -40,11 +56,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [resendStatus, setResendStatus] = useState<string | null>(null);
   const [resendError, setResendError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const focusLastMenuItemRef = useRef(false);
 
   useEffect(() => {
     if (!isMenuOpen) {
       return;
     }
+
+    const menuItems = getMenuItems(menuRef.current);
+    const initialItem = focusLastMenuItemRef.current
+      ? menuItems[menuItems.length - 1]
+      : menuItems[0];
+    initialItem?.focus();
 
     function handlePointerDown(event: MouseEvent) {
       if (
@@ -56,9 +80,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     }
 
-    function handleKeyDown(event: KeyboardEvent) {
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
         setIsMenuOpen(false);
+        menuButtonRef.current?.focus();
       }
     }
 
@@ -70,6 +95,62 @@ export function AppShell({ children }: { children: ReactNode }) {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isMenuOpen]);
+
+  function openMenu(focusLastItem: boolean) {
+    focusLastMenuItemRef.current = focusLastItem;
+    setIsMenuOpen(true);
+  }
+
+  function closeMenu() {
+    setIsMenuOpen(false);
+  }
+
+  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const menuItems = getMenuItems(menuRef.current);
+
+    if (menuItems.length === 0) {
+      return;
+    }
+
+    const currentIndex = menuItems.indexOf(
+      document.activeElement as HTMLElement,
+    );
+
+    switch (event.key) {
+      case "ArrowDown": {
+        event.preventDefault();
+        const nextIndex =
+          currentIndex < 0 ? 0 : (currentIndex + 1) % menuItems.length;
+        menuItems[nextIndex]?.focus();
+        break;
+      }
+      case "ArrowUp": {
+        event.preventDefault();
+        const nextIndex =
+          currentIndex < 0
+            ? menuItems.length - 1
+            : (currentIndex - 1 + menuItems.length) % menuItems.length;
+        menuItems[nextIndex]?.focus();
+        break;
+      }
+      case "Home":
+        event.preventDefault();
+        menuItems[0]?.focus();
+        break;
+      case "End":
+        event.preventDefault();
+        menuItems[menuItems.length - 1]?.focus();
+        break;
+      case "Tab":
+        // Let the browser move focus from the trigger, not from an item
+        // that is about to unmount.
+        closeMenu();
+        menuButtonRef.current?.focus();
+        break;
+      default:
+        break;
+    }
+  }
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -155,8 +236,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="ms-auto flex items-center gap-2">
               <div ref={menuRef} className="relative">
                 <button
+                  ref={menuButtonRef}
                   type="button"
-                  onClick={() => setIsMenuOpen((open) => !open)}
+                  onClick={() => {
+                    if (isMenuOpen) {
+                      closeMenu();
+                    } else {
+                      openMenu(false);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "ArrowDown" ||
+                      event.key === "ArrowUp"
+                    ) {
+                      event.preventDefault();
+                      openMenu(event.key === "ArrowUp");
+                    }
+                  }}
                   aria-expanded={isMenuOpen}
                   aria-haspopup="menu"
                   aria-label={profileMessages.accountMenu}
@@ -181,6 +278,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <div
                     role="menu"
                     aria-label={profileMessages.accountMenu}
+                    onKeyDown={handleMenuKeyDown}
                     className="absolute end-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-line bg-paper p-1.5 shadow-float"
                   >
                     <div className="border-b border-line px-3 py-2.5">
@@ -197,16 +295,24 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </div>
                     <Link
                       role="menuitem"
+                      tabIndex={-1}
                       href="/profile"
-                      onClick={() => setIsMenuOpen(false)}
+                      onClick={() => {
+                        closeMenu();
+                        menuButtonRef.current?.focus();
+                      }}
                       className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                     >
                       {profileMessages.profileLink}
                     </Link>
                     <Link
                       role="menuitem"
+                      tabIndex={-1}
                       href="/plans"
-                      onClick={() => setIsMenuOpen(false)}
+                      onClick={() => {
+                        closeMenu();
+                        menuButtonRef.current?.focus();
+                      }}
                       className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                     >
                       {messages.plans}
@@ -214,8 +320,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {user?.role === "ADMIN" ? (
                       <Link
                         role="menuitem"
+                        tabIndex={-1}
                         href="/admin"
-                        onClick={() => setIsMenuOpen(false)}
+                        onClick={() => {
+                          closeMenu();
+                          menuButtonRef.current?.focus();
+                        }}
                         className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                       >
                         {profileMessages.adminLink}
