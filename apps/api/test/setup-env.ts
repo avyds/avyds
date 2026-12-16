@@ -14,6 +14,7 @@ process.env.JWT_ACCESS_SECRET =
   'test-only-jwt-access-secret-0123456789abcdef0123456789abcdef';
 process.env.JWT_ACCESS_TTL_SECONDS = '900';
 process.env.REFRESH_TOKEN_TTL_DAYS = '30';
+process.env.REFRESH_TOKEN_REUSE_GRACE_SECONDS = '10';
 process.env.FORECAST_SWEEPER_ENABLED = 'false';
 process.env.FORECAST_JOBS_STREAM = 'forecast:jobs';
 process.env.FORECAST_POLL_AFTER_MS = '1500';

@@ -624,9 +624,25 @@ REFRESH_TOKEN_RETENTION_DAYS=30
 
 - **AuthToken:** از `AuthTokenService.deleteStale()` موجود استفاده می‌شود؛ کات‌آف ثابت ۷ روزه روی `expires_at`/`used_at` است (ردیف‌های منقضی‌شده یا مصرف‌شده‌ی قدیمی‌تر از ۷ روز). سوییپر سقف batch را به آن پاس می‌دهد، پس حذف AuthToken هم bounded است.
 - **RefreshToken:** ردیف فقط وقتی حذف می‌شود که `revoked_at` آن قدیمی‌تر از `now - REFRESH_TOKEN_RETENTION_DAYS` باشد، یا هرگز revoke نشده باشد و `expires_at` آن قدیمی‌تر از همان cutoff باشد. سشن فعال (`revoked_at IS NULL` و `expires_at` در آینده) هرگز حذف نمی‌شود و توکنی که تازه revoke شده، حتی اگر `expires_at` خیلی قدیمی داشته باشد، تا پایان grace نگه داشته می‌شود.
-- **دلیل grace ‏۳۰ روزه:** پیش‌فرض `REFRESH_TOKEN_TTL_DAYS=30` است، پس توکن revoke‌شده دست‌کم به‌اندازه‌ی کل اعتبار بالقوه‌اش بعد از revoke نگه داشته می‌شود. این پنجره عمداً با تشخیص reuse آینده (issue #34) سازگار است: اگر حذف زودتر انجام می‌شد، replay توکن چرخیده دیگر قابل تشخیص نبود. اگر `REFRESH_TOKEN_TTL_DAYS` را بالا می‌برید، `REFRESH_TOKEN_RETENTION_DAYS` را پایین‌تر از آن نگذارید.
+- **دلیل grace ‏۳۰ روزه:** پیش‌فرض `REFRESH_TOKEN_TTL_DAYS=30` است، پس توکن revoke‌شده دست‌کم به‌اندازه‌ی کل اعتبار بالقوه‌اش بعد از revoke نگه داشته می‌شود. این پنجره عمداً با تشخیص reuse (issue #34) سازگار است: اگر حذف زودتر انجام می‌شد، replay توکن چرخیده دیگر قابل تشخیص نبود. اگر `REFRESH_TOKEN_TTL_DAYS` را بالا می‌برید، `REFRESH_TOKEN_RETENTION_DAYS` را پایین‌تر از آن نگذارید.
 - هر اجرا حداکثر `AUTH_RETENTION_MAX_BATCHES × AUTH_RETENTION_BATCH_SIZE` ردیف از هر جدول را در batchهای کنترل‌شده حذف می‌کند؛ batch بعدی فقط بعد از موفقیت batch قبلی انتخاب می‌شود و شرط حذف هنگام `deleteMany` دوباره بررسی می‌شود.
 - در تست‌های e2e مقدار `AUTH_RETENTION_ENABLED=false` در `setup-env.ts` و `setup-auth-env.ts` تنظیم شده تا cron هنگام تست اجرا نشود (مثل `FORECAST_RETENTION_ENABLED`). تست‌های واحد: `auth-retention.sweeper.spec.ts` و `auth-token.service.spec.ts`.
+
+### پنجره‌ی grace تشخیص reuse توکن refresh (issue #34)
+
+`AuthService.refresh` هر توکن refresh را بعد از استفاده revoke می‌کند. اگر همان توکن دوباره ارائه شود و از `revoked_at` آن بیشتر از پنجره‌ی زیر گذشته باشد، به آن مانند سرقت نگاه می‌شود: همه‌ی توکن‌های فعال همان `session_id` در یک تراکنش revoke می‌شوند و پاسخ `401` است؛ در نتیجه توکن successor که مهاجم گرفته هم بی‌اعتبار می‌شود و کاربر باید دوباره login کند. اگر داخل پنجره باشد (مثلاً refresh هم‌زمان دو tab)، فقط `401` برمی‌گردد و خانواده دست نمی‌خورد.
+
+```text
+REFRESH_TOKEN_REUSE_GRACE_SECONDS=10
+```
+
+| کلید | پیش‌فرض | بازه |
+|---|---|---|
+| `REFRESH_TOKEN_REUSE_GRACE_SECONDS` | `10` | ۰ تا ۳۰۰ |
+
+- مقدار `0` پنجره را غیرفعال می‌کند و توصیه نمی‌شود: refresh موازی مشروع می‌تواند خانواده را revoke کند.
+- این پنجره به retention مربوط نیست: ردیف‌های revoked با `REFRESH_TOKEN_RETENTION_DAYS` (پیش‌فرض ۳۰ روز) نگه داشته می‌شوند، یعنی بسیار بیشتر از پنجره‌ی ۱۰ ثانیه‌ای؛ `REFRESH_TOKEN_RETENTION_DAYS` را هرگز پایین‌تر از `REFRESH_TOKEN_TTL_DAYS` نگذارید، وگرنه replay قابل تشخیص نیست.
+- رویداد امنیتی در log با `refresh_token_reuse_detected` و فیلدهای `userId`، `sessionId`، `revokedTokens` و `action` ثبت می‌شود؛ هیچ توکن یا hashی چاپ نمی‌شود.
 
 ### بررسی وضعیت
 

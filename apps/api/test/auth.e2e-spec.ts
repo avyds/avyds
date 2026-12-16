@@ -89,6 +89,8 @@ describe('Auth (e2e, real Postgres)', () => {
   let loginRefreshToken: string;
   let rotatedRefreshToken: string;
   let finalRefreshToken: string;
+  let familyReplayToken: string;
+  let familySuccessorToken: string;
 
   const responseBodies: unknown[] = [];
 
@@ -369,6 +371,55 @@ describe('Auth (e2e, real Postgres)', () => {
     expect(response.body.error.code).toBe('UNAUTHORIZED');
   });
 
+  it('revokes the whole session family when a rotated token is replayed after the grace window', async () => {
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ email, password: PASSWORD });
+
+    expect(login.status).toBe(200);
+    familyReplayToken = extractRefreshToken(getSetCookies(login));
+
+    const rotation = await request(app.getHttpServer())
+      .post('/api/auth/refresh')
+      .set('Cookie', `${REFRESH_TOKEN_COOKIE}=${familyReplayToken}`);
+
+    expect(rotation.status).toBe(200);
+    familySuccessorToken = extractRefreshToken(getSetCookies(rotation));
+
+    const rotatedRow = await prisma.refreshToken.findUnique({
+      where: { tokenHash: hashRefreshToken(familyReplayToken) },
+    });
+
+    expect(rotatedRow?.revokedAt).toBeInstanceOf(Date);
+
+    // Simulate a replay well after the legitimate rotation (default grace is
+    // 10s), so the presented token counts as stolen rather than concurrent.
+    await prisma.refreshToken.update({
+      where: { id: rotatedRow!.id },
+      data: { revokedAt: new Date(Date.now() - 11_000) },
+    });
+
+    const replay = await request(app.getHttpServer())
+      .post('/api/auth/refresh')
+      .set('Cookie', `${REFRESH_TOKEN_COOKIE}=${familyReplayToken}`);
+
+    expect(replay.status).toBe(401);
+    expect(replay.body.error.code).toBe('UNAUTHORIZED');
+
+    const successorRow = await prisma.refreshToken.findUnique({
+      where: { tokenHash: hashRefreshToken(familySuccessorToken) },
+    });
+    expect(successorRow?.revokedAt).toBeInstanceOf(Date);
+
+    // The successor minted by the rotation is dead too: the family is gone.
+    const successorRefresh = await request(app.getHttpServer())
+      .post('/api/auth/refresh')
+      .set('Cookie', `${REFRESH_TOKEN_COOKIE}=${familySuccessorToken}`);
+
+    expect(successorRefresh.status).toBe(401);
+    expect(successorRefresh.body.error.code).toBe('UNAUTHORIZED');
+  });
+
   it('never returns refresh tokens, hashes, or passwords in response bodies', () => {
     const serialized = JSON.stringify(responseBodies);
 
@@ -378,6 +429,8 @@ describe('Auth (e2e, real Postgres)', () => {
       loginRefreshToken,
       rotatedRefreshToken,
       finalRefreshToken,
+      familyReplayToken,
+      familySuccessorToken,
     ]) {
       expect(serialized).not.toContain(sensitive);
     }
