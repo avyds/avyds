@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loading } from "@/components/ui/loading";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
@@ -18,15 +19,19 @@ export function SessionsCard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
-  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<SessionSummary | null>(
+    null,
+  );
   const [revokingId, setRevokingId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+  const [logoutAllOpen, setLogoutAllOpen] = useState(false);
+  const [logoutAllError, setLogoutAllError] = useState<string | null>(null);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
   const retrying = useRef(false);
   const revoking = useRef(false);
   const loadingController = useRef<AbortController | null>(null);
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
 
   const load = useCallback(async (signal: AbortSignal) => {
     try {
@@ -95,6 +100,14 @@ export function SessionsCard() {
     }
   }
 
+  useEffect(() => {
+    // After a revocation the trigger button is gone with the row, so move
+    // focus to the status message instead of leaving it on <body>.
+    if (statusMessage) {
+      statusRef.current?.focus();
+    }
+  }, [statusMessage]);
+
   async function handleRevoke(session: SessionSummary) {
     if (revoking.current) {
       return;
@@ -102,7 +115,7 @@ export function SessionsCard() {
 
     revoking.current = true;
     setRevokingId(session.id);
-    setActionError(null);
+    setRevokeError(null);
     setStatusMessage(null);
 
     try {
@@ -117,10 +130,10 @@ export function SessionsCard() {
       setSessions((current) =>
         current.filter((item) => item.id !== session.id),
       );
-      setConfirmRevokeId(null);
+      setRevokeTarget(null);
       setStatusMessage(profileMessages.sessionRevoked);
     } catch (error) {
-      setActionError(
+      setRevokeError(
         getRequestErrorMessage(error, profileMessages.sessionRevokeError),
       );
     } finally {
@@ -135,7 +148,7 @@ export function SessionsCard() {
     }
 
     setIsLoggingOutAll(true);
-    setActionError(null);
+    setLogoutAllError(null);
     setStatusMessage(null);
 
     try {
@@ -143,10 +156,9 @@ export function SessionsCard() {
       clearSession();
       router.replace("/login");
     } catch (error) {
-      setActionError(
+      setLogoutAllError(
         getRequestErrorMessage(error, profileMessages.logoutAllError),
       );
-      setConfirmLogoutAll(false);
     } finally {
       setIsLoggingOutAll(false);
     }
@@ -199,9 +211,6 @@ export function SessionsCard() {
       {!isLoading && !loadError && sessions.length > 0 ? (
         <ul className="mt-4 space-y-3">
           {sessions.map((session) => {
-            const isConfirming = confirmRevokeId === session.id;
-            const isRevoking = revokingId === session.id;
-
             return (
               <li
                 key={session.id}
@@ -247,37 +256,17 @@ export function SessionsCard() {
                       </span>
                     ) : null}
 
-                    {isConfirming ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleRevoke(session);
-                          }}
-                          disabled={isRevoking}
-                          aria-busy={isRevoking}
-                          className="rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-danger-800 disabled:opacity-60"
-                        >
-                          {profileMessages.revokeSessionConfirm}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmRevokeId(null)}
-                          disabled={isRevoking}
-                          className="btn-secondary px-3 py-1.5 text-xs"
-                        >
-                          {profileMessages.cancel}
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmRevokeId(session.id)}
-                        className="btn-secondary px-3 py-1.5 text-xs"
-                      >
-                        {profileMessages.revokeSession}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRevokeError(null);
+                        setRevokeTarget(session);
+                      }}
+                      aria-haspopup="dialog"
+                      className="btn-secondary px-3 py-1.5 text-xs"
+                    >
+                      {profileMessages.revokeSession}
+                    </button>
                   </div>
                 </div>
               </li>
@@ -287,14 +276,13 @@ export function SessionsCard() {
       ) : null}
 
       {statusMessage ? (
-        <p role="status" className="mt-4 text-sm font-medium text-mint-800">
+        <p
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          className="mt-4 text-sm font-medium text-mint-800"
+        >
           {statusMessage}
-        </p>
-      ) : null}
-
-      {actionError ? (
-        <p role="alert" className="mt-4 text-sm font-medium text-danger-700">
-          {actionError}
         </p>
       ) : null}
 
@@ -308,40 +296,56 @@ export function SessionsCard() {
           </p>
         </div>
 
-        {confirmLogoutAll ? (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                void handleLogoutAll();
-              }}
-              disabled={isLoggingOutAll}
-              aria-busy={isLoggingOutAll}
-              className="rounded-xl bg-danger-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-danger-800 disabled:opacity-60"
-            >
-              {isLoggingOutAll
-                ? profileMessages.logoutAllPending
-                : profileMessages.logoutAllConfirm}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmLogoutAll(false)}
-              disabled={isLoggingOutAll}
-              className="btn-secondary px-3.5 py-2 text-xs"
-            >
-              {profileMessages.cancel}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmLogoutAll(true)}
-            className="btn-secondary px-3.5 py-2 text-xs"
-          >
-            {profileMessages.logoutAll}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setLogoutAllError(null);
+            setLogoutAllOpen(true);
+          }}
+          aria-haspopup="dialog"
+          className="btn-secondary px-3.5 py-2 text-xs"
+        >
+          {profileMessages.logoutAll}
+        </button>
       </div>
+
+      <ConfirmDialog
+        open={revokeTarget !== null}
+        title={profileMessages.sessionRevokeTitle}
+        description={profileMessages.sessionRevokeDescription}
+        confirmLabel={profileMessages.revokeSessionConfirm}
+        cancelLabel={profileMessages.cancel}
+        error={revokeError}
+        busy={revokingId !== null}
+        onClose={() => {
+          if (revokingId === null) {
+            setRevokeTarget(null);
+            setRevokeError(null);
+          }
+        }}
+        onConfirm={() => {
+          if (revokeTarget) {
+            return handleRevoke(revokeTarget);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={logoutAllOpen}
+        title={profileMessages.logoutAllTitle}
+        description={profileMessages.logoutAllConfirmDescription}
+        confirmLabel={profileMessages.logoutAllConfirm}
+        cancelLabel={profileMessages.cancel}
+        error={logoutAllError}
+        busy={isLoggingOutAll}
+        onClose={() => {
+          if (!isLoggingOutAll) {
+            setLogoutAllOpen(false);
+            setLogoutAllError(null);
+          }
+        }}
+        onConfirm={() => handleLogoutAll()}
+      />
     </section>
   );
 }

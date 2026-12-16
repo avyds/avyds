@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
-import { Modal } from "@/components/admin/modal";
-import { adminMessages } from "@/lib/admin-messages";
+import { useEffect, useId, useRef, useState } from "react";
+import { messages } from "@/lib/messages";
+import { Modal } from "./modal";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -24,18 +24,20 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = adminMessages.confirm,
-  cancelLabel = adminMessages.cancel,
+  confirmLabel = messages.confirm,
+  cancelLabel = messages.cancel,
   tone = "danger",
   requireReason = false,
-  reasonLabel = adminMessages.reason,
-  reasonPlaceholder = adminMessages.reasonPlaceholder,
+  reasonLabel = messages.reason,
+  reasonPlaceholder = messages.reasonPlaceholder,
   error,
   busy = false,
   onClose,
   onConfirm,
 }: ConfirmDialogProps) {
   const reasonId = useId();
+  const confirmRef = useRef<HTMLButtonElement | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement | null>(null);
   const [reason, setReason] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const [internalBusy, setInternalBusy] = useState(false);
@@ -58,7 +60,7 @@ export function ConfirmDialog({
     }
 
     if (requireReason && reason.trim().length === 0) {
-      setValidationError(adminMessages.reasonRequired);
+      setValidationError(messages.reasonRequired);
       return;
     }
 
@@ -86,6 +88,7 @@ export function ConfirmDialog({
       open={open}
       title={title}
       description={description}
+      initialFocusRef={requireReason ? reasonRef : confirmRef}
       onClose={() => {
         if (!isBusy) {
           onClose();
@@ -102,6 +105,7 @@ export function ConfirmDialog({
             {cancelLabel}
           </button>
           <button
+            ref={confirmRef}
             type="button"
             onClick={() => {
               void handleConfirm();
@@ -110,7 +114,7 @@ export function ConfirmDialog({
             aria-busy={isBusy}
             className={confirmClasses}
           >
-            {isBusy ? adminMessages.operationInProgress : confirmLabel}
+            {isBusy ? messages.operationInProgress : confirmLabel}
           </button>
         </div>
       }
@@ -132,7 +136,7 @@ export function ConfirmDialog({
             {isDanger ? "!" : "✓"}
           </span>
           <p className="text-body leading-6 text-ink-soft">
-            {description ?? adminMessages.details}
+            {description ?? messages.details}
           </p>
         </div>
 
@@ -145,6 +149,7 @@ export function ConfirmDialog({
               {reasonLabel}
             </label>
             <textarea
+              ref={reasonRef}
               id={reasonId}
               value={reason}
               onChange={(event) => {

@@ -7,9 +7,10 @@ import {
   useState,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { adminMessages } from "@/lib/admin-messages";
+import { messages } from "@/lib/messages";
 
 export interface ModalProps {
   open: boolean;
@@ -19,6 +20,8 @@ export interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: "md" | "lg" | "xl";
+  /** Element that receives focus when the dialog opens (falls back to the first focusable element). */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -38,6 +41,7 @@ export function Modal({
   children,
   footer,
   size = "md",
+  initialFocusRef,
 }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
@@ -99,10 +103,15 @@ export function Modal({
       ).filter((el) => el.offsetParent !== null || el === document.activeElement);
     }
 
-    // Focus the first field on the next frame so the panel exists in the portal.
+    // Focus the requested control (or the first field) on the next frame so
+    // the panel exists in the portal.
     const raf = requestAnimationFrame(() => {
       const focusable = getFocusable();
-      (focusable[0] ?? panelRef.current)?.focus({ preventScroll: true });
+      (
+        initialFocusRef?.current ??
+        focusable[0] ??
+        panelRef.current
+      )?.focus({ preventScroll: true });
     });
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -143,7 +152,7 @@ export function Modal({
       document.removeEventListener("keydown", handleKeyDown);
       previousFocus?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, initialFocusRef]);
 
   if (!open || !mounted) {
     return null;
@@ -193,7 +202,7 @@ export function Modal({
             <button
               type="button"
               onClick={() => onCloseRef.current()}
-              aria-label={adminMessages.close}
+              aria-label={messages.close}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-paper text-xl leading-none text-muted transition-colors hover:border-ink/25 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span aria-hidden="true" className="-mt-0.5">×</span>

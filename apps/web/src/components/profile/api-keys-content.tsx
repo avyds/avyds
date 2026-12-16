@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FormField } from "@/components/auth/form-field";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loading } from "@/components/ui/loading";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
@@ -24,7 +25,7 @@ export function ApiKeysContent() {
   const [createdKey, setCreatedKey] = useState<CreatedApiKey | null>(null);
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
-  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<ApiKeyRecord | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export function ApiKeysContent() {
   const creating = useRef(false);
   const revoking = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
 
   const load = useCallback(async (signal: AbortSignal) => {
     try {
@@ -74,6 +76,14 @@ export function ApiKeysContent() {
     },
     [],
   );
+
+  useEffect(() => {
+    // The revoke trigger disappears once the key is revoked, so move focus
+    // to the status message instead of leaving it on <body>.
+    if (statusMessage) {
+      statusRef.current?.focus();
+    }
+  }, [statusMessage]);
 
   async function handleRetry() {
     if (retrying.current) {
@@ -195,7 +205,7 @@ export function ApiKeysContent() {
             : item,
         ),
       );
-      setConfirmRevokeId(null);
+      setRevokeTarget(null);
       setStatusMessage(profileMessages.apiKeyRevokedMessage);
     } catch (error) {
       setRevokeError(
@@ -392,8 +402,6 @@ export function ApiKeysContent() {
               <tbody>
                 {apiKeys.map((key) => {
                   const isRevoked = key.revokedAt !== null;
-                  const isConfirming = confirmRevokeId === key.id;
-                  const isRevoking = revokingId === key.id;
 
                   return (
                     <tr
@@ -440,32 +448,14 @@ export function ApiKeysContent() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        {isRevoked ? null : isConfirming ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void handleRevoke(key);
-                              }}
-                              disabled={isRevoking}
-                              aria-busy={isRevoking}
-                              className="rounded-lg bg-danger-700 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
-                            >
-                              {profileMessages.apiKeyRevokeConfirm}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmRevokeId(null)}
-                              disabled={isRevoking}
-                              className="btn-secondary px-2.5 py-1.5 text-xs"
-                            >
-                              {profileMessages.cancel}
-                            </button>
-                          </div>
-                        ) : (
+                        {isRevoked ? null : (
                           <button
                             type="button"
-                            onClick={() => setConfirmRevokeId(key.id)}
+                            onClick={() => {
+                              setRevokeError(null);
+                              setRevokeTarget(key);
+                            }}
+                            aria-haspopup="dialog"
                             className="btn-secondary px-2.5 py-1.5 text-xs"
                           >
                             {profileMessages.apiKeyRevoke}
@@ -481,17 +471,37 @@ export function ApiKeysContent() {
         ) : null}
 
         {statusMessage ? (
-          <p role="status" className="mt-4 text-sm font-medium text-mint-800">
+          <p
+            ref={statusRef}
+            tabIndex={-1}
+            role="status"
+            className="mt-4 text-sm font-medium text-mint-800"
+          >
             {statusMessage}
           </p>
         ) : null}
-
-        {revokeError ? (
-          <p role="alert" className="mt-4 text-sm font-medium text-danger-700">
-            {revokeError}
-          </p>
-        ) : null}
       </section>
+
+      <ConfirmDialog
+        open={revokeTarget !== null}
+        title={profileMessages.apiKeyRevokeTitle}
+        description={profileMessages.apiKeyRevokeDescription}
+        confirmLabel={profileMessages.apiKeyRevokeConfirm}
+        cancelLabel={profileMessages.cancel}
+        error={revokeError}
+        busy={revokingId !== null}
+        onClose={() => {
+          if (revokingId === null) {
+            setRevokeTarget(null);
+            setRevokeError(null);
+          }
+        }}
+        onConfirm={() => {
+          if (revokeTarget) {
+            return handleRevoke(revokeTarget);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -79,6 +79,9 @@ export const profileMessages = {
   sessionUnknownDevice: "دستگاه ناشناس",
   revokeSession: "بستن نشست",
   revokeSessionConfirm: "تأیید بستن نشست",
+  sessionRevokeTitle: "بستن این نشست",
+  sessionRevokeDescription:
+    "این نشست بسته می‌شود و آن دستگاه برای ادامه باید دوباره وارد شود. نشست بسته‌شده قابل بازگردانی نیست.",
   sessionRevoked: "نشست بسته شد.",
   sessionRevokeError: "بستن نشست ممکن نشد. دوباره تلاش کنید.",
   cancel: "انصراف",
@@ -86,9 +89,10 @@ export const profileMessages = {
   logoutAllTitle: "خروج از همه دستگاه‌ها",
   logoutAllLead:
     "همه نشست‌های فعال بسته می‌شوند و برای ادامه باید دوباره وارد شوید.",
+  logoutAllConfirmDescription:
+    "همه نشست‌های فعال، از جمله همین دستگاه، بسته می‌شوند و برای ادامه باید دوباره وارد شوید. این اقدام قابل بازگشت نیست.",
   logoutAll: "خروج از همه دستگاه‌ها",
   logoutAllConfirm: "تأیید خروج از همه دستگاه‌ها",
-  logoutAllPending: "در حال خروج...",
   logoutAllError: "خروج از همه دستگاه‌ها ممکن نشد. دوباره تلاش کنید.",
 
   deleteAccountTitle: "حذف حساب",
@@ -179,6 +183,9 @@ export const profileMessages = {
   apiKeyRevoked: "لغو شده",
   apiKeyRevoke: "لغو کلید",
   apiKeyRevokeConfirm: "تأیید لغو",
+  apiKeyRevokeTitle: "لغو این کلید API",
+  apiKeyRevokeDescription:
+    "این کلید API لغو می‌شود و سرویس‌هایی که با آن کار می‌کنند دسترسی خود را از دست می‌دهند. کلید لغوشده قابل بازگردانی نیست.",
   apiKeyRevokedMessage: "کلید API لغو شد.",
   apiKeyRevokeError: "لغو کلید API ممکن نشد. دوباره تلاش کنید.",
 
