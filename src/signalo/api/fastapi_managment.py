@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from signalo.api.errors import sanitized_http_error
 from signalo.finance.engine import analyze_finances
 
 app = FastAPI(title="Personal Financial Management API", version="1.0")
@@ -50,7 +51,7 @@ def analyze(req: ManagementInput):
     try:
         report = analyze_finances(req.model_dump())
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise sanitized_http_error(exc, context="management analyze", status_code=422, detail="invalid finance input") from exc
     # A report whose own validation failed is a client-visible rejection,
     # not a 200 with validation.passed=false buried in the body (#20).
     # Reports without a validation block (not produced by the real engine)

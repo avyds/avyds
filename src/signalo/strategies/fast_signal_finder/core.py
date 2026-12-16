@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import math
 import threading
 import time
@@ -20,9 +21,12 @@ from typing import Any, Protocol
 
 import requests
 from signalo.core.chart_artifacts import resolve_png_chart
+from signalo.core.errors import ClientInputError
+from signalo.core.public import public_path, sanitize_public
 
 from signalo.paths import OUTPUTS_DIR, REPO_ROOT
 ROOT = REPO_ROOT
+LOG = logging.getLogger(__name__)
 BINANCE_TICKER_24H_URL = "https://api.binance.com/api/v3/ticker/24hr"
 DEFAULT_SIGNAL_TARGET = 3
 MAX_SIGNAL_TARGET = 3
@@ -238,8 +242,18 @@ class FastScanJob:
     error: str | None = None
 
     def public(self) -> dict[str, Any]:
-        data = _jsonable(asdict(self))
-        return data
+        # Never serialize tracebacks or absolute output paths (#37); the
+        # absolute run root stays in the non-field ``output_root`` attribute.
+        return sanitize_public(_jsonable(asdict(self)))
+
+    @property
+    def output_root(self) -> str | None:
+        """Absolute run root for server-side file access; never serialized."""
+        return getattr(self, "_output_root", None)
+
+    @output_root.setter
+    def output_root(self, value: str | None) -> None:
+        self._output_root = value
 
 
 class FastSignalFinderService:
@@ -269,11 +283,11 @@ class FastSignalFinderService:
 
     def validate(self, request: FastScanRequest) -> FastScanRequest:
         if request.model not in self.available_models:
-            raise ValueError(f"Unsupported model: {request.model}")
+            raise ClientInputError("unsupported model")
         if request.analysis_candles < 80:
-            raise ValueError("analysis_candles must be at least 80")
+            raise ClientInputError("analysis_candles must be at least 80")
         if request.chart_candles < 15:
-            raise ValueError("chart_candles must be at least 15")
+            raise ClientInputError("chart_candles must be at least 15")
         return request
 
     def scan(self, request: FastScanRequest) -> dict[str, Any]:
@@ -480,7 +494,7 @@ class FastSignalFinderService:
     def start_scan(self, request: FastScanRequest) -> FastScanJob:
         request = self.validate(request)
         job_id = uuid.uuid4().hex
-        record = FastScanJob(job_id=job_id, request=_jsonable(asdict(request)))
+        record = FastScanJob(job_id=job_id, request=sanitize_public(_jsonable(asdict(request))))
         with self._lock:
             self._jobs[job_id] = record
             self._futures[job_id] = self._executor.submit(self._execute_scan, job_id, request)
@@ -518,7 +532,8 @@ class FastSignalFinderService:
             with self._lock:
                 record.status = "COMPLETED"
                 record.finished_at_utc = datetime.now(timezone.utc).isoformat()
-                record.output_dir = result["output_dir"]
+                record.output_root = result["output_dir"]
+                record.output_dir = public_path(result["output_dir"])
                 record.items_attempted = result["items_attempted"]
                 record.successful_items = result["successful_items"]
                 record.failed_items = result["failed_items"]
@@ -531,8 +546,12 @@ class FastSignalFinderService:
                 record.parallel_timeframes_per_symbol = result["parallel_timeframes_per_symbol"]
                 record.parallel_timeframe_overhang = result["parallel_timeframe_overhang"]
         except Exception as exc:
+            LOG.exception("fast_signal_finder job %s failed", job_id)
             with self._lock:
                 record.status = "FAILED"
                 record.finished_at_utc = datetime.now(timezone.utc).isoformat()
-                record.error = f"{type(exc).__name__}: {exc}"
-                record.request["traceback"] = traceback.format_exc(limit=6)
+                # Public error stays generic; the full message/traceback live
+                # in non-field attributes that asdict()/public() never see.
+                record.error = f"{type(exc).__name__}: scan failed"
+                record.__dict__["_error_detail"] = f"{type(exc).__name__}: {exc}"
+                record.__dict__["_traceback"] = traceback.format_exc(limit=6)

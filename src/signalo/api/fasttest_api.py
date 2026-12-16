@@ -1,8 +1,9 @@
 from pathlib import Path
 from threading import Lock
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from signalo.api.errors import INVALID_PATH, sanitized_http_error
 from signalo.paths import PathContainmentError, default_output_dir, resolve_write_path
 
 router = APIRouter(prefix="/fasttest", tags=["fasttest-final"])
@@ -27,7 +28,7 @@ def run_fasttest(req: FastTestRunRequest):
     try:
         output_dir = str(resolve_write_path(req.output_dir or default_output_dir("fasttest")))
     except PathContainmentError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise sanitized_http_error(exc, context="fasttest output path", status_code=422, detail=INVALID_PATH) from exc
     try:
         from signalo.runners.fasttest_final import argparse, run
         args = argparse.Namespace(
@@ -44,6 +45,8 @@ def run_fasttest(req: FastTestRunRequest):
             _state.update(status="COMPLETED", last_result=result, error=None)
         return {"status": "COMPLETED", "run_id": result["run_id"], "summary": result["summary"]}
     except Exception as exc:
+        # The public status/error fields stay generic; the full exception is
+        # logged server-side by sanitized_http_error (#37).
         with _lock:
-            _state.update(status="FAILED", error=str(exc))
-        raise HTTPException(status_code=500, detail=str(exc))
+            _state.update(status="FAILED", error=f"{type(exc).__name__}: fasttest run failed")
+        raise sanitized_http_error(exc, context="fasttest run", status_code=500) from exc
