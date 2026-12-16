@@ -182,6 +182,7 @@ export function ForecastForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
   const usageController = useRef<AbortController | null>(null);
+  const strategiesController = useRef<AbortController | null>(null);
   const marketId = useId();
   const timeframeId = useId();
   const sessionId = useId();
@@ -237,45 +238,62 @@ export function ForecastForm() {
     };
   }, [fetchUsage]);
 
-  useEffect(() => {
+  const fetchStrategies = useCallback(async () => {
+    strategiesController.current?.abort();
+
     const controller = new AbortController();
+    strategiesController.current = controller;
 
-    void (async () => {
-      try {
-        const response = await apiFetch<StrategiesResponse>("/strategies", {
-          signal: controller.signal,
-        });
-        const list = Array.isArray(response?.strategies)
-          ? response.strategies.filter(
-              (item) => typeof item?.id === "string" && item.id.length > 0,
-            )
-          : [];
+    try {
+      const response = await apiFetch<StrategiesResponse>("/strategies", {
+        signal: controller.signal,
+      });
+      const list = Array.isArray(response?.strategies)
+        ? response.strategies.filter(
+            (item) => typeof item?.id === "string" && item.id.length > 0,
+          )
+        : [];
 
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setStrategies(list);
-        setStrategyId((current) => current || list[0]?.id || "");
-      } catch {
-        if (!controller.signal.aborted) {
-          setStrategiesError(messages.forecastStrategyLoadError);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setStrategiesLoading(false);
-        }
+      if (controller.signal.aborted) {
+        return;
       }
+
+      setStrategies(list);
+      setStrategiesError(null);
+      setStrategyId((current) => current || list[0]?.id || "");
+    } catch {
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      setStrategies([]);
+      setStrategiesError(messages.forecastStrategyLoadError);
+    } finally {
+      if (!controller.signal.aborted) {
+        setStrategiesLoading(false);
+      }
+
+      if (strategiesController.current === controller) {
+        strategiesController.current = null;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void (async () => {
+      await fetchStrategies();
     })();
 
     return () => {
-      controller.abort();
+      strategiesController.current?.abort();
     };
-  }, []);
+  }, [fetchStrategies]);
 
   const maxCandles = usage?.maxCandles ?? 0;
   const planLabel = usage ? getPlanLabel(usage.planId) : "";
   const selectedStrategy = strategies.find((item) => item.id === strategyId);
+  const hasStrategySelect =
+    !strategiesLoading && !strategiesError && strategies.length > 0;
   const strategyTimeframes = selectedStrategy?.timeframes ?? TIMEFRAMES;
   const availableTimeframes =
     mode === "strategy" ? strategyTimeframes : TIMEFRAMES;
@@ -307,6 +325,10 @@ export function ForecastForm() {
   }
 
   function handleModeChange(nextMode: ForecastMode) {
+    if (nextMode === "strategy" && strategiesLoading) {
+      return;
+    }
+
     setMode(nextMode);
     clearError("strategy");
     clearError("timeframe");
@@ -434,7 +456,7 @@ export function ForecastForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (submitting.current || !usage) {
+    if (submitting.current || !usage || strategiesLoading) {
       return;
     }
 
@@ -556,10 +578,11 @@ export function ForecastForm() {
               key={option.value}
               type="button"
               aria-pressed={selected}
+              disabled={option.value === "strategy" && strategiesLoading}
               onClick={() => {
                 handleModeChange(option.value);
               }}
-              className={`rounded-xl border px-4 py-3 text-sm font-bold transition-colors ${
+              className={`rounded-xl border px-4 py-3 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                 selected
                   ? "border-ink bg-ink text-mint-200"
                   : "border-line bg-white/60 text-ink-soft hover:border-line-strong"
@@ -572,16 +595,45 @@ export function ForecastForm() {
       </div>
 
       {mode === "strategy" ? (
-        <div className="space-y-2 rounded-2xl border border-line bg-canvas/40 p-4">
-          <label htmlFor={strategyIdValue} className="field-label">
+        <div
+          aria-busy={strategiesLoading}
+          className="space-y-2 rounded-2xl border border-line bg-canvas/40 p-4"
+        >
+          <label
+            htmlFor={hasStrategySelect ? strategyIdValue : undefined}
+            className="field-label"
+          >
             {messages.forecastStrategySelect}
           </label>
           {strategiesLoading ? (
             <p className="text-sm text-muted">{messages.forecastStrategyLoading}</p>
           ) : strategiesError ? (
-            <p role="alert" className="text-sm font-medium text-red-700">
-              {strategiesError}
-            </p>
+            <div
+              role="alert"
+              className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="flex items-start gap-2.5 font-medium">
+                <span
+                  aria-hidden="true"
+                  className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+                />
+                {strategiesError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStrategiesLoading(true);
+                  setStrategiesError(null);
+                  clearError("strategy");
+                  void fetchStrategies();
+                }}
+                className="self-start rounded-xl bg-red-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
+              >
+                {messages.forecastStrategyRetry}
+              </button>
+            </div>
+          ) : strategies.length === 0 ? (
+            <p className="text-sm text-muted">{messages.forecastStrategyEmpty}</p>
           ) : (
             <select
               id={strategyIdValue}
@@ -589,7 +641,11 @@ export function ForecastForm() {
               value={strategyId}
               onChange={handleStrategyChange}
               aria-invalid={errors.strategy ? true : undefined}
-              aria-describedby={errors.strategy ? strategyErrorId : undefined}
+              aria-describedby={
+                hasStrategySelect && errors.strategy
+                  ? strategyErrorId
+                  : undefined
+              }
               className={getSelectClasses(Boolean(errors.strategy))}
             >
               {strategies.map((item) => (
@@ -608,7 +664,7 @@ export function ForecastForm() {
               </p>
             </div>
           ) : null}
-          {errors.strategy ? (
+          {hasStrategySelect && errors.strategy ? (
             <p id={strategyErrorId} className="text-sm font-medium text-red-700">
               {errors.strategy}
             </p>
@@ -900,8 +956,8 @@ export function ForecastForm() {
 
         <button
           type="submit"
-          disabled={isSubmitting}
-          aria-busy={isSubmitting}
+          disabled={isSubmitting || strategiesLoading}
+          aria-busy={isSubmitting || strategiesLoading}
           className="btn-primary w-full py-3 sm:w-auto sm:px-8"
         >
           {isSubmitting ? messages.forecastSubmitting : messages.forecastSubmit}
