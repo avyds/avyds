@@ -32,11 +32,11 @@ export function LevelsCard({ result }: { result: ForecastResult }) {
             {formatLevels(result.levels.support)}
           </dd>
         </div>
-        <div className="rounded-2xl border border-red-100 bg-red-50/50 p-3.5">
-          <dt className="text-xs font-medium text-red-700">
+        <div className="rounded-2xl border border-danger-100 bg-danger-50/50 p-3.5">
+          <dt className="text-xs font-medium text-danger-700">
             {messages.forecastResistanceLevels}
           </dt>
-          <dd className="mt-1.5 font-bold tabular-nums text-red-900">
+          <dd className="mt-1.5 font-bold tabular-nums text-danger-900">
             {formatLevels(result.levels.resistance)}
           </dd>
         </div>

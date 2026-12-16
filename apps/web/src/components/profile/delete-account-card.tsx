@@ -95,15 +95,15 @@ export function DeleteAccountCard() {
   return (
     <section
       aria-labelledby="delete-account-title"
-      className="rounded-3xl border border-red-200 bg-red-50/40 p-6 shadow-card sm:p-7"
+      className="rounded-3xl border border-danger-200 bg-danger-50/40 p-6 shadow-card sm:p-7"
     >
       <h2
         id="delete-account-title"
-        className="text-lg font-bold tracking-tight text-red-800 sm:text-xl"
+        className="text-lg font-bold tracking-tight text-danger-800 sm:text-xl"
       >
         {profileMessages.deleteAccountTitle}
       </h2>
-      <p className="mt-1.5 text-sm leading-7 text-red-900/80">
+      <p className="mt-1.5 text-sm leading-7 text-danger-900/80">
         {profileMessages.deleteAccountLead}
       </p>
 
@@ -111,11 +111,11 @@ export function DeleteAccountCard() {
         {formError ? (
           <p
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-red-300 bg-red-50 px-3.5 py-3 text-sm font-medium text-red-800"
+            className="flex items-start gap-2.5 rounded-xl border border-danger-300 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
           >
             <span
               aria-hidden="true"
-              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
             />
             {formError}
           </p>
@@ -151,7 +151,7 @@ export function DeleteAccountCard() {
             type="submit"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
-            className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-danger-700 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting
               ? profileMessages.deleteAccountPending

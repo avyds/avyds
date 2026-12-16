@@ -10,11 +10,11 @@ const paymentStatusLabels: Record<PaymentStatus, string> = {
 };
 
 const paymentStatusClasses: Record<PaymentStatus, string> = {
-  PENDING: "bg-amber-100 text-amber-900",
-  PAID: "bg-mint-100 text-mint-900",
-  FAILED: "bg-red-100 text-red-800",
+  PENDING: "bg-warning-100 text-warning-900",
+  PAID: "bg-success-100 text-success-900",
+  FAILED: "bg-danger-100 text-danger-800",
   CANCELED: "bg-canvas text-muted",
-  REFUNDED: "bg-sky-100 text-sky-900",
+  REFUNDED: "bg-info-100 text-info-900",
 };
 
 const subscriptionStatusLabels: Record<SubscriptionStatus, string> = {
@@ -25,10 +25,10 @@ const subscriptionStatusLabels: Record<SubscriptionStatus, string> = {
 };
 
 const subscriptionStatusClasses: Record<SubscriptionStatus, string> = {
-  ACTIVE: "bg-mint-100 text-mint-900",
-  PENDING: "bg-amber-100 text-amber-900",
+  ACTIVE: "bg-success-100 text-success-900",
+  PENDING: "bg-warning-100 text-warning-900",
   CANCELED: "bg-canvas text-muted",
-  EXPIRED: "bg-red-100 text-red-800",
+  EXPIRED: "bg-danger-100 text-danger-800",
 };
 
 export function getPaymentStatusLabel(status: PaymentStatus): string {
@@ -38,7 +38,7 @@ export function getPaymentStatusLabel(status: PaymentStatus): string {
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${paymentStatusClasses[status] ?? "bg-canvas text-muted"}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-bold ${paymentStatusClasses[status] ?? "bg-canvas text-muted"}`}
     >
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
       {getPaymentStatusLabel(status)}
@@ -53,7 +53,7 @@ export function SubscriptionStatusBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${subscriptionStatusClasses[status] ?? "bg-canvas text-muted"}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-bold ${subscriptionStatusClasses[status] ?? "bg-canvas text-muted"}`}
     >
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
       {subscriptionStatusLabels[status] ?? status}

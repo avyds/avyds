@@ -6,7 +6,7 @@ function toneClasses(actionability: string): string {
     return "border-mint-200 bg-mint-50 text-mint-800";
   }
 
-  return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-warning-200 bg-warning-50 text-warning-800";
 }
 
 export function StrategyCard({ result }: { result: ForecastResult }) {
@@ -136,7 +136,7 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
               {messages.forecastStrategyNoWarnings}
             </p>
           ) : (
-            <ul className="mt-2 space-y-1.5 text-sm text-amber-800">
+            <ul className="mt-2 space-y-1.5 text-sm text-warning-800">
               {strategyWarnings.map((warning, index) => (
                 <li key={`${warning}-${index}`}>{warning}</li>
               ))}

@@ -27,7 +27,7 @@ export function BlogToc({ entries }: BlogTocProps) {
           >
             <Link
               href={`#${entry.id}`}
-              className="text-[13px] font-semibold leading-7 text-muted hover:text-ink hover:underline hover:underline-offset-4"
+              className="text-body font-semibold leading-7 text-muted hover:text-ink hover:underline hover:underline-offset-4"
             >
               {entry.text}
             </Link>

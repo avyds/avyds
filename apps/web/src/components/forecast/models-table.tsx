@@ -9,7 +9,7 @@ import type {
 } from "@/lib/contracts";
 
 const headerCellClasses =
-  "whitespace-nowrap px-3 py-3.5 text-right text-[11px] font-bold text-muted";
+  "whitespace-nowrap px-3 py-3.5 text-right text-caption font-bold text-muted";
 const bodyCellClasses = "px-3 py-3.5 align-top text-sm text-ink-soft";
 
 function getKindLabel(kind: ModelKind): string {
@@ -52,7 +52,7 @@ function getBooleanClasses(value: boolean): string {
 
 function MetricsSummary({ metrics }: { metrics: ForecastModelMetrics }) {
   return (
-    <div className="mt-1.5 text-[11px] leading-6 text-muted">
+    <div className="mt-1.5 text-caption leading-6 text-muted">
       <span>
         {messages.forecastMetricR2}: {formatNumber(metrics.r2)}
       </span>
@@ -155,7 +155,7 @@ export function ModelsTable({ result }: { result: ForecastResult }) {
                   {model.error ? (
                     <span
                       dir="auto"
-                      className="mt-1 block max-w-56 text-[11px] leading-6 text-red-700"
+                      className="mt-1 block max-w-56 text-caption leading-6 text-danger-700"
                     >
                       {model.error}
                     </span>

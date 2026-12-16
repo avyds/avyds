@@ -121,12 +121,12 @@ export default async function BlogPage({
 
       <section
         aria-labelledby="blog-topics"
-        className="rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+        className="rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8"
       >
         <h2 id="blog-topics" className="section-heading text-xl">
           در بلاگ سیگنالو چه می‌خوانید؟
         </h2>
-        <p className="mt-2 max-w-3xl text-[13px] leading-8 text-muted">
+        <p className="mt-2 max-w-3xl text-body leading-8 text-muted">
           محتوای بلاگ کوتاه، کاربردی و قابل اجراست: هر مقاله یک مهارت را
           آموزش می‌دهد که بلافاصله در داشبورد می‌توانید تست کنید. به‌زودی
           تحلیل‌های هفتگی بازار، آموزش استراتژی‌ها و case studyهای واقعی هم
@@ -144,12 +144,12 @@ export default async function BlogPage({
 
       <section
         aria-labelledby="blog-cta"
-        className="rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-8"
+        className="rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-8"
       >
         <h2 id="blog-cta" className="text-xl font-black text-ink">
           خواندید؟ حالا اجرا کنید
         </h2>
-        <p className="mx-auto mt-2 max-w-lg text-[13px] leading-7 text-muted">
+        <p className="mx-auto mt-2 max-w-lg text-body leading-7 text-muted">
           هر الگویی که در بلاگ یاد گرفتید را می‌توانید در اولین پیش‌بینی رایگان تست کنید.
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">

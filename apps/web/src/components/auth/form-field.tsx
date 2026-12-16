@@ -31,7 +31,7 @@ export function FormField({
       .join(" ") || undefined;
 
   const stateClasses = error
-    ? "border-red-400 focus-visible:border-red-500 focus-visible:ring-red-500/15"
+    ? "border-danger-400 focus-visible:border-danger-500 focus-visible:ring-danger-500/15"
     : "";
 
   const isPassword = inputProps.type === "password";
@@ -87,7 +87,7 @@ export function FormField({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="text-sm font-medium text-red-700">
+        <p id={errorId} className="text-sm font-medium text-danger-700">
           {error}
         </p>
       ) : null}

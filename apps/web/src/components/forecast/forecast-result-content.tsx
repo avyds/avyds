@@ -50,18 +50,18 @@ function RetryAlert({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-4 rounded-2xl border border-red-200 bg-red-50/80 px-5 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-4 rounded-2xl border border-danger-200 bg-danger-50/80 px-5 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="space-y-1">
         <p className="flex items-start gap-2.5 font-bold">
           <span
             aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
           />
           {message}
         </p>
         {description ? (
-          <p className="ps-4 text-red-700/90">{description}</p>
+          <p className="ps-4 text-danger-700/90">{description}</p>
         ) : null}
       </div>
       <button
@@ -69,7 +69,7 @@ function RetryAlert({
         onClick={onRetry}
         disabled={isRetrying}
         aria-busy={isRetrying}
-        className="self-start rounded-xl bg-red-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
+        className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
       >
         {isRetrying ? messages.forecastResultRetrying : messages.retry}
       </button>
@@ -97,7 +97,7 @@ export function ForecastResultContent({ jobId }: { jobId: string }) {
 
   return (
     <section aria-labelledby="forecast-result-title" className="space-y-6">
-      <div className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+      <div className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 hidden w-1/4 sm:block"
@@ -179,10 +179,10 @@ export function ForecastResultContent({ jobId }: { jobId: string }) {
       {!isLoading && notFound ? (
         <div
           role="alert"
-          className="relative overflow-hidden rounded-2xl border border-red-200 bg-red-50/80 px-5 py-5 text-sm text-red-800"
+          className="relative overflow-hidden rounded-2xl border border-danger-200 bg-danger-50/80 px-5 py-5 text-sm text-danger-800"
         >
           <p className="font-bold">{messages.forecastResultNotFound}</p>
-          <p className="mt-1 text-red-700/90">
+          <p className="mt-1 text-danger-700/90">
             {messages.forecastResultNotFoundDescription}
           </p>
         </div>
@@ -214,7 +214,7 @@ export function ForecastResultContent({ jobId }: { jobId: string }) {
                   <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-ink-soft transition-colors hover:text-ink">
                     <span
                       aria-hidden="true"
-                      className="grid h-6 w-6 place-items-center rounded-md border border-line bg-canvas text-[10px] font-black text-mint-700 transition-transform group-open:rotate-45"
+                      className="grid h-6 w-6 place-items-center rounded-md border border-line bg-canvas text-2xs font-black text-mint-700 transition-transform group-open:rotate-45"
                     >
                       +
                     </span>

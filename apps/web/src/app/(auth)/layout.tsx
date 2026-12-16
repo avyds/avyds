@@ -12,7 +12,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className="absolute end-[18%] top-16 h-32 w-px bg-mint-500/30" />
       </div>
 
-      <div className="animate-rise relative w-full max-w-5xl overflow-hidden rounded-[2rem] border border-line bg-paper shadow-float">
+      <div className="animate-rise relative w-full max-w-5xl overflow-hidden rounded-panel border border-line bg-paper shadow-float">
         <div className="grid lg:grid-cols-[1.02fr_1fr]">
           <div className="order-1 flex flex-col justify-center p-6 sm:p-10 lg:p-12">
             <div className="mb-8">

@@ -85,7 +85,7 @@ export function SiteFooter() {
           </p>
           <p
             dir="ltr"
-            className="text-[10px] font-bold uppercase tracking-[0.32em] text-muted"
+            className="text-2xs font-bold uppercase tracking-[0.32em] text-muted"
           >
             Signalo
           </p>

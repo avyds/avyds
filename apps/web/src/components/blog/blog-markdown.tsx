@@ -68,7 +68,7 @@ function Pre(props: ComponentPropsWithoutRef<"pre">) {
     <pre
       {...props}
       dir="ltr"
-      className="overflow-x-auto rounded-xl border border-line bg-ink p-4 text-left text-[13px] leading-7 text-paper [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit"
+      className="overflow-x-auto rounded-xl border border-line bg-ink p-4 text-left text-body leading-7 text-paper [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit"
     />
   );
 }
@@ -77,7 +77,7 @@ function Code(props: ComponentPropsWithoutRef<"code">) {
   return (
     <code
       {...props}
-      className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-[13px] text-ink"
+      className="rounded-md bg-canvas px-1.5 py-0.5 font-mono text-body text-ink"
     />
   );
 }

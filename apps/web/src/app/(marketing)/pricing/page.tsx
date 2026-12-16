@@ -90,7 +90,7 @@ export default function PricingPage() {
   return (
     <>
       <JsonLd />
-      <section aria-labelledby="pricing-hero" className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
+      <section aria-labelledby="pricing-hero" className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
         <div className="relative max-w-3xl">
           <p className="eyebrow">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-mint-500" />
@@ -99,7 +99,7 @@ export default function PricingPage() {
           <h1 id="pricing-hero" className="mt-3 text-3xl font-black leading-[1.4] tracking-tight text-ink sm:text-4xl">
             رایگان شروع کنید، وقتی جدی شدید حرفه‌ای شوید
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-[15px] sm:leading-9">
+          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-subtitle sm:leading-9">
             پلن رایگان برای آشنایی با موتور کافی است: ۲۰ پیش‌بینی در ماه، همه
             تحلیل‌ها و هر دو روش ML/DL. پلن حرفه‌ای برای تریدرهای فعال با ۵۰۰
             پیش‌بینی ماهانه، سقف کندل ۵ برابر و اجرای هم‌زمان بیشتر، فقط ۱۹۰
@@ -121,14 +121,14 @@ export default function PricingPage() {
       <section aria-labelledby="pricing-cards" className="mt-8">
         <h2 id="pricing-cards" className="sr-only">پلن‌ها</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <article className="flex flex-col rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+          <article className="flex flex-col rounded-card border border-line bg-paper p-6 shadow-card sm:p-8">
             <h3 className="text-lg font-black text-ink">رایگان</h3>
             <p className="mt-1 text-xs leading-6 text-muted">برای تست موتور و تحلیل‌های گاه‌به‌گاه</p>
             <p className="mt-4 flex items-end gap-2">
               <span className="text-4xl font-black text-ink">رایگان</span>
               <span className="pb-1.5 text-xs text-muted">برای همیشه</span>
             </p>
-            <ul className="mt-5 space-y-2.5 text-[13px] leading-7 text-muted">
+            <ul className="mt-5 space-y-2.5 text-body leading-7 text-muted">
               {["۲۰ پیش‌بینی در ماه + ۵ در روز", "حداکثر ۱٬۰۰۰ کندل در هر تحلیل", "۲ اجرای هم‌زمان", "همه تحلیل‌ها: تکنیکال، بنیادی، کندل، اندیکاتور", "هر دو روش ML و DL + استراتژی‌های آماده", "نمودار تعاملی و JSON خام"].map((t) => (
                 <li key={t} className="flex items-start gap-2">
                   <CheckIcon className="mt-1.5 h-4 w-4 shrink-0 text-mint-600" />
@@ -137,11 +137,11 @@ export default function PricingPage() {
               ))}
             </ul>
             <Link href="/register" className="btn-secondary mt-6 w-full">شروع رایگان</Link>
-            <p className="mt-2 text-center text-[11px] text-muted">بدون نیاز به کارت بانکی</p>
+            <p className="mt-2 text-center text-caption text-muted">بدون نیاز به کارت بانکی</p>
           </article>
 
-          <article className="relative flex flex-col rounded-[1.75rem] border-2 border-mint-500 bg-paper p-6 shadow-card sm:p-8">
-            <span className="absolute -top-3.5 start-6 rounded-full bg-mint-500 px-3.5 py-1 text-[11px] font-black text-white shadow">
+          <article className="relative flex flex-col rounded-card border-2 border-mint-500 bg-paper p-6 shadow-card sm:p-8">
+            <span className="absolute -top-3.5 start-6 rounded-full bg-mint-500 px-3.5 py-1 text-caption font-black text-white shadow">
               پیشنهاد سیگنالو
             </span>
             <h3 className="text-lg font-black text-ink">حرفه‌ای</h3>
@@ -150,7 +150,7 @@ export default function PricingPage() {
               <span className="text-4xl font-black text-ink">۱۹۰٬۰۰۰</span>
               <span className="pb-1.5 text-xs text-muted">تومان / ماه (۳۰ روزه)</span>
             </p>
-            <ul className="mt-5 space-y-2.5 text-[13px] leading-7 text-muted">
+            <ul className="mt-5 space-y-2.5 text-body leading-7 text-muted">
               {["۵۰۰ پیش‌بینی در ماه + ۵۰ در روز", "حداکثر ۵٬۰۰۰ کندل در هر تحلیل", "۵ اجرای هم‌زمان + اولویت صف", "همه تحلیل‌ها و هر دو روش بدون محدودیت", "استراتژی‌های آماده + ستاپ و سفارش ورود", "پرداخت امن زرین‌پال + پشتیبانی اولویت‌دار"].map((t) => (
                 <li key={t} className="flex items-start gap-2">
                   <CheckIcon className="mt-1.5 h-4 w-4 shrink-0 text-mint-600" />
@@ -162,7 +162,7 @@ export default function PricingPage() {
               خرید پلن حرفه‌ای
               <ArrowLeftIcon className="h-4 w-4" />
             </Link>
-            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-muted">
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-caption text-muted">
               <ShieldCheckIcon className="h-3.5 w-3.5 text-mint-700" />
               پرداخت امن از طریق زرین‌پال — تمدید ۳۰ روزه
             </p>
@@ -174,7 +174,7 @@ export default function PricingPage() {
       <section aria-labelledby="pricing-table" className="mt-10 space-y-4">
         <h2 id="pricing-table" className="section-heading text-2xl">مقایسه دقیق پلن‌ها</h2>
         <div className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card">
-          <table className="w-full min-w-[42rem] border-collapse text-right text-[13px]">
+          <table className="w-full min-w-[42rem] border-collapse text-right text-body">
             <caption className="sr-only">جدول مقایسه پلن رایگان و حرفه‌ای</caption>
             <thead>
               <tr className="border-b border-line bg-canvas/60">
@@ -211,7 +211,7 @@ export default function PricingPage() {
               <ShieldCheckIcon className="h-5 w-5 text-mint-700" />
               {g.t}
             </p>
-            <p className="mt-2 text-[13px] leading-7 text-muted">{g.d}</p>
+            <p className="mt-2 text-body leading-7 text-muted">{g.d}</p>
           </div>
         ))}
       </section>
@@ -227,13 +227,13 @@ export default function PricingPage() {
                 <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line text-muted group-open:rotate-45 group-open:border-mint-500 group-open:text-mint-700">+</span>
               </span>
             </summary>
-            <p className="mt-2 text-[13px] leading-7 text-muted">{f.a}</p>
+            <p className="mt-2 text-body leading-7 text-muted">{f.a}</p>
           </details>
         ))}
       </section>
 
       {/* CTA */}
-      <section aria-labelledby="pricing-cta" className="mt-8 rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
+      <section aria-labelledby="pricing-cta" className="mt-8 rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
         <h2 id="pricing-cta" className="mx-auto max-w-xl text-2xl font-black leading-snug text-ink">
           هنوز مطمئن نیستید؟ با رایگان شروع کنید
         </h2>

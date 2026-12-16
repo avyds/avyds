@@ -186,7 +186,7 @@ export function AdminAuditPage() {
             id: "target",
             header: adminMessages.auditColumnTarget,
             render: (entry) => (
-              <span dir="ltr" className="font-mono text-[11px] text-muted">
+              <span dir="ltr" className="font-mono text-caption text-muted">
                 {adminMessages.auditTargetValue(
                   getAuditTargetLabel(entry.targetType),
                   entry.targetId,
@@ -241,7 +241,7 @@ export function AdminAuditPage() {
         metadataEntry?.metadata !== undefined ? (
           <pre
             dir="ltr"
-            className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 text-left font-mono text-[11px] leading-6 text-ink-soft"
+            className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 text-left font-mono text-caption leading-6 text-ink-soft"
           >
             {JSON.stringify(metadataEntry.metadata, null, 2)}
           </pre>

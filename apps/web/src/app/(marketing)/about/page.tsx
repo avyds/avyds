@@ -79,7 +79,7 @@ export default function AboutPage() {
   return (
     <>
       <JsonLd />
-      <section aria-labelledby="about-hero" className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
+      <section aria-labelledby="about-hero" className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
         <div className="relative max-w-3xl">
           <p className="eyebrow">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-mint-500" />
@@ -88,7 +88,7 @@ export default function AboutPage() {
           <h1 id="about-hero" className="mt-3 text-3xl font-black leading-[1.4] tracking-tight text-ink sm:text-4xl">
             سیگنالو برای شفاف‌سازی تصمیم‌های بازار ساخته شده است
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-[15px] sm:leading-9">
+          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-subtitle sm:leading-9">
             ما یک تیم کوچک محصول و مهندسی هستیم که از شایعه‌محوری در بازار خسته
             شد. سیگنالو را ساختیم تا به‌جای «پیش‌گویی»، «گزارش قابل
             راستی‌آزمایی» بدهیم: هر سیگنال با دلیل، هر مدل با معیار و هر ریسک
@@ -119,7 +119,7 @@ export default function AboutPage() {
             که «نه» گفتن را هم بلد باشد: وقتی اطمینان پایین است، سیگنال «بدون
             ورود» صادر می‌کند و سرمایه شما را از یک معامله بد نجات می‌دهد.
           </p>
-          <ul className="mt-4 space-y-2 text-[13px] font-semibold text-ink-soft">
+          <ul className="mt-4 space-y-2 text-body font-semibold text-ink-soft">
             {["گزارش استاندارد و قابل مقایسه در همه بازارها", "آموزش هم‌زمان با ابزار (بلاگ، راهنما، هشدارها)", "قیمت‌گذاری منصفانه با پلن رایگان واقعی"].map((t) => (
               <li key={t} className="flex items-start gap-2">
                 <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-mint-500" />
@@ -139,7 +139,7 @@ export default function AboutPage() {
             معامله کنید. اعداد نمایشی در سایت جنبه آموزشی دارند و نباید مبنای
             معامله واقعی قرار گیرند.
           </p>
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-7 text-amber-900">
+          <div className="mt-4 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-body leading-7 text-warning-900">
             سلب مسئولیت: محتوای سیگنالو آموزشی و تحلیلی است، نه توصیه مالی. مسئولیت معاملات با کاربر است.
           </div>
         </article>
@@ -154,7 +154,7 @@ export default function AboutPage() {
           {values.map((v) => (
             <article key={v.title} className="rounded-2xl border border-line bg-paper p-6 shadow-card">
               <h3 className="text-base font-black text-ink">{v.title}</h3>
-              <p className="mt-2 text-[13px] leading-8 text-muted">{v.body}</p>
+              <p className="mt-2 text-body leading-8 text-muted">{v.body}</p>
             </article>
           ))}
         </div>
@@ -170,13 +170,13 @@ export default function AboutPage() {
             <li key={s.t} className="relative rounded-2xl border border-line bg-paper p-5 shadow-card">
               <span aria-hidden="true" className="absolute -start-[1.7rem] top-5 h-3 w-3 rounded-full border-2 border-paper bg-mint-500 shadow" />
               <h3 className="text-sm font-black text-ink">{s.t}</h3>
-              <p className="mt-1.5 text-[13px] leading-7 text-muted">{s.d}</p>
+              <p className="mt-1.5 text-body leading-7 text-muted">{s.d}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section aria-labelledby="about-team" className="mt-10 rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8">
+      <section aria-labelledby="about-team" className="mt-10 rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8">
         <h2 id="about-team" className="section-heading text-2xl">تیم (به‌زودی)</h2>
         <p className="mt-2 max-w-3xl text-sm leading-8 text-muted">
           معرفی کامل اعضای تیم، راه‌های ارتباطی رسمی و فرصت‌های همکاری به‌زودی در همین صفحه منتشر می‌شود. فعلاً از طریق صفحه تماس یا ایمیل پشتیبانی با ما در ارتباط باشید.
@@ -199,7 +199,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section aria-labelledby="about-cta" className="mt-8 rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
+      <section aria-labelledby="about-cta" className="mt-8 rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10">
         <h2 id="about-cta" className="mx-auto max-w-xl text-2xl font-black leading-snug text-ink">
           دوست دارید خودتان قضاوت کنید؟
         </h2>

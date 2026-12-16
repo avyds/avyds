@@ -18,23 +18,23 @@ export function WarningsList({ warnings }: { warnings: ForecastWarning[] }) {
   return (
     <section
       aria-labelledby="warnings-list-title"
-      className="relative overflow-hidden rounded-3xl border border-amber-200/80 bg-amber-50/70 p-5 sm:p-6"
+      className="relative overflow-hidden rounded-3xl border border-warning-200/80 bg-warning-50/70 p-5 sm:p-6"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -end-12 -top-14 h-36 w-36 rounded-full border border-amber-200/70"
+        className="pointer-events-none absolute -end-12 -top-14 h-36 w-36 rounded-full border border-warning-200/70"
       />
       <div className="relative">
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="grid h-8 w-8 place-items-center rounded-xl bg-amber-100 text-sm font-black text-amber-800"
+            className="grid h-8 w-8 place-items-center rounded-xl bg-warning-100 text-sm font-black text-warning-800"
           >
             !
           </span>
           <h2
             id="warnings-list-title"
-            className="text-lg font-bold tracking-tight text-amber-950"
+            className="text-lg font-bold tracking-tight text-warning-950"
           >
             {messages.forecastWarningsTitle}
           </h2>
@@ -45,12 +45,12 @@ export function WarningsList({ warnings }: { warnings: ForecastWarning[] }) {
             {warnings.map((warning, index) => (
               <li
                 key={`${warning.code}-${index}`}
-                className="rounded-2xl border border-amber-200/80 bg-paper/80 px-3.5 py-3 text-sm text-amber-900"
+                className="rounded-2xl border border-warning-200/80 bg-paper/80 px-3.5 py-3 text-sm text-warning-900"
               >
                 <p>{getWarningMessage(warning.code)}</p>
                 <code
                   dir="ltr"
-                  className="mt-1 block text-right text-[10px] font-bold tracking-wide text-amber-700/80"
+                  className="mt-1 block text-right text-2xs font-bold tracking-wide text-warning-700/80"
                 >
                   {warning.code}
                 </code>
@@ -58,7 +58,7 @@ export function WarningsList({ warnings }: { warnings: ForecastWarning[] }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-sm text-amber-900">
+          <p className="mt-3 text-sm text-warning-900">
             {messages.forecastWarningsEmpty}
           </p>
         )}

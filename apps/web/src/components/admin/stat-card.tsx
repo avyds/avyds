@@ -12,16 +12,16 @@ export interface StatCardProps {
 const toneClasses: Record<StatCardTone, string> = {
   default: "border-line bg-paper",
   success: "border-mint-200 bg-mint-50/70",
-  warning: "border-amber-200 bg-amber-50/70",
-  danger: "border-red-200 bg-red-50/70",
+  warning: "border-warning-200 bg-warning-50/70",
+  danger: "border-danger-200 bg-danger-50/70",
   muted: "border-line bg-canvas/70",
 };
 
 const valueToneClasses: Record<StatCardTone, string> = {
   default: "text-ink",
   success: "text-mint-900",
-  warning: "text-amber-900",
-  danger: "text-red-900",
+  warning: "text-warning-900",
+  danger: "text-danger-900",
   muted: "text-ink-soft",
 };
 
@@ -35,7 +35,7 @@ export function StatCard({
     <dl
       className={`rounded-2xl border p-4 shadow-card ${toneClasses[tone]}`}
     >
-      <dt className="text-[11px] font-bold tracking-wide text-muted">
+      <dt className="text-caption font-bold tracking-wide text-muted">
         {label}
       </dt>
       <dd
@@ -44,7 +44,7 @@ export function StatCard({
         {value}
       </dd>
       {hint ? (
-        <dd className="mt-1.5 text-[11px] font-medium text-muted">{hint}</dd>
+        <dd className="mt-1.5 text-caption font-medium text-muted">{hint}</dd>
       ) : null}
     </dl>
   );

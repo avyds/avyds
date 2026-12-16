@@ -64,7 +64,7 @@ function DetailRow({
 }) {
   return (
     <div className="rounded-xl border border-line bg-canvas/50 px-3 py-2">
-      <dt className="text-[11px] font-semibold text-muted">{label}</dt>
+      <dt className="text-caption font-semibold text-muted">{label}</dt>
       <dd className="mt-1 break-words text-xs font-medium text-ink-soft">
         {children}
       </dd>
@@ -295,7 +295,7 @@ export function AdminJobsPage() {
             id: "symbol",
             header: adminMessages.jobsColumnSymbol,
             render: (job) => (
-              <span dir="ltr" className="font-mono text-[11px] font-bold">
+              <span dir="ltr" className="font-mono text-caption font-bold">
                 {job.symbol ?? adminMessages.notAvailable}
               </span>
             ),
@@ -330,7 +330,7 @@ export function AdminJobsPage() {
               return (
                 <span
                   dir="ltr"
-                  className="block max-w-52 truncate text-[11px] text-red-700"
+                  className="block max-w-52 truncate text-caption text-danger-700"
                   title={message ?? code ?? undefined}
                 >
                   {code ?? adminMessages.notAvailable}
@@ -367,7 +367,7 @@ export function AdminJobsPage() {
                       setRetryError(null);
                       setRetryTarget(job);
                     }}
-                    className="font-semibold text-red-700 underline-offset-4 hover:text-red-900 hover:underline"
+                    className="font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
                   >
                     {adminMessages.jobsRetry}
                   </button>
@@ -398,7 +398,7 @@ export function AdminJobsPage() {
         {!detailLoading && detailError ? (
           <p
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+            className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
           >
             {detailError}
           </p>
@@ -407,7 +407,7 @@ export function AdminJobsPage() {
         {!detailLoading && !detailError && jobDetail ? (
           <dl className="grid gap-2 sm:grid-cols-2">
             <DetailRow label={adminMessages.jobsDetailId}>
-              <span dir="ltr" className="font-mono text-[11px]">
+              <span dir="ltr" className="font-mono text-caption">
                 {jobDetail.id}
               </span>
             </DetailRow>

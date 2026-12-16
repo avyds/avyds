@@ -169,7 +169,7 @@ export function Modal({
           aria-labelledby={titleId}
           aria-describedby={description ? descriptionId : undefined}
           tabIndex={-1}
-          className={`animate-rise my-2 flex max-h-[calc(100vh-1.5rem)] w-full flex-col overflow-hidden rounded-[1.5rem] border border-line bg-paper shadow-float outline-none sm:my-8 sm:max-h-[calc(100vh-3rem)] ${sizeClasses[size]}`}
+          className={`animate-rise my-2 flex max-h-[calc(100vh-1.5rem)] w-full flex-col overflow-hidden rounded-dialog border border-line bg-paper shadow-float outline-none sm:my-8 sm:max-h-[calc(100vh-3rem)] ${sizeClasses[size]}`}
           onMouseDown={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -184,7 +184,7 @@ export function Modal({
               {description ? (
                 <p
                   id={descriptionId}
-                  className="mt-1 text-xs leading-6 text-muted sm:text-[13px] sm:leading-7"
+                  className="mt-1 text-xs leading-6 text-muted sm:text-body sm:leading-7"
                 >
                   {description}
                 </p>

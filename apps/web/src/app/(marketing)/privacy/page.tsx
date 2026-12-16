@@ -59,7 +59,7 @@ export default function PrivacyPage() {
       <JsonLd />
       <section
         aria-labelledby="privacy-hero"
-        className="relative overflow-hidden rounded-[2rem] border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10"
+        className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10"
       >
         <div className="relative max-w-3xl">
           <p className="eyebrow">
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
           >
             داده‌های شما، امانت ماست
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-[15px] sm:leading-9">
+          <p className="mt-3 max-w-2xl text-sm leading-8 text-muted sm:text-subtitle sm:leading-9">
             این صفحه دقیقاً توضیح می‌دهد چه داده‌ای جمع می‌کنیم، هر کدام به چه
             دردی می‌خورد، چه چیزی را نگه نمی‌داریم و چطور می‌توانید حسابتان را
             حذف کنید. داده‌های شما را نمی‌فروشیم و با هیچ تبلیغ‌کننده‌ای به
@@ -90,13 +90,13 @@ export default function PrivacyPage() {
 
       <nav
         aria-label="فهرست حریم خصوصی"
-        className="mt-8 rounded-[1.75rem] border border-line bg-paper p-5 shadow-card sm:p-6"
+        className="mt-8 rounded-card border border-line bg-paper p-5 shadow-card sm:p-6"
       >
         <h2 className="text-sm font-black text-ink">فهرست این صفحه</h2>
         <ol className="mt-3 grid gap-2 sm:grid-cols-2">
           {toc.map((item) => (
             <li key={item.id}>
-              <a href={`#${item.id}`} className="link-quiet text-[13px]">
+              <a href={`#${item.id}`} className="link-quiet text-body">
                 {item.t}
               </a>
             </li>
@@ -107,12 +107,12 @@ export default function PrivacyPage() {
       <div className="mt-8 space-y-4">
         <section
           aria-labelledby="data"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="data" className="section-heading text-xl">
             ۱. داده‌هایی که جمع می‌کنیم
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>فقط داده‌هایی را نگه می‌داریم که برای ارائه سرویس لازم است:</p>
             <ul className="list-disc space-y-1.5 ps-5">
               <li>
@@ -144,12 +144,12 @@ export default function PrivacyPage() {
 
         <section
           aria-labelledby="purpose"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="purpose" className="section-heading text-xl">
             ۲. چرا از داده‌ها استفاده می‌کنیم
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <ul className="list-disc space-y-1.5 ps-5">
               <li>ساخت و نگهداری حساب، ورود امن و اعمال سهمیه پلن شما.</li>
               <li>تولید گزارش، نمایش سوابق و پیگیری مصرف در داشبورد.</li>
@@ -171,12 +171,12 @@ export default function PrivacyPage() {
 
         <section
           aria-labelledby="cookies"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="cookies" className="section-heading text-xl">
             ۳. کوکی‌ها و ذخیره‌سازی محلی
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               نشست ورود شما با دو سازوکار فنی مدیریت می‌شود: توکن دسترسی
               کوتاه‌مدت فقط در حافظه مرورگر نگه‌داری می‌شود (با بستن صفحه یا
@@ -199,12 +199,12 @@ export default function PrivacyPage() {
 
         <section
           aria-labelledby="sharing"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="sharing" className="section-heading text-xl">
             ۴. اشتراک‌گذاری داده
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               داده‌های شما را نمی‌فروشیم، اجاره نمی‌دهیم و با هیچ تبلیغ‌کننده،
               کارگزار داده یا شبکه اجتماعی به اشتراک نمی‌گذاریم. تنها
@@ -228,12 +228,12 @@ export default function PrivacyPage() {
 
         <section
           aria-labelledby="retention"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="retention" className="section-heading text-xl">
             ۵. نگهداری و حذف داده
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               داده حساب و گزارش‌ها را تا زمانی که حسابتان فعال است نگه
               می‌داریم. لاگ‌های فنی به‌صورت دوره‌ای و خودکار حذف یا
@@ -251,12 +251,12 @@ export default function PrivacyPage() {
 
         <section
           aria-labelledby="security"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="security" className="section-heading text-xl">
             ۶. امنیت
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <p>
               همه ارتباط‌ها روی اتصال امن (HTTPS) انجام می‌شود، گذرواژه‌ها
               به‌صورت یک‌طرفه و امن ذخیره می‌شوند و دسترسی به داده‌ها محدود به
@@ -276,12 +276,12 @@ export default function PrivacyPage() {
 
         <section
           aria-labelledby="rights"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="rights" className="section-heading text-xl">
             ۷. حقوق شما
           </h2>
-          <div className="mt-3 space-y-2 text-[13px] leading-8 text-muted">
+          <div className="mt-3 space-y-2 text-body leading-8 text-muted">
             <ul className="list-disc space-y-1.5 ps-5">
               <li>
                 <strong className="text-ink">دسترسی:</strong> سوابق و گزارش‌های
@@ -307,12 +307,12 @@ export default function PrivacyPage() {
 
         <section
           aria-labelledby="contact"
-          className="scroll-mt-24 rounded-[1.75rem] border border-line bg-paper p-6 shadow-card sm:p-8"
+          className="scroll-mt-24 rounded-card border border-line bg-paper p-6 shadow-card sm:p-8"
         >
           <h2 id="contact" className="section-heading text-xl">
             ۸. تماس
           </h2>
-          <p className="mt-3 text-[13px] leading-8 text-muted">
+          <p className="mt-3 text-body leading-8 text-muted">
             برای سؤال درباره این سیاست، درخواست دسترسی/اصلاح/حذف یا گزارش مشکل
             امنیتی، از صفحه{" "}
             <Link href="/contact" className="link-quiet">
@@ -326,7 +326,7 @@ export default function PrivacyPage() {
 
       <section
         aria-labelledby="privacy-cta"
-        className="mt-8 rounded-[2rem] border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10"
+        className="mt-8 rounded-panel border border-mint-200 bg-mint-50 p-6 text-center shadow-card sm:p-10"
       >
         <h2
           id="privacy-cta"

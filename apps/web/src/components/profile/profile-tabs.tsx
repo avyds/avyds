@@ -49,7 +49,7 @@ export function ProfileTabs() {
                 aria-current={isActive ? "page" : undefined}
                 className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors duration-200 ${
                   isActive
-                    ? "bg-ink text-paper shadow-[0_10px_24px_-14px_rgba(20,24,21,0.9)]"
+                    ? "bg-ink text-paper shadow-raise"
                     : "text-muted hover:bg-ink/5 hover:text-ink"
                 }`}
               >

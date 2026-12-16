@@ -42,18 +42,18 @@ function BlogStatusBadge({ status }: { status: AdminBlogPostStatus }) {
     status === "PUBLISHED"
       ? "border-mint-200 bg-mint-100 text-mint-900"
       : status === "ARCHIVED"
-        ? "border-amber-200 bg-amber-50 text-amber-900"
+        ? "border-warning-200 bg-warning-50 text-warning-900"
         : "border-line bg-canvas text-ink-soft";
   const dotClass =
     status === "PUBLISHED"
       ? "bg-mint-500"
       : status === "ARCHIVED"
-        ? "bg-amber-500"
+        ? "bg-warning-500"
         : "bg-muted";
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${toneClass}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-caption font-semibold ${toneClass}`}
     >
       <span
         aria-hidden="true"
@@ -79,13 +79,13 @@ function FormField({
     <div className="space-y-1.5">
       <label
         htmlFor={htmlFor}
-        className="flex items-center gap-1.5 text-[13px] font-bold text-ink"
+        className="flex items-center gap-1.5 text-body font-bold text-ink"
       >
         {label}
       </label>
       {children}
       {hint ? (
-        <p className="text-[11px] font-normal leading-5 text-muted">{hint}</p>
+        <p className="text-caption font-normal leading-5 text-muted">{hint}</p>
       ) : null}
     </div>
   );
@@ -282,7 +282,7 @@ function BlogPostForm({
             placeholder="signalo-launch"
             disabled={post !== null}
             aria-disabled={post !== null}
-            className="input-surface text-left font-mono text-[13px] disabled:opacity-60"
+            className="input-surface text-left font-mono text-body disabled:opacity-60"
           />
         </FormField>
 
@@ -327,7 +327,7 @@ function BlogPostForm({
               }
               dir="ltr"
               placeholder="https://…/cover.jpg"
-              className="input-surface text-left font-mono text-[13px]"
+              className="input-surface text-left font-mono text-body"
             />
           </FormField>
         </div>
@@ -351,7 +351,7 @@ function BlogPostForm({
               className="input-surface min-h-24 resize-y text-sm leading-7"
             />
           </FormField>
-          <p className="mt-1 text-left text-[11px] text-muted" dir="ltr">
+          <p className="mt-1 text-left text-caption text-muted" dir="ltr">
             {values.excerpt.length} / 300
           </p>
         </div>
@@ -366,10 +366,10 @@ function BlogPostForm({
               }
               rows={12}
               placeholder={"متن کامل مقاله…\n\nاز تیترهای ## برای بخش‌بندی استفاده کنید."}
-              className="input-surface min-h-64 resize-y font-mono text-[13px] leading-7"
+              className="input-surface min-h-64 resize-y font-mono text-body leading-7"
             />
           </FormField>
-          <p className="mt-1 flex items-center justify-between text-[11px] text-muted">
+          <p className="mt-1 flex items-center justify-between text-caption text-muted">
             <span>از Markdown و تیترهای ## پشتیبانی می‌شود</span>
             <span dir="ltr">{values.content.length} chars</span>
           </p>
@@ -393,7 +393,7 @@ function BlogPostForm({
               onChange={(event) => updateValue("tags", event.target.value)}
               dir="ltr"
               placeholder="news, analysis"
-              className="input-surface text-left font-mono text-[13px]"
+              className="input-surface text-left font-mono text-body"
             />
           </FormField>
         </div>
@@ -434,9 +434,9 @@ function BlogPostForm({
       {error ? (
         <p
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium leading-7 text-red-800"
+          className="flex items-start gap-2.5 rounded-2xl border border-danger-200 bg-danger-50 px-4 py-3 text-body font-medium leading-7 text-danger-800"
         >
-          <span aria-hidden="true" className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-red-600" />
+          <span aria-hidden="true" className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-600" />
           {error}
         </p>
       ) : null}
@@ -678,7 +678,7 @@ export function AdminBlogPage() {
             id: "slug",
             header: adminMessages.blogColumnSlug,
             render: (post) => (
-              <span dir="ltr" className="font-mono text-[11px] font-bold">
+              <span dir="ltr" className="font-mono text-caption font-bold">
                 {post.slug}
               </span>
             ),
@@ -728,7 +728,7 @@ export function AdminBlogPage() {
                     setDeleteError(null);
                     setDeleteTarget(post);
                   }}
-                  className="font-semibold text-red-700 underline-offset-4 hover:text-red-900 hover:underline"
+                  className="font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
                 >
                   {adminMessages.blogDelete}
                 </button>

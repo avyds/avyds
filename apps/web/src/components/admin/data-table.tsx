@@ -24,7 +24,7 @@ export interface DataTableProps<T> {
 }
 
 const headerCellClasses =
-  "whitespace-nowrap px-3 py-2.5 text-right text-[11px] font-bold tracking-wide text-muted";
+  "whitespace-nowrap px-3 py-2.5 text-right text-caption font-bold tracking-wide text-muted";
 const bodyCellClasses = "px-3 py-2.5 text-xs text-ink-soft";
 
 export function DataTable<T>({
@@ -51,12 +51,12 @@ export function DataTable<T>({
     return (
       <div
         role="alert"
-        className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50/80 px-4 py-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
       >
         <p className="flex items-start gap-2.5 font-medium">
           <span
             aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-red-500"
+            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
           />
           {errorMessage}
         </p>
@@ -64,7 +64,7 @@ export function DataTable<T>({
           <button
             type="button"
             onClick={onRetry}
-            className="self-start rounded-xl bg-red-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
+            className="self-start rounded-xl bg-danger-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 sm:self-auto"
           >
             {retryLabel}
           </button>
