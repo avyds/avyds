@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { BlogPostView, BlogTagView } from "@/lib/blog-contracts";
@@ -49,13 +49,58 @@ export function BlogList({
   const page = parsePage(searchParams.page);
   const totalPages = Math.max(1, Math.ceil(initialTotal / BLOG_PAGE_SIZE));
 
+  // The input is controlled locally so a debounced router.push (which re-renders
+  // this component with new searchParams) never remounts it and never drops
+  // focus or the caret. The URL still wins for navigations the user did not
+  // type: back/forward and links (see the effects below).
+  const [query, setQuery] = useState(initialQuery);
+  // Last query we handed to router.push; prop updates equal to it are our own
+  // navigation echo and must be ignored.
+  const pushedQueryRef = useRef(initialQuery);
+
+  const syncFromUrl = useCallback((nextQuery: string) => {
+    if (debounceRef.current !== null) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+
+    pushedQueryRef.current = nextQuery;
+    setQuery(nextQuery);
+  }, []);
+
   useEffect(() => {
+    function handlePopState(): void {
+      syncFromUrl(new URLSearchParams(window.location.search).get("q") ?? "");
+    }
+
+    window.addEventListener("popstate", handlePopState);
+
     return () => {
+      window.removeEventListener("popstate", handlePopState);
       if (debounceRef.current !== null) {
         clearTimeout(debounceRef.current);
       }
     };
-  }, []);
+  }, [syncFromUrl]);
+
+  // Adopt searchParams only when they describe the URL currently shown and did
+  // not come from our own push. This covers back/forward and link navigation
+  // without overwriting what the user typed (or a stale in-flight prop update).
+  useEffect(() => {
+    if (initialQuery === pushedQueryRef.current) {
+      return;
+    }
+
+    const urlQuery = new URLSearchParams(window.location.search).get("q") ?? "";
+
+    if (initialQuery !== urlQuery) {
+      return;
+    }
+
+    // The URL is an external store; adopting it here is the intended sync.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    syncFromUrl(initialQuery);
+  }, [initialQuery, syncFromUrl]);
 
   function pushSearch(nextQuery: string): void {
     if (debounceRef.current !== null) {
@@ -63,7 +108,10 @@ export function BlogList({
     }
 
     debounceRef.current = setTimeout(() => {
+      debounceRef.current = null;
       const trimmed = nextQuery.trim();
+
+      pushedQueryRef.current = trimmed;
 
       startTransition(() => {
         router.push(
@@ -110,12 +158,12 @@ export function BlogList({
               </label>
               <input
                 id="blog-search"
-                key={initialQuery}
                 type="search"
-                defaultValue={initialQuery}
+                value={query}
                 placeholder={blogMessages.blogSearchPlaceholder}
                 aria-label={blogMessages.blogSearchLabel}
                 onChange={(event) => {
+                  setQuery(event.target.value);
                   pushSearch(event.target.value);
                 }}
                 className="w-full rounded-2xl border border-line-strong bg-white/80 py-3 pe-4 ps-11 text-sm text-ink shadow-sm placeholder:text-muted/60 focus:outline-2 focus:outline-mint-700"

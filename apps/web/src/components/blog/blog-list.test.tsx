@@ -5,6 +5,7 @@ import type { BlogPostView, BlogTagView } from "@/lib/blog-contracts";
 import { blogMessages } from "@/lib/blog-messages";
 import {
   BLOG_PAGE_SIZE,
+  BLOG_SEARCH_DEBOUNCE_MS,
   BlogList,
   buildBlogHref,
   buildBlogQuery,
@@ -292,5 +293,108 @@ describe("BlogList", () => {
     expect(mocks.push.mock.calls[0][0]).toContain(
       `q=${encodeURIComponent("کندل")}`,
     );
+  });
+
+  it("keeps the same search input, focus and caret across two debounce cycles", async () => {
+    vi.useFakeTimers();
+    window.history.replaceState({}, "", "/blog");
+
+    const props = {
+      initialPosts: [makePost()],
+      initialTotal: 1,
+      initialTags: tags,
+    };
+    const { rerender } = render(<BlogList {...props} searchParams={{}} />);
+
+    const search = screen.getByRole("searchbox", {
+      name: blogMessages.blogSearchLabel,
+    }) as HTMLInputElement;
+
+    search.focus();
+    expect(search).toHaveFocus();
+
+    fireEvent.change(search, { target: { value: "کندل" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(BLOG_SEARCH_DEBOUNCE_MS);
+    });
+    rerender(<BlogList {...props} searchParams={{ q: "کندل" }} />);
+
+    expect(
+      screen.getByRole("searchbox", { name: blogMessages.blogSearchLabel }),
+    ).toBe(search);
+    expect(search).toHaveFocus();
+    expect(search.value).toBe("کندل");
+    expect(search.selectionStart).toBe(4);
+
+    fireEvent.change(search, { target: { value: "کندل‌شناسی" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(BLOG_SEARCH_DEBOUNCE_MS);
+    });
+    rerender(
+      <BlogList {...props} searchParams={{ q: "کندل‌شناسی" }} />,
+    );
+
+    expect(
+      screen.getByRole("searchbox", { name: blogMessages.blogSearchLabel }),
+    ).toBe(search);
+    expect(search).toHaveFocus();
+    expect(search.value).toBe("کندل‌شناسی");
+    expect(search.selectionStart).toBe("کندل‌شناسی".length);
+    expect(mocks.push).toHaveBeenCalledTimes(2);
+  });
+
+  it("restores the URL query on back/forward, cancels pending pushes and ignores stale props", async () => {
+    vi.useFakeTimers();
+    window.history.replaceState({}, "", "/blog");
+
+    const props = {
+      initialPosts: [makePost()],
+      initialTotal: 1,
+      initialTags: tags,
+    };
+    const { rerender } = render(<BlogList {...props} searchParams={{}} />);
+
+    const search = screen.getByRole("searchbox", {
+      name: blogMessages.blogSearchLabel,
+    }) as HTMLInputElement;
+
+    search.focus();
+    fireEvent.change(search, { target: { value: "کندل" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(BLOG_SEARCH_DEBOUNCE_MS);
+    });
+    window.history.pushState({}, "", "/blog?q=%DA%A9%D9%86%D8%AF%D9%84");
+    rerender(<BlogList {...props} searchParams={{ q: "کندل" }} />);
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+
+    // Back to /blog: the URL is authoritative again.
+    window.history.replaceState({}, "", "/blog");
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(search.value).toBe("");
+    expect(search).toHaveFocus();
+
+    // A late echo of an older push must not overwrite the input.
+    rerender(<BlogList {...props} searchParams={{ q: "کندل" }} />);
+    expect(search.value).toBe("");
+
+    // A pending debounce must not push the abandoned text after going back.
+    fireEvent.change(search, { target: { value: "قدیمی" } });
+    window.history.replaceState({}, "", "/blog?q=%DA%A9%D9%86%D8%AF%D9%84");
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(BLOG_SEARCH_DEBOUNCE_MS);
+    });
+
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(search.value).toBe("کندل");
+    expect(search).toHaveFocus();
   });
 });
