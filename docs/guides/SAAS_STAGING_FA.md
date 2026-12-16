@@ -99,7 +99,8 @@ chmod 600 infra/.env
    append می‌شود و فقط خط‌های `DATABASE_URL` (به runtime) و `DIRECT_URL` (به owner
    با همان `POSTGRES_PASSWORD` قبلی) بازنویسی می‌شوند — پسورد owner و همه‌ی
    secretهای دیگر byte-for-byte حفظ می‌شوند و rotate نمی‌شوند.
-2. backup، build و بالا آمدن postgres/redis مثل همیشه.
+2. ابتدا postgres/redis با کانفیگ فعلی compose ‏recreate و healthy می‌شوند،
+   بعد backup، build و بالا آمدن بقیه‌ی استک مثل همیشه (جزئیات و علت در بخش ۵).
 3. سرویس `migrate` با `DIRECT_URL` (owner) ابتدا نقش `signalo_runtime` را روی
    جدول‌های موجود bootstrap می‌کند (ساخت نقش در صورت نبود + `ALTER ROLE` پسورد +
    GRANTهای DML و `ALTER DEFAULT PRIVILEGES` برای آینده)، بعد migration و seed.
@@ -153,12 +154,30 @@ curl -fsS https://signalo.avyd.ir/healthz
 curl -fsS https://signalo.avyd.ir/api/health/ready
 ```
 
-- قبل از هر migrate، اگر postgres در حال اجرا باشد، اسکریپت بک‌آپ می‌گیرد
+- قبل از backup و هر migrate، اسکریپت postgres/redis را با کانفیگ فعلی compose
+  بالا می‌آورد (`up -d --wait`؛ اگر کانتینر با کانفیگ قدیمی ساخته شده باشد درجا
+  recreate می‌شود، روی اولین deploy تازه ساخته می‌شوند، و اگر کانفیگ عوض نشده و
+  healthy باشند no-op است) و بعد، اگر postgres در حال اجرا باشد، بک‌آپ می‌گیرد
   (`/root/srv/signalo-backups`، خارج از repo).
 - بک‌آپ زمان‌بندی‌شده: نمونه‌ی cron در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md)
   بخش ۱۴ را با مسیرهای `/root/srv/signalo` تنظیم کنید.
 - rollback و restore طبق بخش‌های ۳ و ۵ همان سند انجام می‌شود؛ روی استیجینگ هم
   `down-clean` و حذف volume ممنوع است مگر روی دیتابیس disposable.
+
+> **بازیابی deadlock کانفیگ قدیمی (#28):** اگر کانتینر postgres/redis با کانفیگ
+> قدیمیِ خراب ساخته شده و restart-loop می‌کند (مثلاً همان
+> `find: /var/lib/postgresql/data: Permission denied` روی volume موجود ۰۷۰۰ از
+> #96/PR #96)، کانتینر در حال اجرا همان کانفیگ بد را نگه می‌دارد و فقط pull کردن
+> کد تازه آن را درست نمی‌کند. deploy جدید این deadlock را حل کرده است: قبل از
+> backup، postgres/redis را با کانفیگ فعلی compose ‏recreate و `--wait` می‌کند تا
+> backup روی کانتینر سالم جدید انجام شود و بعد migrate بیاید — پس اجرای معمول
+> `deploy-staging.sh` خودش recovery است و قدم دستی نمی‌خواهد. اگر وسط incident
+> لازم شد فوری و بدون deploy کامل برگردید، همان قدم را دستی بزنید:
+> ‏`$COMPOSE up -d --wait postgres redis` (با همان `$COMPOSE` بالا) و بعد با
+> ‏`$COMPOSE ps` healthy بودن را چک کنید؛ image و volume دست نمی‌خورند و
+> backup/migrate طبق معمول بعد از آن می‌آیند. اگر سرویس‌ها با کانفیگ فعلی هم
+> healthy نشدند، deploy با پیام خطای صریح می‌ایستد — لاگ را ببینید
+> (`$COMPOSE logs postgres redis`)، volume را حذف نکنید.
 
 ## ۶. اتصال به GitHub CI/CD
 
