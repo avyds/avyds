@@ -43,6 +43,7 @@ export class AdminOverviewService {
       paidPayments,
       refundedPayments,
       pendingPayments,
+      stuckPayments,
       jobGroups,
     ] = await Promise.all([
       this.prisma.user.count(),
@@ -81,6 +82,9 @@ export class AdminOverviewService {
         _sum: { amountToman: true },
       }),
       this.prisma.payment.count({ where: { status: PaymentStatus.PENDING } }),
+      this.prisma.payment.count({
+        where: { status: PaymentStatus.PAID, subscriptionId: null },
+      }),
       this.prisma.job.groupBy({
         by: ['status'],
         where: { createdAt: { gte: last24Hours } },
@@ -126,6 +130,7 @@ export class AdminOverviewService {
         refundedLast30DaysToman: refundedPayments._sum.amountToman ?? 0,
         refundedLast30DaysCount: refundedPayments._count._all,
         pendingCount: pendingPayments,
+        stuckCount: stuckPayments,
       },
       jobs: {
         byStatus: Object.fromEntries(

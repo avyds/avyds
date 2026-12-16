@@ -225,6 +225,11 @@ export function AdminOverviewPage() {
               tone="muted"
             />
             <StatCard
+              label={adminMessages.overviewStuckPayments}
+              value={formatNumber(overview.payments.stuckCount)}
+              tone={overview.payments.stuckCount > 0 ? "danger" : "muted"}
+            />
+            <StatCard
               label={adminMessages.overviewJobsLast24h}
               value={formatNumber(overview.jobs.last24h)}
               hint={`${adminMessages.overviewJobsFailed}: ${formatNumber(

@@ -1,9 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PlansModule } from '../plans/plans.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { PAYMENT_PROVIDER } from './payment-provider';
 import { PaymentsController } from './payments.controller';
+import { PaymentsReconciliationSweeper } from './payments-reconciliation.sweeper';
 import { PaymentsService } from './payments.service';
 import { UnavailablePaymentProvider } from './unavailable-payment.provider';
 import { ZarinpalPaymentProvider } from './zarinpal-payment.provider';
@@ -13,6 +14,11 @@ import { ZarinpalPaymentProvider } from './zarinpal-payment.provider';
   controllers: [PaymentsController],
   providers: [
     PaymentsService,
+    PaymentsReconciliationSweeper,
+    {
+      provide: Logger,
+      useFactory: () => new Logger('PaymentsModule'),
+    },
     {
       provide: PAYMENT_PROVIDER,
       inject: [ConfigService],

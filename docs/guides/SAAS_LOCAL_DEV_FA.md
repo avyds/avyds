@@ -963,6 +963,18 @@ AUTH_RETENTION_BATCH_SIZE=500
 AUTH_RETENTION_MAX_BATCHES=20
 REFRESH_TOKEN_RETENTION_DAYS=30
 ```
+- `PaymentsReconciliationSweeper` (issue #31، ماژول payments) با interval قابل تنظیم (`PAYMENTS_RECONCILE_INTERVAL_SECONDS`، پیش‌فرض ۳۰۰ ثانیه) پرداخت‌های `PAID` بدون `subscription_id` را با همان `activatePaidPayment` قفل‌دار دوباره فعال می‌کند؛ backoff نمایی in-memory، سقف batch در هر اجرا و لاگ با id پرداخت دارد. در `setup-env.ts` و `setup-auth-env.ts` مقدار `PAYMENTS_RECONCILE_ENABLED=false` است. جزئیات env، alerting و query بررسی در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۲۳.
+
+```text
+PAYMENTS_RECONCILE_ENABLED=true
+PAYMENTS_RECONCILE_INTERVAL_SECONDS=300
+PAYMENTS_RECONCILE_BATCH_SIZE=50
+PAYMENTS_RECONCILE_MAX_BATCHES=4
+PAYMENTS_RECONCILE_MIN_AGE_SECONDS=60
+PAYMENTS_RECONCILE_RETRY_BASE_SECONDS=30
+PAYMENTS_RECONCILE_RETRY_MAX_SECONDS=3600
+PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS=5
+```
 - هیچ endpoint عمومی برای retention وجود ندارد. سناریوی e2e `apps/api/test/jobs-retention.e2e-spec.ts` مستقیماً `sweepOnce(now)` را صدا می‌زند و حذف/cascade/`SET NULL` را با Postgres واقعی بررسی می‌کند.
 - migration `20261116180000_add_jobs_retention_index` یک index جزئی `jobs_retention_created_at_idx` برای scan مرتب retention اضافه می‌کند. جزئیات env، EXPLAIN و queryهای بررسی در [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۵ است.
 

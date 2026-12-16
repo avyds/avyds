@@ -169,8 +169,10 @@ GET /api/admin/users/:userId/audit
 ```
 
 - overview شامل `users`، `subscriptions.byPlan[].name`، پرداخت‌های flat
-  (`paidLast30DaysToman`, `pendingCount`, ...)، `jobs.byStatus/last24h` و
+  (`paidLast30DaysToman`, `pendingCount`, `stuckCount`, ...)، `jobs.byStatus/last24h` و
   `queue` است. اگر Redis در دسترس نباشد `queue` می‌تواند `null` باشد.
+  `stuckCount` تعداد پرداخت‌های `PAID` بدون `subscription_id` است (بک‌لاگ
+  `PaymentsReconciliationSweeper`، issue #31).
 - audit فقط خواندنی است؛ endpoint حذف وجود ندارد. actor email snapshot می‌شود و
   metadata حداکثر ۸ KiB است (بیشتر از آن با `truncated` جایگزین می‌شود).
 - هیچ token، رمز یا payload کامل job در audit ذخیره نمی‌شود.

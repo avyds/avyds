@@ -43,6 +43,14 @@ const DEFAULT_FORECAST_RETENTION_MAX_BATCHES = 20;
 const DEFAULT_AUTH_RETENTION_ENABLED = true;
 const DEFAULT_AUTH_RETENTION_BATCH_SIZE = 500;
 const DEFAULT_AUTH_RETENTION_MAX_BATCHES = 20;
+const DEFAULT_PAYMENTS_RECONCILE_ENABLED = true;
+const DEFAULT_PAYMENTS_RECONCILE_INTERVAL_SECONDS = 300;
+const DEFAULT_PAYMENTS_RECONCILE_BATCH_SIZE = 50;
+const DEFAULT_PAYMENTS_RECONCILE_MAX_BATCHES = 4;
+const DEFAULT_PAYMENTS_RECONCILE_MIN_AGE_SECONDS = 60;
+const DEFAULT_PAYMENTS_RECONCILE_RETRY_BASE_SECONDS = 30;
+const DEFAULT_PAYMENTS_RECONCILE_RETRY_MAX_SECONDS = 3600;
+const DEFAULT_PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS = 5;
 // 30d equals the default REFRESH_TOKEN_TTL_DAYS: a revoked refresh token is
 // retained for at least its full would-be validity window after revocation,
 // so future reuse detection (#34) can spot replay of a rotated token.
@@ -102,6 +110,14 @@ export interface EnvConfig {
   AUTH_RETENTION_ENABLED: boolean;
   AUTH_RETENTION_BATCH_SIZE: number;
   AUTH_RETENTION_MAX_BATCHES: number;
+  PAYMENTS_RECONCILE_ENABLED: boolean;
+  PAYMENTS_RECONCILE_INTERVAL_SECONDS: number;
+  PAYMENTS_RECONCILE_BATCH_SIZE: number;
+  PAYMENTS_RECONCILE_MAX_BATCHES: number;
+  PAYMENTS_RECONCILE_MIN_AGE_SECONDS: number;
+  PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: number;
+  PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: number;
+  PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: number;
   REFRESH_TOKEN_RETENTION_DAYS: number;
   THROTTLE_ENABLED: boolean;
   ENABLE_SWAGGER: boolean;
@@ -769,6 +785,82 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     errors,
   );
 
+  const paymentsReconcileEnabled = readStrictBoolean(
+    config,
+    'PAYMENTS_RECONCILE_ENABLED',
+    DEFAULT_PAYMENTS_RECONCILE_ENABLED,
+    errors,
+  );
+
+  const paymentsReconcileIntervalSeconds = readBoundedInteger(
+    config,
+    'PAYMENTS_RECONCILE_INTERVAL_SECONDS',
+    DEFAULT_PAYMENTS_RECONCILE_INTERVAL_SECONDS,
+    10,
+    86400,
+    errors,
+  );
+
+  const paymentsReconcileBatchSize = readBoundedInteger(
+    config,
+    'PAYMENTS_RECONCILE_BATCH_SIZE',
+    DEFAULT_PAYMENTS_RECONCILE_BATCH_SIZE,
+    1,
+    500,
+    errors,
+  );
+
+  const paymentsReconcileMaxBatches = readBoundedInteger(
+    config,
+    'PAYMENTS_RECONCILE_MAX_BATCHES',
+    DEFAULT_PAYMENTS_RECONCILE_MAX_BATCHES,
+    1,
+    100,
+    errors,
+  );
+
+  const paymentsReconcileMinAgeSeconds = readBoundedInteger(
+    config,
+    'PAYMENTS_RECONCILE_MIN_AGE_SECONDS',
+    DEFAULT_PAYMENTS_RECONCILE_MIN_AGE_SECONDS,
+    0,
+    86400,
+    errors,
+  );
+
+  const paymentsReconcileRetryBaseSeconds = readBoundedInteger(
+    config,
+    'PAYMENTS_RECONCILE_RETRY_BASE_SECONDS',
+    DEFAULT_PAYMENTS_RECONCILE_RETRY_BASE_SECONDS,
+    1,
+    86400,
+    errors,
+  );
+
+  const paymentsReconcileRetryMaxSeconds = readBoundedInteger(
+    config,
+    'PAYMENTS_RECONCILE_RETRY_MAX_SECONDS',
+    DEFAULT_PAYMENTS_RECONCILE_RETRY_MAX_SECONDS,
+    1,
+    86400,
+    errors,
+  );
+
+  if (paymentsReconcileRetryMaxSeconds < paymentsReconcileRetryBaseSeconds) {
+    errors.push(
+      'PAYMENTS_RECONCILE_RETRY_MAX_SECONDS must be greater than or equal to PAYMENTS_RECONCILE_RETRY_BASE_SECONDS',
+    );
+  }
+
+  const paymentsReconcileAlertAfterAttempts = readBoundedInteger(
+    config,
+    'PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS',
+    DEFAULT_PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS,
+    1,
+    1000,
+    errors,
+  );
+
   const refreshTokenRetentionDays = readBoundedInteger(
     config,
     'REFRESH_TOKEN_RETENTION_DAYS',
@@ -822,6 +914,15 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     AUTH_RETENTION_ENABLED: authRetentionEnabled,
     AUTH_RETENTION_BATCH_SIZE: authRetentionBatchSize,
     AUTH_RETENTION_MAX_BATCHES: authRetentionMaxBatches,
+    PAYMENTS_RECONCILE_ENABLED: paymentsReconcileEnabled,
+    PAYMENTS_RECONCILE_INTERVAL_SECONDS: paymentsReconcileIntervalSeconds,
+    PAYMENTS_RECONCILE_BATCH_SIZE: paymentsReconcileBatchSize,
+    PAYMENTS_RECONCILE_MAX_BATCHES: paymentsReconcileMaxBatches,
+    PAYMENTS_RECONCILE_MIN_AGE_SECONDS: paymentsReconcileMinAgeSeconds,
+    PAYMENTS_RECONCILE_RETRY_BASE_SECONDS: paymentsReconcileRetryBaseSeconds,
+    PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: paymentsReconcileRetryMaxSeconds,
+    PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS:
+      paymentsReconcileAlertAfterAttempts,
     REFRESH_TOKEN_RETENTION_DAYS: refreshTokenRetentionDays,
     THROTTLE_ENABLED: throttleEnabled,
     ENABLE_SWAGGER: enableSwagger,

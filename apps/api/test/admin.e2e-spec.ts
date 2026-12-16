@@ -1384,6 +1384,7 @@ describe('Admin API (e2e, real Postgres)', () => {
         refundedLast30DaysToman: expect.any(Number),
         refundedLast30DaysCount: expect.any(Number),
         pendingCount: expect.any(Number),
+        stuckCount: expect.any(Number),
       });
       expect(overview.payments.refundedLast30DaysToman).toBeGreaterThanOrEqual(
         190000,

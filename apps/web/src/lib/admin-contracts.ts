@@ -220,6 +220,7 @@ export interface AdminOverview {
     refundedLast30DaysToman: number;
     refundedLast30DaysCount: number;
     pendingCount: number;
+    stuckCount: number;
   };
   jobs: {
     byStatus: Partial<Record<JobStatus, number>>;

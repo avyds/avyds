@@ -319,8 +319,12 @@ export class PaymentsService {
    * subscription back to the payment. Idempotent and serialized per payment
    * via a row lock: a payment that already has a subscription is returned
    * without extending the period again, even under concurrent callbacks.
+   *
+   * Public so PaymentsReconciliationSweeper can retry PAID payments whose
+   * activation failed (for example while the plan was inactive). The row lock
+   * makes a sweep and a callback for the same payment mutually exclusive.
    */
-  private async activatePaidPayment(paymentId: string): Promise<boolean> {
+  async activatePaidPayment(paymentId: string): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       // Serialize activation per payment: concurrent callbacks for the same
       // Authority block here until the first transaction commits, then
