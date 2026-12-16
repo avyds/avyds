@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Alert } from "@/components/ui/alert";
 import { Loading } from "@/components/ui/loading";
 import { adminBlogApi, getAdminErrorMessage } from "@/lib/admin-api";
 import { adminMessages } from "@/lib/admin-messages";
@@ -182,12 +183,7 @@ export function BlogTagManager() {
       </form>
 
       {formError ? (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
-        >
-          {formError}
-        </p>
+        <Alert size="xs">{formError}</Alert>
       ) : null}
 
       {loading ? (
