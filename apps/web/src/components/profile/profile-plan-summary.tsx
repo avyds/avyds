@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loading } from "@/components/ui/loading";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { SubscriptionStatusBadge } from "@/components/profile/status-badges";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
@@ -107,23 +109,24 @@ export function ProfilePlanSummary() {
       ) : null}
 
       {!isLoading && error ? (
-        <div
-          role="alert"
-          className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+        <Alert
+          className="mt-4"
+          action={
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                void handleRetry();
+              }}
+              disabled={isRetrying}
+              aria-busy={isRetrying}
+            >
+              {messages.retry}
+            </Button>
+          }
         >
-          <p>{error}</p>
-          <button
-            type="button"
-            onClick={() => {
-              void handleRetry();
-            }}
-            disabled={isRetrying}
-            aria-busy={isRetrying}
-            className="self-start rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
-          >
-            {messages.retry}
-          </button>
-        </div>
+          {error}
+        </Alert>
       ) : null}
 
       {!isLoading && !error && !subscription ? (

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FormField } from "@/components/auth/form-field";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loading } from "@/components/ui/loading";
 import { formatDateTime } from "@/lib/format";
@@ -232,16 +234,7 @@ export function ApiKeysContent() {
 
         <form noValidate onSubmit={handleCreate} className="mt-5 space-y-4">
           {createError ? (
-            <p
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
-            >
-              <span
-                aria-hidden="true"
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-              />
-              {createError}
-            </p>
+            <Alert>{createError}</Alert>
           ) : null}
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -348,23 +341,24 @@ export function ApiKeysContent() {
         ) : null}
 
         {!isLoading && loadError ? (
-          <div
-            role="alert"
-            className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+          <Alert
+            className="mt-4"
+            action={
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  void handleRetry();
+                }}
+                disabled={isRetrying}
+                aria-busy={isRetrying}
+              >
+                {messages.retry}
+              </Button>
+            }
           >
-            <p>{loadError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                void handleRetry();
-              }}
-              disabled={isRetrying}
-              aria-busy={isRetrying}
-              className="self-start rounded-xl bg-danger-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60 sm:self-auto"
-            >
-              {messages.retry}
-            </button>
-          </div>
+            {loadError}
+          </Alert>
         ) : null}
 
         {!isLoading && !loadError && apiKeys.length === 0 ? (

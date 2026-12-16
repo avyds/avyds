@@ -3,6 +3,8 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FormField } from "@/components/auth/form-field";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { messages } from "@/lib/messages";
 import { requestAccountDeletion } from "@/lib/profile-api";
@@ -109,16 +111,7 @@ export function DeleteAccountCard() {
 
       <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
         {formError ? (
-          <p
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-danger-300 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
-          >
-            <span
-              aria-hidden="true"
-              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-            />
-            {formError}
-          </p>
+          <Alert>{formError}</Alert>
         ) : null}
 
         <FormField
@@ -147,16 +140,16 @@ export function DeleteAccountCard() {
         />
 
         <div className="flex justify-end">
-          <button
+          <Button
             type="submit"
+            variant="danger"
             disabled={isSubmitting}
             aria-busy={isSubmitting}
-            className="rounded-xl bg-danger-700 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting
               ? profileMessages.deleteAccountPending
               : profileMessages.deleteAccountSubmit}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

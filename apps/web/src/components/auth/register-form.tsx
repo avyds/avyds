@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { FormField } from "@/components/auth/form-field";
+import { Alert } from "@/components/ui/alert";
 import { Loading } from "@/components/ui/loading";
 import { ApiError } from "@/lib/api-client";
 import { messages } from "@/lib/messages";
@@ -176,16 +177,7 @@ export function RegisterForm() {
   return (
     <form noValidate onSubmit={handleSubmit} className="space-y-5">
       {formError ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm font-medium text-danger-800"
-        >
-          <span
-            aria-hidden="true"
-            className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-          />
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
 
       <FormField

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import type { BlogPostView, BlogTagView } from "@/lib/blog-contracts";
 import { formatBlogDate } from "@/lib/blog-query";
 import { blogMessages } from "@/lib/blog-messages";
@@ -235,21 +237,22 @@ export function BlogList({
       ) : null}
 
       {loadError ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 p-5 shadow-card sm:flex-row sm:items-center sm:justify-between"
+        <Alert
+          className="p-5 shadow-card"
+          action={
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                router.refresh();
+              }}
+            >
+              {blogMessages.blogRetry}
+            </Button>
+          }
         >
-          <p className="text-sm leading-7 text-danger-800">{blogMessages.blogLoadError}</p>
-          <button
-            type="button"
-            onClick={() => {
-              router.refresh();
-            }}
-            className="btn-primary shrink-0 px-4 py-2 text-xs"
-          >
-            {blogMessages.blogRetry}
-          </button>
-        </div>
+          {blogMessages.blogLoadError}
+        </Alert>
       ) : null}
 
       {initialPosts.length === 0 && !loadError && !isPending ? (

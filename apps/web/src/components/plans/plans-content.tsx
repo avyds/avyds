@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { UsageMeter } from "@/components/dashboard/usage-meter";
 import { PlanCard } from "@/components/plans/plan-card";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import type {
@@ -325,57 +327,34 @@ export function PlansContent({
       {isLoading ? <Loading /> : null}
 
       {!isLoading && loadError ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-4 text-sm text-danger-800 sm:flex-row sm:items-center sm:justify-between"
+        <Alert
+          action={
+            <Button
+              variant="danger"
+              onClick={() => {
+                void handleRetry();
+              }}
+              disabled={isRetrying}
+              aria-busy={isRetrying}
+            >
+              {messages.retry}
+            </Button>
+          }
         >
-          <p className="flex items-start gap-2.5 font-medium">
-            <span
-              aria-hidden="true"
-              className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-            />
-            {loadError}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              void handleRetry();
-            }}
-            disabled={isRetrying}
-            aria-busy={isRetrying}
-            className="self-start rounded-xl bg-danger-700 px-4 py-2 font-semibold text-white transition-colors hover:bg-danger-800 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
-          >
-            {messages.retry}
-          </button>
-        </div>
+          <p className="font-medium">{loadError}</p>
+        </Alert>
       ) : null}
 
       {!isLoading && !loadError ? (
         <>
           {successMessage ? (
-            <p
-              role="status"
-              className="flex items-start gap-2.5 rounded-2xl border border-mint-200 bg-mint-50 px-4 py-3.5 text-sm font-medium text-mint-900"
-            >
-              <span
-                aria-hidden="true"
-                className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-mint-500"
-              />
+            <Alert tone="success" role="status">
               {successMessage}
-            </p>
+            </Alert>
           ) : null}
 
           {activationError ? (
-            <p
-              role="alert"
-              className="flex items-start gap-2.5 rounded-2xl border border-danger-200 bg-danger-50/80 px-4 py-3.5 text-sm font-medium text-danger-800"
-            >
-              <span
-                aria-hidden="true"
-                className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger-500"
-              />
-              {activationError}
-            </p>
+            <Alert>{activationError}</Alert>
           ) : null}
 
           <section aria-labelledby="plans-usage-title" className="space-y-4">
