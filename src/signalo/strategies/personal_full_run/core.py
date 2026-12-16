@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import json
+import logging
 import threading
 import traceback
 import uuid
@@ -17,8 +18,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from signalo.core.errors import ClientInputError
+from signalo.core.public import public_path, sanitize_public
 from signalo.paths import OUTPUTS_DIR, REPO_ROOT
 ROOT = REPO_ROOT
+LOG = logging.getLogger(__name__)
 LEGACY_PATH = Path(__file__).with_name("legacy_run.py")
 _spec = importlib.util.spec_from_file_location("personal_full_run_legacy", LEGACY_PATH)
 if _spec is None or _spec.loader is None:
@@ -58,7 +62,18 @@ class JobRecord:
     error: str | None = None
 
     def public(self) -> dict[str, Any]:
-        return _plain(asdict(self))
+        # Never serialize tracebacks or absolute output paths (#37); the
+        # absolute run root stays in the non-field ``output_root`` attribute.
+        return sanitize_public(_plain(asdict(self)))
+
+    @property
+    def output_root(self) -> str | None:
+        """Absolute run root for server-side file access; never serialized."""
+        return getattr(self, "_output_root", None)
+
+    @output_root.setter
+    def output_root(self, value: str | None) -> None:
+        self._output_root = value
 
 
 def _plain(value: Any) -> Any:
@@ -97,15 +112,15 @@ class PersonalFullRunService:
 
     def validate(self, request: ScanRequest) -> ScanRequest:
         if request.model not in self.available_models:
-            raise ValueError(f"Unsupported model: {request.model}")
+            raise ClientInputError("unsupported model")
         if request.analysis_candles < 80:
-            raise ValueError("analysis_candles must be at least 80")
+            raise ClientInputError("analysis_candles must be at least 80")
         if not 1 <= request.limit <= len(self.universe):
-            raise ValueError(f"limit must be between 1 and {len(self.universe)}")
+            raise ClientInputError("limit must be between 1 and the universe size")
         symbols = [x.strip().upper() for x in request.symbols or self.universe[:request.limit] if x and x.strip()]
         timeframes = [x.strip() for x in request.timeframes or self.available_models[request.model] if x and x.strip()]
         if not symbols or not timeframes:
-            raise ValueError("symbols and timeframes must not be empty")
+            raise ClientInputError("symbols and timeframes must not be empty")
         return ScanRequest(model=request.model, symbols=symbols, timeframes=timeframes,
                            limit=request.limit, analysis_candles=request.analysis_candles,
                            chart_candles=request.chart_candles, top=max(1, request.top),
@@ -133,7 +148,7 @@ class PersonalFullRunService:
     def start_scan(self, request: ScanRequest) -> JobRecord:
         request = self.validate(request)
         job_id = uuid.uuid4().hex
-        record = JobRecord(job_id=job_id, request=_plain(asdict(request)))
+        record = JobRecord(job_id=job_id, request=sanitize_public(_plain(asdict(request))))
         with self._lock:
             self._jobs[job_id] = record
             self._futures[job_id] = self._executor.submit(self._execute_scan, job_id, request)
@@ -177,7 +192,8 @@ class PersonalFullRunService:
         try:
             root = self._make_output_dir(request)
             with self._lock:
-                record.output_dir = str(root)
+                record.output_root = str(root)
+                record.output_dir = public_path(root)
             manifest = {"job_id": job_id, "model": request.model, "symbols": request.symbols,
                         "timeframes": request.timeframes, "analysis_candles": request.analysis_candles,
                         "chart_candles": request.chart_candles, "top": request.top,
@@ -222,11 +238,15 @@ class PersonalFullRunService:
                 if record.status == "FAILED":
                     record.error = "All scan items failed"
         except Exception as exc:
+            LOG.exception("personal_full_run job %s failed", job_id)
             with self._lock:
                 record.status = "FAILED"
                 record.finished_at_utc = datetime.now(timezone.utc).isoformat()
-                record.error = f"{type(exc).__name__}: {exc}"
-                record.request["traceback"] = traceback.format_exc(limit=6)
+                # Public error stays generic; the full message/traceback live
+                # in non-field attributes that asdict()/public() never see.
+                record.error = f"{type(exc).__name__}: scan failed"
+                record.__dict__["_error_detail"] = f"{type(exc).__name__}: {exc}"
+                record.__dict__["_traceback"] = traceback.format_exc(limit=6)
 
 
 # Helpers deliberately kept small and public enough for API adapters.

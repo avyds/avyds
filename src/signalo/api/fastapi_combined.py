@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from signalo.api.errors import INVALID_INPUT, sanitized_http_error
 from signalo.finance.engine import analyze_finances
-from signalo.runners.fasttest_final2 import run_analysis
+from signalo.runners.fasttest_final2 import MIN_ANALYSIS_CANDLES, run_analysis
 
 app = FastAPI(title="Combined Finance and Market API", version="1.0")
 
@@ -31,6 +32,27 @@ class CombinedInput(BaseModel):
     exchange_rates: dict[str, float] = Field(default_factory=dict)
 
 
+def _validate_market_request(req: CombinedInput) -> None:
+    """Reject market inputs the runner cannot execute before finance writes files (#37).
+
+    Pydantic already bounds ``candles`` to 100..20000 at the HTTP boundary;
+    this guard also covers direct calls (and keeps the runner's own >= 80
+    minimum in one place) so ``analyze_finances`` is never reached with an
+    input the market stage would reject.
+    """
+    if req.candles < MIN_ANALYSIS_CANDLES:
+        raise HTTPException(
+            status_code=422,
+            detail={"field": "candles", "error": f"candles must be at least {MIN_ANALYSIS_CANDLES}"},
+        )
+    if not str(req.target_asset or req.symbol).strip():
+        raise HTTPException(status_code=422, detail={"field": "symbol", "error": "symbol must not be empty"})
+    if not req.timeframe.strip():
+        raise HTTPException(status_code=422, detail={"field": "timeframe", "error": "timeframe must not be empty"})
+    if not req.market.strip():
+        raise HTTPException(status_code=422, detail={"field": "market", "error": "market must not be empty"})
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "finance_engine": True, "market_engine": True}
@@ -38,11 +60,16 @@ def health():
 
 @app.post("/combined/analyze")
 def analyze(req: CombinedInput):
+    # Validate market inputs first: an invalid request must not leave finance
+    # artifacts behind (#37).
+    _validate_market_request(req)
     d = req.model_dump()
     try:
         f = analyze_finances(d)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise sanitized_http_error(exc, context="combined finance", status_code=422, detail=INVALID_INPUT) from exc
+    except Exception as exc:
+        raise sanitized_http_error(exc, context="combined finance", status_code=500) from exc
     # A finance report whose own validation failed is rejected with 422
     # instead of a 200 with validation.passed=false buried in the body
     # (#20); the market analysis is not run for a rejected finance input.
@@ -51,14 +78,19 @@ def analyze(req: CombinedInput):
     validation = f.get("validation") if isinstance(f, dict) else None
     if isinstance(validation, dict) and not validation.get("passed", True):
         raise HTTPException(status_code=422, detail={"validation": validation})
-    m = run_analysis(
-        req.market,
-        req.target_asset or req.symbol,
-        req.timeframe,
-        req.candles,
-        ["technical", "candle_pattern", "indicator"],
-        output_dir="data/outputs",
-    )
+    try:
+        m = run_analysis(
+            req.market,
+            req.target_asset or req.symbol,
+            req.timeframe,
+            req.candles,
+            ["technical", "candle_pattern", "indicator"],
+            output_dir="data/outputs",
+        )
+    except ValueError as exc:
+        raise sanitized_http_error(exc, context="combined market", status_code=422, detail=INVALID_INPUT) from exc
+    except Exception as exc:
+        raise sanitized_http_error(exc, context="combined market", status_code=500) from exc
     return {
         "financial_management": f["financial_management"],
         "market_analysis": m,

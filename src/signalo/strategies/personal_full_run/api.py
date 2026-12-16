@@ -16,6 +16,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ConfigDict
 
 from signalo.core.chart_artifacts import resolve_png_chart
+from signalo.core.public import public_path
+from signalo.api.errors import INVALID_PATH, input_error, sanitized_http_error
 from signalo.paths import PathContainmentError, resolve_write_path
 from .core import PersonalFullRunService, ScanRequest, model_catalog
 
@@ -60,7 +62,7 @@ def _contained_output_dir(value: str | None) -> str | None:
     try:
         return str(resolve_write_path(value))
     except PathContainmentError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise sanitized_http_error(exc, context="scan output path", status_code=422, detail=INVALID_PATH) from exc
 
 
 def _decorate_signals(signals: list[dict[str, Any]], output_dir: str | None, job_id: str) -> list[dict[str, Any]]:
@@ -76,7 +78,7 @@ def _decorate_signals(signals: list[dict[str, Any]], output_dir: str | None, job
 
 def _public_job(job: Any) -> dict[str, Any]:
     data = job.public()
-    data["top_signals"] = _decorate_signals(data.get("top_signals") or [], job.output_dir, job.job_id)
+    data["top_signals"] = _decorate_signals(data.get("top_signals") or [], job.output_root, job.job_id)
     return data
 
 
@@ -110,7 +112,7 @@ def start_scan(body: ScanRequestBody) -> dict[str, Any]:
         record = service.start_scan(ScanRequest(**data))
         return {"job": _public_job(record)}
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise input_error(exc, context="scan request", status_code=422) from exc
 
 
 @app.get("/scans/{job_id}", tags=["scans"])
@@ -127,7 +129,7 @@ def top_signals(job_id: str) -> dict[str, Any]:
     if record is None:
         raise HTTPException(status_code=404, detail="Scan job not found")
     return {"job_id": job_id, "status": record.status,
-            "signals": _decorate_signals(record.top_signals, record.output_dir, job_id),
+            "signals": _decorate_signals(record.top_signals, record.output_root, job_id),
             "output_dir": record.output_dir}
 
 
@@ -139,7 +141,7 @@ def top_signal_chart(job_id: str, rank: int) -> FileResponse:
     if rank < 1 or rank > len(record.top_signals):
         raise HTTPException(status_code=404, detail="Signal rank not found")
     row = record.top_signals[rank - 1]
-    path = resolve_png_chart(row.get("chart_path"), record.output_dir)
+    path = resolve_png_chart(row.get("chart_path"), record.output_root)
     if path is None:
         raise HTTPException(status_code=404, detail="PNG chart is not available for this signal")
     return FileResponse(path, media_type="image/png")
@@ -162,11 +164,12 @@ def find_signal(body: FindSignalRequest) -> dict[str, Any]:
         chart_id = _register_single_chart(result.get("chart_path"), result.get("output_dir"))
         result["chart_status"] = "available" if chart_id else "missing"
         result["chart_url"] = f"/charts/{chart_id}" if chart_id else None
+        result["output_dir"] = public_path(result.get("output_dir"))
         return {"result": result}
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise input_error(exc, context="find signal request", status_code=422) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Signal analysis failed: {type(exc).__name__}: {exc}") from exc
+        raise sanitized_http_error(exc, context="find signal", status_code=502, detail="signal analysis failed") from exc
 
 
 @app.get("/charts/{chart_id}", tags=["charts"])

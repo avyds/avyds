@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from signalo.core.chart_artifacts import resolve_png_chart
+from signalo.api.errors import INVALID_PATH, input_error, sanitized_http_error
 from signalo.paths import PathContainmentError, resolve_write_path
 from .core import FastScanRequest, FastSignalFinderService
 
@@ -63,12 +64,12 @@ def start_scan(body: FastScanRequestBody) -> dict[str, Any]:
         try:
             data["output_dir"] = str(resolve_write_path(data["output_dir"]))
         except PathContainmentError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise sanitized_http_error(exc, context="fast scan output path", status_code=422, detail=INVALID_PATH) from exc
     try:
         job = service.start_scan(FastScanRequest(**data))
         return {"job": job.public()}
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise input_error(exc, context="fast scan request", status_code=422) from exc
 
 
 @app.get("/scans/{job_id}", tags=["scans"])
@@ -77,7 +78,7 @@ def scan_status(job_id: str) -> dict[str, Any]:
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found")
     data = job.public()
-    data["signals"] = _decorate_signals(data.get("signals") or [], job.output_dir, job_id)
+    data["signals"] = _decorate_signals(data.get("signals") or [], job.output_root, job_id)
     return {"job": data}
 
 
@@ -87,7 +88,7 @@ def scan_signals(job_id: str) -> dict[str, Any]:
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found")
     return {"job_id": job_id, "status": job.status, "signals_found": job.signals_found,
-            "signals": _decorate_signals(job.signals, job.output_dir, job_id),
+            "signals": _decorate_signals(job.signals, job.output_root, job_id),
             "items_attempted": job.items_attempted,
             "duration_seconds": job.duration_seconds,
             "average_attempt_seconds": job.average_attempt_seconds,
@@ -106,7 +107,7 @@ def signal_chart(job_id: str, signal_rank: int) -> FileResponse:
     if signal_rank < 1 or signal_rank > len(job.signals):
         raise HTTPException(status_code=404, detail="Signal rank not found")
     row = job.signals[signal_rank - 1]
-    path = resolve_png_chart(row.get("chart_path"), job.output_dir)
+    path = resolve_png_chart(row.get("chart_path"), job.output_root)
     if path is None:
         raise HTTPException(status_code=404, detail="PNG chart is not available for this signal")
     return FileResponse(path, media_type="image/png")

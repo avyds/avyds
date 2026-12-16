@@ -4,9 +4,10 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from signalo.api.errors import INVALID_INPUT, INVALID_PATH, sanitized_http_error
 from signalo.paths import PathContainmentError, resolve_read_path, resolve_write_path
 
 from .engine import PredictionEngine, PredictionRequest
@@ -43,10 +44,12 @@ async def predict(request: PredictRequest) -> dict[str, Any]:
         if data.get("output_dir"):
             data["output_dir"] = str(resolve_write_path(data["output_dir"]))
     except PathContainmentError as exc:
-        raise HTTPException(status_code=422, detail={"status": "NO_TRADE", "error": str(exc)}) from exc
+        raise sanitized_http_error(exc, context="market predictor input path", status_code=422,
+                                   detail={"status": "NO_TRADE", "error": INVALID_PATH}) from exc
     try:
         payload = PredictionRequest(**data)
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(_executor, _engine.predict, payload)
     except Exception as exc:
-        raise HTTPException(status_code=422, detail={"status": "NO_TRADE", "error": str(exc)}) from exc
+        raise sanitized_http_error(exc, context="market predictor", status_code=422,
+                                   detail={"status": "NO_TRADE", "error": INVALID_INPUT}) from exc

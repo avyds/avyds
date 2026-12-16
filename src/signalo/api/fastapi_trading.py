@@ -1,6 +1,7 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field
 import pandas as pd
+from signalo.api.errors import sanitized_http_error
 from signalo.intelligence.assistant_service import TradingAssistant
 
 router=APIRouter(prefix="/api/v2/trading",tags=["trading-intelligence"])
@@ -9,7 +10,7 @@ class AnalyzeRequest(BaseModel):
 @router.post("/analyze")
 def analyze(req:AnalyzeRequest):
     try: return TradingAssistant().analyze(pd.DataFrame(req.candles),req.asset,req.timeframe,req.model_predictions,req.account_equity).model_dump()
-    except Exception as exc: raise HTTPException(status_code=400,detail="NO_TRADE: "+str(exc))
+    except Exception as exc: raise sanitized_http_error(exc, context="trading analyze", status_code=400, detail="NO_TRADE: analysis failed") from exc
 @router.post("/signal")
 def signal(req:AnalyzeRequest): return analyze(req)
 @router.get("/health")

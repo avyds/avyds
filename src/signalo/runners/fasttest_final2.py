@@ -20,6 +20,9 @@ from signalo.paths import REGISTRY_JSON, SAMPLE_CRYPTO_CSV
 
 ANALYSES = ("technical", "fundamental", "candle_pattern", "indicator")
 METHODS = ("ml", "dl")
+# Minimum number of usable candles for model execution; the combined API
+# validates against this before writing finance artifacts (#37).
+MIN_ANALYSIS_CANDLES = 80
 
 
 def ask(label, default):
@@ -135,8 +138,8 @@ def run_analysis(market, symbol, timeframe, candles, focus, output_dir="fasttest
     df, source = load_market_data(market, symbol, timeframe, candles, out, raw_csv)
     df = session_filter(df, session)
     quality = assess_data_quality(df)
-    if len(df) < 80:
-        raise ValueError("At least 80 candles are required for model execution.")
+    if len(df) < MIN_ANALYSIS_CANDLES:
+        raise ValueError(f"At least {MIN_ANALYSIS_CANDLES} candles are required for model execution.")
     run_id = run_stamp(symbol)
     parser = MarketParser(df, window=min(32, max(10, len(df) // 10)), symbol=symbol, run_id=run_id)
     datasets = parser.build_all(out)
