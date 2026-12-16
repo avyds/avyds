@@ -6,7 +6,8 @@
 # host nginx vhost and infra/.env already exist (host-setup owns those); this
 # script only updates code and rebuilds/restarts containers:
 #
-#   git fetch + ff-only pull  ->  backup (if postgres is running)
+#   git fetch + ff-only pull  ->  recreate postgres/redis with the current
+#   compose config (healthy)   ->  backup (if postgres is running)
 #   -> build api/web/worker   ->  migrate + seed
 #   -> up --wait (staging overlay: host nginx in front, loopback ports)
 #   -> health checks
@@ -83,6 +84,25 @@ fi
 
 echo "==> validating compose configuration"
 "${compose_cmd[@]}" config --quiet
+
+# --- recreate data services with the CURRENT config before backup --------
+# Recovery deadlock guard (#28 follow-up): a postgres/redis container created
+# by an older compose config can be restart-looping (e.g. the bad #96 caps on
+# an existing 0700 data dir) while compose.yml already carries the fix. The
+# backup below talks to the RUNNING container, so backing up before any
+# recreate deadlocks the deploy: the fixed caps are never applied because the
+# backup against the broken container always fails first. Bringing the data
+# plane up first recreates any stale-config container in place (same images
+# and volumes; a no-op when the config is unchanged and healthy, and it
+# creates the containers on a first-ever deploy), and the backup still runs
+# before any migration. Fail loudly if postgres/redis cannot become healthy
+# with the current config instead of backing up/migrating against a broken
+# data-plane container.
+echo "==> ensuring postgres/redis run the current compose config (pre-backup recreate)"
+if ! "${compose_cmd[@]}" up -d --wait postgres redis; then
+  echo "error: postgres/redis did not become healthy with the current compose config; refusing to back up or migrate against a stale/broken data-plane container" >&2
+  exit 1
+fi
 
 # --- backup before migrate (only when postgres is already running) -------
 if [[ -n "$("${compose_cmd[@]}" ps -q postgres 2>/dev/null || true)" ]]; then

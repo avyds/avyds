@@ -462,6 +462,24 @@ main() {
   # --env-file, so strip the proxy names for every runtime invocation.
   # The build above keeps them (build args only; check_image_proxy_leak
   # still guards the images).
+  # Recreate the data services with the current compose config BEFORE
+  # migrating (#28 follow-up, same guard as deploy-staging.sh): a
+  # postgres/redis container created by an older config may be
+  # restart-looping (e.g. the bad #96 caps on an existing 0700 data dir),
+  # and `migrate` depends on a healthy postgres, so migrating first would
+  # deadlock against the stale container and the fixed caps would never be
+  # applied. `up` recreates stale-config containers in place (same images/
+  # volumes; no-op when unchanged/healthy; creates them on first deploy).
+  # This script takes no pre-migrate backup, so there is no backup step to
+  # reorder here.
+  log "Ensuring postgres/redis run the current compose config"
+  if ! env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+    -u ALL_PROXY -u all_proxy -u FTP_PROXY -u ftp_proxy \
+    -u NO_PROXY -u no_proxy \
+    "${COMPOSE[@]}" up -d --wait --wait-timeout 300 postgres redis; then
+    die "postgres/redis did not become healthy with the current compose config; refusing to migrate against a stale/broken data-plane container"
+  fi
+
   log "Applying database migrations and seed"
   env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
     -u ALL_PROXY -u all_proxy -u FTP_PROXY -u ftp_proxy \
