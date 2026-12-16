@@ -1,6 +1,8 @@
 from .config import TradingConfig
 
-def decide(prob, expected_return, uncertainty, rr, data_quality, regime, agreement, config=None, risk_status="PASS", system_reliability=1.0):
+def decide(prob, expected_return, uncertainty, rr, data_quality, regime, agreement, config=None, risk_status="UNKNOWN", system_reliability=1.0):
+    # risk_status defaults to UNKNOWN (#17): only an explicit, actually
+    # computed "PASS" (e.g. RiskGuard.check in the caller) may open a trade.
     c=config or TradingConfig(); reasons=[]
     if data_quality<c.min_data_quality: reasons.append("LOW_DATA_QUALITY")
     if uncertainty is None or uncertainty>c.max_uncertainty: reasons.append("HIGH_UNCERTAINTY")

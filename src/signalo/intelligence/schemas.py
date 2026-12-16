@@ -36,6 +36,6 @@ class HealthResponse(BaseModel):
     data_freshness: Optional[str] = None
     model_status: str = "UNKNOWN"
     drift_status: str = "UNKNOWN"
-    risk_status: str = "PASS"
+    risk_status: str = "UNKNOWN"
     api_status: str = "ok"
     last_signal: Optional[str] = None
