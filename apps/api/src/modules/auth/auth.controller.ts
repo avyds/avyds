@@ -269,7 +269,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Change the current password',
     description:
-      'Requires the current password. Other sessions are revoked and the current refresh cookie is kept.',
+      'Requires the current password. Other sessions are revoked, pending reset/email-change links are invalidated, and the current refresh cookie is kept. API keys stay active.',
   })
   @ApiBody({ type: ChangePasswordDto })
   @ApiNoContentResponse({ description: 'Password changed.' })
@@ -334,7 +334,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Reset a password with an email token',
     description:
-      'Consumes a single-use reset token and revokes every refresh session.',
+      'Consumes a single-use reset token, revokes every refresh session and every active API key, and invalidates pending reset/email-change links.',
   })
   @ApiBody({ type: ResetPasswordDto })
   @ApiNoContentResponse({ description: 'Password reset.' })
@@ -445,7 +445,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Confirm an email change',
     description:
-      'Consumes a single-use token sent to the new address, changes the email and revokes all sessions.',
+      'Consumes a single-use token sent to the new address, changes the email, revokes all sessions, and invalidates pending reset/email-change links. API keys stay active.',
   })
   @ApiBody({ type: TokenDto })
   @ApiNoContentResponse({ description: 'Email changed.' })
@@ -507,7 +507,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Log out of all sessions',
     description:
-      'Revokes every refresh session for the current user and clears the refresh cookie.',
+      'Revokes every refresh session and pending reset/email-change link for the current user and clears the refresh cookie. API keys are not revoked.',
   })
   @ApiNoContentResponse({ description: 'All sessions revoked.' })
   @ApiStandardErrors()

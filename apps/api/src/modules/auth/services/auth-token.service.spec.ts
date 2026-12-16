@@ -1,5 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
-import type { Prisma } from '@prisma/client';
+import { AuthTokenPurpose, type Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { AuthTokenService } from './auth-token.service';
 
@@ -119,5 +119,44 @@ describe('AuthTokenService.deleteStale', () => {
     ).resolves.toBe(0);
 
     expect(deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthTokenService.invalidateForUser', () => {
+  it('marks only unused tokens of the requested purpose as used', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 2 });
+    const service = new AuthTokenService(
+      { authToken: { updateMany } } as unknown as PrismaService,
+      buildConfig(),
+    );
+
+    await service.invalidateForUser('user-1', AuthTokenPurpose.PASSWORD_RESET);
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        purpose: AuthTokenPurpose.PASSWORD_RESET,
+        usedAt: null,
+      },
+      data: { usedAt: expect.any(Date) },
+    });
+  });
+
+  it('uses the transaction client when one is passed', async () => {
+    const txUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const prismaUpdateMany = jest.fn();
+    const service = new AuthTokenService(
+      {
+        authToken: { updateMany: prismaUpdateMany },
+      } as unknown as PrismaService,
+      buildConfig(),
+    );
+
+    await service.invalidateForUser('user-1', AuthTokenPurpose.EMAIL_CHANGE, {
+      authToken: { updateMany: txUpdateMany },
+    } as unknown as Prisma.TransactionClient);
+
+    expect(txUpdateMany).toHaveBeenCalledTimes(1);
+    expect(prismaUpdateMany).not.toHaveBeenCalled();
   });
 });

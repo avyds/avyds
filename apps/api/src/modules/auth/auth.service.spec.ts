@@ -3,6 +3,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { AuthTokenPurpose } from '@prisma/client';
 import { AuthService } from './auth.service';
 import { hashRefreshToken } from './utils/refresh-token';
 
@@ -529,5 +530,182 @@ describe('AuthService refresh-token reuse detection', () => {
     // token still works because the family was left untouched.
     const session = await service.refresh(successorToken);
     expect(session.accessToken).toBe('access-token');
+  });
+});
+
+interface CredentialHarnessOptions {
+  prismaUser?: Record<string, unknown> | null;
+  transactionUserLookups?: Array<Record<string, unknown> | null>;
+  consumeResult?: { userId: string; newEmail: string | null };
+}
+
+/**
+ * Minimal transaction-client stand-in for the credential flows. It records
+ * which tables are touched so the tests can pin the revocation matrix.
+ */
+function makeCredentialHarness(options: CredentialHarnessOptions = {}) {
+  const apiKeyUpdateMany = jest.fn().mockResolvedValue({ count: 2 });
+  const refreshTokenUpdateMany = jest.fn().mockResolvedValue({ count: 3 });
+  const userUpdate = jest.fn().mockResolvedValue({});
+  const txUserFindUnique = jest.fn();
+
+  for (const lookup of options.transactionUserLookups ?? []) {
+    txUserFindUnique.mockResolvedValueOnce(lookup);
+  }
+
+  const tx = {
+    user: { findUnique: txUserFindUnique, update: userUpdate },
+    refreshToken: { updateMany: refreshTokenUpdateMany },
+    apiKey: { updateMany: apiKeyUpdateMany },
+  };
+  const transaction = jest.fn(
+    (callback: (client: typeof tx) => unknown) =>
+      Promise.resolve(callback(tx)) as unknown,
+  );
+  const prisma = {
+    $transaction: transaction,
+    user: {
+      findUnique: jest.fn().mockResolvedValue(options.prismaUser ?? null),
+    },
+  };
+  const invalidateForUser = jest.fn().mockResolvedValue(undefined);
+  const authTokenService = {
+    consume: jest
+      .fn()
+      .mockResolvedValue(
+        options.consumeResult ?? { userId: 'user-1', newEmail: null },
+      ),
+    invalidateForUser,
+  };
+  const send = jest.fn().mockResolvedValue(undefined);
+  const configValues: Record<string, unknown> = {
+    REFRESH_TOKEN_TTL_DAYS: 30,
+    REFRESH_TOKEN_REUSE_GRACE_SECONDS: 10,
+    WEB_PUBLIC_URL: 'https://example.test',
+    REQUIRE_VERIFIED_EMAIL: false,
+  };
+
+  const service = new AuthService(
+    prisma as never,
+    {} as never,
+    {} as never,
+    {
+      hash: jest.fn().mockResolvedValue('new-hash'),
+      verify: jest
+        .fn()
+        .mockResolvedValueOnce(true) // current password matches
+        .mockResolvedValueOnce(false), // new password differs
+    },
+    { signAsync: jest.fn() } as never,
+    { configured: false, send } as never,
+    authTokenService as never,
+    { getOrThrow: (key: string) => configValues[key] } as never,
+  );
+
+  return {
+    service,
+    apiKeyUpdateMany,
+    refreshTokenUpdateMany,
+    invalidateForUser,
+    transaction,
+    userUpdate,
+    txUserFindUnique,
+  };
+}
+
+describe('AuthService credential-change revocation', () => {
+  it('resetPassword revokes refresh tokens and API keys and burns pending credential tokens in one transaction', async () => {
+    const harness = makeCredentialHarness({
+      transactionUserLookups: [
+        { id: 'user-1', email: 'user@example.com', disabledAt: null },
+      ],
+    });
+
+    await harness.service.resetPassword('raw-reset-token', 'NewPassword123!');
+
+    expect(harness.transaction).toHaveBeenCalledTimes(1);
+    expect(harness.refreshTokenUpdateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(harness.apiKeyUpdateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+
+    const refreshArgs = harness.refreshTokenUpdateMany.mock.calls[0]?.[0] as {
+      data: { revokedAt: Date };
+    };
+    const apiKeyArgs = harness.apiKeyUpdateMany.mock.calls[0]?.[0] as {
+      data: { revokedAt: Date };
+    };
+
+    // One timestamp for both tables, so no key slips in between.
+    expect(apiKeyArgs.data.revokedAt).toBe(refreshArgs.data.revokedAt);
+    expect(harness.invalidateForUser.mock.calls).toEqual([
+      ['user-1', AuthTokenPurpose.PASSWORD_RESET, expect.anything()],
+      ['user-1', AuthTokenPurpose.EMAIL_CHANGE, expect.anything()],
+    ]);
+  });
+
+  it('changePassword burns pending credential tokens but keeps API keys', async () => {
+    const harness = makeCredentialHarness({
+      prismaUser: {
+        id: 'user-1',
+        email: 'user@example.com',
+        passwordHash: 'stored-hash',
+        disabledAt: null,
+      },
+    });
+
+    await harness.service.changePassword(
+      'user-1',
+      'current-password',
+      'NewPassword123!',
+      'raw-refresh-token',
+    );
+
+    expect(harness.apiKeyUpdateMany).not.toHaveBeenCalled();
+    expect(harness.refreshTokenUpdateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        revokedAt: null,
+        tokenHash: { not: hashRefreshToken('raw-refresh-token') },
+      },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(harness.invalidateForUser.mock.calls.map((call) => call[1])).toEqual(
+      [AuthTokenPurpose.PASSWORD_RESET, AuthTokenPurpose.EMAIL_CHANGE],
+    );
+  });
+
+  it('confirmEmailChange burns sibling pending links and keeps API keys', async () => {
+    const harness = makeCredentialHarness({
+      consumeResult: { userId: 'user-1', newEmail: 'new@example.com' },
+      transactionUserLookups: [
+        { id: 'user-1', email: 'old@example.com', disabledAt: null },
+        null, // the new email is free
+      ],
+    });
+
+    await harness.service.confirmEmailChange('raw-email-token');
+
+    expect(harness.apiKeyUpdateMany).not.toHaveBeenCalled();
+    expect(harness.invalidateForUser.mock.calls.map((call) => call[1])).toEqual(
+      [AuthTokenPurpose.PASSWORD_RESET, AuthTokenPurpose.EMAIL_CHANGE],
+    );
+  });
+
+  it('revokeAllSessions revokes refresh sessions and pending credential tokens but keeps API keys', async () => {
+    const harness = makeCredentialHarness();
+
+    await harness.service.revokeAllSessions('user-1');
+
+    expect(harness.refreshTokenUpdateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(harness.apiKeyUpdateMany).not.toHaveBeenCalled();
+    expect(harness.invalidateForUser).toHaveBeenCalledTimes(2);
   });
 });
