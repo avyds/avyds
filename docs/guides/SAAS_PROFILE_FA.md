@@ -174,7 +174,7 @@ endpointهای موجود `GET/POST/DELETE /api/api-keys` هستند. پروفا
 | `EMAIL_VERIFICATION_TTL_MINUTES` | ۱۴۴۰ |
 | `EMAIL_CHANGE_TTL_MINUTES` | ۶۰ |
 | `PASSWORD_RESET_TTL_MINUTES` | ۶۰ |
-| `REQUIRE_VERIFIED_EMAIL` | پیش‌فرض `false` (اجباری‌شدن آینده) |
+| `REQUIRE_VERIFIED_EMAIL` | پیش‌فرض `false`؛ با `true` ثبت‌نام بدون نشست است و ورود/refresh تا تأیید ایمیل رد می‌شوند |
 
 - `disabled`: endpointهای ایمیل `503 EMAIL_NOT_CONFIGURED` می‌دهند ولی بقیه
   پروفایل کار می‌کند.

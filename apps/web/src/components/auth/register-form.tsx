@@ -144,11 +144,18 @@ export function RegisterForm() {
     setIsSubmitting(true);
 
     try {
-      await register(email.trim(), password);
+      const outcome = await register(email.trim(), password);
 
       if (!redirected.current) {
         redirected.current = true;
-        router.replace("/dashboard");
+
+        if (outcome.requiresEmailVerification) {
+          router.replace(
+            `/verify-email?sent=1&email=${encodeURIComponent(email.trim())}`,
+          );
+        } else {
+          router.replace("/dashboard");
+        }
       }
     } catch (error) {
       setFormError(getRegisterErrorMessage(error));

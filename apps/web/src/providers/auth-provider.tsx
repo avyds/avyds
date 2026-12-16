@@ -17,13 +17,18 @@ import type {
   AuthStatus,
   MeResponse,
   PublicUser,
+  RegisterResponse,
 } from "@/lib/contracts";
+
+interface RegisterOutcome {
+  requiresEmailVerification: boolean;
+}
 
 interface AuthContextValue {
   user: PublicUser | null;
   status: AuthStatus;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string) => Promise<RegisterOutcome>;
   logout: () => Promise<void>;
   updateUser: (user: PublicUser) => void;
   clearSession: () => void;
@@ -100,14 +105,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (email: string, password: string) => {
-      const session = await apiFetch<AuthSessionResponse>("/auth/register", {
+    async (email: string, password: string): Promise<RegisterOutcome> => {
+      const response = await apiFetch<RegisterResponse>("/auth/register", {
         method: "POST",
         body: JSON.stringify({ email, password }),
         skipAuthRefresh: true,
       });
 
-      applySession(session);
+      if ("accessToken" in response) {
+        applySession(response);
+
+        return { requiresEmailVerification: false };
+      }
+
+      return { requiresEmailVerification: true };
     },
     [applySession],
   );

@@ -225,6 +225,13 @@ export const profileMessages = {
   verifyEmailMissingToken:
     "لینک تأیید ناقص است. از بخش امنیت لینک جدید بگیرید.",
   verifyEmailError: "تأیید ایمیل ممکن نشد. دوباره تلاش کنید.",
+  verifyEmailSentTitle: "ایمیل خود را تأیید کنید",
+  verifyEmailSentSubtitle:
+    "حساب شما ساخته شد؛ برای ورود باید نشانی ایمیل‌تان را تأیید کنید.",
+  verifyEmailSentBody:
+    "لینک تأیید به ایمیل شما ارسال شد. صندوق ورودی (و پوشه اسپم) را بررسی کنید و بعد از تأیید وارد حساب شوید.",
+  verifyEmailSentEmailLabel: "ایمیل:",
+  verifyEmailSentBackToRegister: "بازگشت به ثبت‌نام",
   goToProfile: "رفتن به حساب کاربری",
   loginLink: "ورود به حساب",
 

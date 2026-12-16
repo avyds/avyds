@@ -17,6 +17,17 @@ export interface SessionResult {
   refreshToken: string;
 }
 
+/**
+ * Register outcome when REQUIRE_VERIFIED_EMAIL is on: the account exists but no
+ * session is issued until the address is verified and the user logs in.
+ */
+export interface EmailVerificationRequiredResult {
+  user: PublicUser;
+  requiresEmailVerification: true;
+}
+
+export type RegisterResult = SessionResult | EmailVerificationRequiredResult;
+
 export interface SessionSummary {
   id: string;
   userAgent: string | null;

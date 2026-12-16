@@ -22,7 +22,7 @@ vi.mock("@/providers/auth-provider", () => ({
 beforeEach(() => {
   mocks.status = "unauthenticated";
   mocks.register.mockReset();
-  mocks.register.mockResolvedValue(undefined);
+  mocks.register.mockResolvedValue({ requiresEmailVerification: false });
   mocks.replace.mockReset();
 });
 
@@ -114,6 +114,27 @@ describe("RegisterForm", () => {
     await waitFor(() => {
       expect(mocks.replace).toHaveBeenCalledWith("/dashboard");
     });
+  });
+
+  it("redirects to the verify-email notice when no session is issued", async () => {
+    const user = userEvent.setup();
+    mocks.register.mockResolvedValue({ requiresEmailVerification: true });
+
+    render(<RegisterForm />);
+
+    await user.type(
+      screen.getByLabelText(messages.email),
+      "  user@example.com  ",
+    );
+    await user.type(screen.getByLabelText(messages.password), "password123");
+    await user.click(screen.getByRole("button", { name: messages.register }));
+
+    await waitFor(() => {
+      expect(mocks.replace).toHaveBeenCalledWith(
+        "/verify-email?sent=1&email=user%40example.com",
+      );
+    });
+    expect(mocks.replace).not.toHaveBeenCalledWith("/dashboard");
   });
 
   it("redirects an already authenticated user and hides the form", async () => {

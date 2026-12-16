@@ -98,6 +98,8 @@ curl -k -X POST https://localhost/api/auth/register \
 }
 ```
 
+اگر `REQUIRE_VERIFIED_EMAIL=true` باشد (پیش‌فرض `false`)، ثبت‌نام هیچ نشستی صادر نمی‌کند: پاسخ فقط `user` و `requiresEmailVerification: true` است، هیچ `accessToken`ی برنمی‌گردد و cookie `signalo_refresh` هم ست نمی‌شود. حساب و subscription رایگان همچنان ساخته می‌شوند و لینک تأیید (در صورت تنظیم ایمیل) ارسال می‌شود. در این حالت `login` و `refresh` تا تأیید ایمیل با `403 EMAIL_NOT_VERIFIED` رد می‌شوند و کاربر بعد از تأیید با `login` نشست می‌گیرد. وب هم در این حالت به صفحه پیام تأیید ایمیل (`/verify-email?sent=1`) می‌رود، نه داشبورد.
+
 ورود:
 
 ```bash
@@ -106,7 +108,7 @@ curl -k -X POST https://localhost/api/auth/login \
   -d '{"email":"user@example.com","password":"<strong-password>"}'
 ```
 
-`register` و `login` علاوه بر body، cookie `signalo_refresh` را با `HttpOnly`، `SameSite=Strict` و در production `Secure` ست می‌کنند. برای refresh از همان cookie jar استفاده کنید:
+`login` همیشه و `register` فقط وقتی `REQUIRE_VERIFIED_EMAIL=false` باشد، علاوه بر body، cookie `signalo_refresh` را با `HttpOnly`، `SameSite=Strict` و در production `Secure` ست می‌کنند. برای refresh از همان cookie jar استفاده کنید:
 
 ```bash
 curl -k -X POST https://localhost/api/auth/refresh -b cookies.txt -c cookies.txt
