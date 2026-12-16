@@ -1,0 +1,24 @@
+# Daily logical Postgres backup for the SaaS stack (issue #33).
+#
+# Installed by scripts/staging-host-setup.sh as
+# /etc/systemd/system/signalo-backup.service (the @DEPLOY_DIR@ placeholder is
+# replaced with the real checkout path) and triggered by
+# signalo-backup.timer. Configuration lives in /etc/signalo/backup.env
+# (mode 600, created from infra/systemd/backup.env.example on first setup,
+# never committed).
+[Unit]
+Description=Signalo Postgres backup and optional offsite copy
+Documentation=file://@DEPLOY_DIR@/docs/guides/SAAS_OPERATIONS_FA.md
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@DEPLOY_DIR@
+EnvironmentFile=/etc/signalo/backup.env
+# Bounded wait for a concurrent manual/cron backup instead of stacking runs.
+ExecStart=/usr/bin/flock -w 900 /run/lock/signalo-backup.lock @DEPLOY_DIR@/scripts/db-backup.sh
+# No-op unless OFFSITE_RSYNC_TARGET is set in /etc/signalo/backup.env.
+ExecStart=@DEPLOY_DIR@/scripts/backup-offsite.sh
+Nice=10
+PrivateTmp=true

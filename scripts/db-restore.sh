@@ -28,6 +28,9 @@ Environment:
   COMPOSE_FILE        Default: infra/compose.yml
   RESTORE_PRIMARY     Must be 1 to restore POSTGRES_DB itself
   RESTORE_TEST_DB     Used by `make restore-test` (default signalo_restore_test)
+  RESTORE_SKIP_CHECKSUM  Set to 1 to restore a dump without a .sha256 sidecar
+                      (last resort for pre-#33 dumps; tampered dumps are still
+                      rejected when a sidecar exists)
 EOF
 }
 
@@ -113,6 +116,11 @@ fi
 
 cd "$repo_root"
 
+fail() {
+  printf 'RESTORE_FAILED: %s\n' "$*" >&2
+  exit 1
+}
+
 env_file="${ENV_FILE:-infra/.env}"
 compose_file="${COMPOSE_FILE:-infra/compose.yml}"
 
@@ -140,16 +148,36 @@ if [[ ! -s "$dump_file" ]]; then
   exit 1
 fi
 
+# Verify the SHA-256 sidecar written by scripts/db-backup.sh BEFORE any
+# database is touched (the first DROP happens much later). A corrupted or
+# tampered dump must abort here with nothing dropped.
+sidecar="$dump_file.sha256"
+if [[ ! -f "$sidecar" ]]; then
+  if [[ "${RESTORE_SKIP_CHECKSUM:-0}" == "1" ]]; then
+    echo "warning: no checksum sidecar for $dump_file; continuing because RESTORE_SKIP_CHECKSUM=1" >&2
+  else
+    fail "checksum sidecar not found: $sidecar (refusing to restore an unverified dump; set RESTORE_SKIP_CHECKSUM=1 only for pre-#33 dumps)"
+  fi
+else
+  expected_hash="$(awk 'NR == 1 { print $1 }' "$sidecar")"
+  if [[ ! "$expected_hash" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    fail "malformed checksum sidecar: $sidecar (expected a 64-character SHA-256 hex digest)"
+  fi
+  if ! command -v sha256sum >/dev/null 2>&1; then
+    fail "sha256sum is required to verify $sidecar"
+  fi
+  actual_hash="$(sha256sum "$dump_file" | awk '{ print $1 }')"
+  if [[ "${expected_hash,,}" != "$actual_hash" ]]; then
+    fail "SHA-256 mismatch for $dump_file (expected ${expected_hash,,}, got $actual_hash): dump is corrupted or tampered with; NOTHING was dropped or restored"
+  fi
+  echo "checksum OK: $dump_file"
+fi
+
 compose_cmd=(
   docker compose
   --env-file "$env_file"
   -f "$compose_file"
 )
-
-fail() {
-  printf 'RESTORE_FAILED: %s\n' "$*" >&2
-  exit 1
-}
 
 psql_on() {
   local database="$1"

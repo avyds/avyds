@@ -63,6 +63,9 @@ jobs:
       - name: Validate wire contracts
         run: python scripts/validate_contracts.py
 
+      - name: Run backup tooling shell tests (issue #33)
+        run: bash scripts/test-backup-tooling.sh
+
   python-integration:
     name: python-integration
     runs-on: ubuntu-latest

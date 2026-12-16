@@ -66,8 +66,11 @@
 | `apps/api/src/modules/jobs/stream-trim.ts` | trim ایمن `forecast:results` فقط بدون pending و بعد از ACK آخرین entry تحویل‌شده؛ مقایسه ID با BigInt |
 | `apps/api/scripts/requeue-dlq.ts` | replay اپراتوری DLQ با dry-run/apply و limit؛ ‏`job.v1` به jobs stream و `result.v1` معتبرِ contracts/v1 به results stream، با audit ‏`DLQ_REPLAYED` در apply |
 | `apps/api/src/modules/jobs/jobs-retention.sweeper.ts` | retention روزانه UTC 03:00؛ حذف batchی jobهای terminal قدیمی، cascade نتیجه و حفظ ledger با `job_id=NULL` (T64) |
-| `scripts/db-backup.sh` | backup منطقی Postgres با `pg_dump -Fc`، نام‌گذاری timestamp، permission امن و بررسی TOC (T63) |
-| `scripts/db-restore.sh` | restore امن dump با `--target-db`، `--create`/`--recreate`، safety rail برای دیتابیس اصلی و تأیید اتصال (T63) |
+| `scripts/db-backup.sh` | backup منطقی Postgres با `pg_dump -Fc`، نام‌گذاری timestamp، permission امن، بررسی TOC، sidecar ‏SHA-256 و هرس ۷/۴/۱۲ (T63، #33) |
+| `scripts/db-backup-prune.sh` | هرس GFS فایل‌های backup با dry-run؛ فقط نام‌گذاری خودمان، حفظ جدیدترین dump و sidecarها (#33) |
+| `scripts/db-restore.sh` | restore امن dump با `--target-db`، `--create`/`--recreate`، بررسی checksum قبل از هر DROP، safety rail برای دیتابیس اصلی و تأیید اتصال (T63، #33) |
+| `scripts/deploy-staging.sh` | deploy سرور استیجینگ؛ تک‌نمونه با `flock` روی کل deploy (#33) |
+| `infra/systemd/` | timer/service روزانه‌ی backup و نمونه‌ی env کپی off-host؛ نصب idempotent توسط `scripts/staging-host-setup.sh` (#33) |
 | `apps/web` | Next.js App Router؛ صفحات ورود/ثبت‌نام، داشبورد/usage، فرم forecast، نتیجه و چارت، پلن‌ها؛ access token فقط در memory |
 | `contracts/v1` | تنها منبع قرارداد wire بین NestJS، Python worker و Next.js؛ schemaها، fixtureهای معتبر و نامعتبر |
 | `infra/` | Compose اصلی و E2E، Dockerfileهای api/web/worker، nginx/TLS و راه‌اندازی data plane |

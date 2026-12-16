@@ -17,7 +17,9 @@
 #   4. installs the host-nginx vhost for signalo.avyd.ir
 #   5. obtains the free Let's Encrypt certificate with certbot (skipped
 #      when one already exists) and reloads nginx
-#   6. deploys the stack via scripts/deploy-staging.sh
+#   6. installs the daily backup systemd timer (signalo-backup.timer) and the
+#      host config /etc/signalo/backup.env for the offsite copy sample
+#   7. deploys the stack via scripts/deploy-staging.sh
 #
 # Environment overrides:
 #   DEPLOY_DIR              default /root/srv/signalo
@@ -238,7 +240,38 @@ nginx -t
 systemctl reload nginx 2>/dev/null || nginx -s reload
 echo "    nginx reloaded"
 
-# --- 7. deploy --------------------------------------------------------------
+# --- 7. daily backup timer + offsite copy sample (issue #33) --------------
+# Idempotent: units are re-rendered from the repo copy, the host env file is
+# only created when missing (operator edits are preserved), and enabling an
+# already-enabled timer is a no-op.
+echo "==> installing daily backup timer (signalo-backup.timer)"
+backup_env_dir=/etc/signalo
+backup_env_file="$backup_env_dir/backup.env"
+install -d -m 700 "$backup_env_dir"
+if [[ ! -f "$backup_env_file" ]]; then
+  install -m 600 "$source_dir/infra/systemd/backup.env.example" "$backup_env_file"
+  echo "    created $backup_env_file (set OFFSITE_RSYNC_TARGET there to enable the offsite copy)"
+else
+  echo "    $backup_env_file already exists; left unchanged"
+fi
+install -d -m 700 /root/srv/signalo-backups
+for unit in signalo-backup.service signalo-backup.timer; do
+  sed "s|@DEPLOY_DIR@|${deploy_dir//&/\\&}|g" \
+    "$source_dir/infra/systemd/$unit" >"/etc/systemd/system/$unit"
+  chmod 644 "/etc/systemd/system/$unit"
+done
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl daemon-reload
+  if systemctl enable --now signalo-backup.timer; then
+    echo "    timer enabled: systemctl list-timers signalo-backup.timer"
+  else
+    warn "could not enable signalo-backup.timer; enable it manually after checking systemd"
+  fi
+else
+  warn "systemctl not found; backup units installed but not enabled"
+fi
+
+# --- 8. deploy --------------------------------------------------------------
 echo "==> deploying stack"
 systemctl enable --now docker 2>/dev/null || warn "could not systemctl-enable docker (container/shared host?)"
 # First run may use the copied local tree if the GitHub fetch is not wired

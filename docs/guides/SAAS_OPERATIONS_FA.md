@@ -46,6 +46,7 @@ make up
 نکته‌ها:
 
 - استیجینگ `signalo.avyd.ir` (nginx هاست + overlay لوپ‌بک + CD گیت‌هاب) مسیر جدا دارد: [`SAAS_STAGING_FA.md`](SAAS_STAGING_FA.md). روی آن سرور به‌جای `make up` خالی از `scripts/deploy-staging.sh` استفاده کنید. اتصال CD با کلید هاست پین‌شده (`infra/staging-host-known-hosts`، بررسی fail-closed قبل از connect) و کاربر غیرروت `signalo-deploy` با `authorized_keys` محدود به اجرای همان اسکریپت است؛ چک‌لیست جابه‌جایی/روتیشن در بخش ۶ سند استیجینگ است.
+- deploy تک‌نمونه است (issue #33): `scripts/deploy-staging.sh` با `flock` روی `/run/lock/signalo-deploy.lock` قفل می‌گیرد، پس deploy دستی و CI هم‌زمان نمی‌دوند و دومی صف می‌شود (انتظار پیش‌فرض ۳۰ دقیقه). دلیل انتظار به‌جای شکست سریع: deploy دوم روی همان درخت تازه‌ی pull‌شده اجرا می‌شود و با خطای مبهم هم‌زمانی متوقف نمی‌شود. override: `DEPLOY_LOCK_WAIT` و `DEPLOY_LOCK_FILE`.
 - `make up` خودش `make certs` و `make migrate` را هم اجرا می‌کند؛ در updateهای کنترل‌شده ترتیب بالا صریح‌تر است.
 - `make migrate` سرویس یک‌بارمصرف `migrate` را با `prisma migrate deploy` و `prisma db execute --file prisma/seed.sql` اجرا می‌کند. seed با `ON CONFLICT DO UPDATE` idempotent است.
 - migrationها باید additive باشند تا در فاصله‌ی بین migrate و بالا آمدن نسخه‌ی جدید، نسخه‌ی قبلی هم بتواند کار کند. حذف/تغییر نام ستون در یک deploy انجام نمی‌شود.
@@ -114,6 +115,8 @@ make backup
 - permission: پوشه `700`، فایل `600`.
 - dump با temp file در همان پوشه ساخته و بعد به‌صورت atomic rename می‌شود؛ در خطا temp پاک می‌شود.
 - بعد از dump، با `pg_restore --list` اعتبار TOC بررسی می‌شود؛ listing در log چاپ نمی‌شود.
+- بعد از rename، sidecar با نام `signalo-<timestamp>.dump.sha256` (خروجی `sha256sum`) به‌صورت atomic نوشته و بلافاصله دوباره بررسی می‌شود. `scripts/db-restore.sh` قبل از هر DROP/restore همین checksum را validate می‌کند (بخش ۵).
+- در پایان هر backup موفق، `scripts/db-backup-prune.sh` پوشه را هرس می‌کند (۷ روزانه/۴ هفتگی/۱۲ ماهانه؛ بخش «نگهداری»).
 
 ### دیتابیس تست یا مسیر دیگر
 
@@ -144,10 +147,20 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres \
   ```
 
   روش دقیق بستگی به ابزار و policy سازمان دارد؛ password/passphrase را در command line یا cron ننویسید.
-- retention پیشنهادی (مسئولیت host، نه این script): ۷ نسخه‌ی روزانه، ۴ نسخه‌ی هفتگی و ۱۲ نسخه‌ی ماهانه. حداقل یک نسخه باید off-host باشد. اسکریپت backupها را حذف نمی‌کند؛ retention فایل backup با retention دیتابیس (بخش ۱۵) فرق دارد.
+- retention فایل backup (خودکار، issue #33): بعد از هر backup موفق، `scripts/db-backup-prune.sh` حداکثر ۲۳ dump نگه می‌دارد: ۷ نسخه‌ی روزانه، ۴ هفتگی و ۱۲ ماهانه. این با retention دیتابیس (بخش ۱۵) فرق دارد.
+  - سن نسبت به **جدیدترین dump** حساب می‌شود، نه ساعت سیستم؛ جدیدترین dump هرگز حذف نمی‌شود.
+  - فقط فایل‌هایی با نام‌گذاری خود backup (`signalo-<db?>-<timestamp>.dump`) و sidecar `.sha256` متناظرشان کاندید حذف‌اند؛ کپی رمزنگاری‌شده/دستی یا هر فایل دیگر دست نمی‌خورد.
+  - preview بدون حذف:
+    ```bash
+    BACKUP_DIR=/root/srv/signalo-backups ./scripts/db-backup-prune.sh --dry-run
+    ```
+  - overrideها: `BACKUP_RETENTION_DAILY`، `BACKUP_RETENTION_WEEKLY`، `BACKUP_RETENTION_MONTHLY` و `BACKUP_PRUNE_DISABLED=1`.
+- حداقل یک نسخه باید off-host باشد (کپی offsite در بخش ۱۴).
 - فایل backup را در git نگذارید. `/backups/` و `*.dump` در `.gitignore` هستند.
 
 ## ۵. Restore
+
+> **Checksum اجباری (issue #33):** `scripts/db-restore.sh` قبل از هر تغییر دیتابیس، sidecar `<dump>.sha256` را بررسی می‌کند. اگر sidecar نباشد، فرمت آن خراب باشد یا hash نخواند، restore با پیام روشن (`RESTORE_FAILED: ...`) و exit غیرصفر متوقف می‌شود و **هیچ DROP یا restore‌ای انجام نمی‌شود**. فقط برای dumpهای قدیمیِ بدون sidecar می‌توانید صریحاً `RESTORE_SKIP_CHECKSUM=1` بدهید (آخرین راه؛ dump دست‌کاری‌شده با sidecar موجود همچنان رد می‌شود). بعد از checksum، همان بررسی TOC با `pg_restore --list` هم انجام می‌شود.
 
 ### ۵.۱. تمرین روی دیتابیس خالی (توصیه‌شده برای هر backup مهم)
 
@@ -512,30 +525,54 @@ docker compose --env-file infra/.env -f infra/compose.yml ps worker
 - restore فقط آخرین راه است؛ ابتدا backup فعلی و توقف api/worker.
 - در leak secret: revoke key/token، rotate secret مربوطه، logها را بررسی کنید و incident را ثبت کنید.
 
-## ۱۴. Cron پیشنهادی
+## ۱۴. زمان‌بندی backup و کپی off-host
 
-backup خودکار روزانه با `flock`، مسیر absolute و off-host copy. این نمونه را در `/etc/cron.d/signalo-backup` بگذارید:
+backup روزانه با systemd timer (نصب‌شده توسط `scripts/staging-host-setup.sh`) و کپی off-host اختیاری:
+
+- `infra/systemd/signalo-backup.timer` → روزانه **۰۲:۱۷ وقت محلی**؛ `Persistent=true` اجرای ازدست‌رفته بعد از downtime را جبران می‌کند و `RandomizedDelaySec` بار را روی host مشترک پخش می‌کند.
+- `infra/systemd/signalo-backup.service` → `scripts/db-backup.sh` (زیر `flock`) و بعد `scripts/backup-offsite.sh`.
+- تنظیمات host در `/etc/signalo/backup.env` (mode `600`). setup این فایل را فقط اگر وجود نداشته باشد از `infra/systemd/backup.env.example` می‌سازد؛ محتوای آن secret نیست و کلید SSH در `/root/.ssh` هاست می‌ماند.
+
+نصب و بررسی:
+
+```bash
+sudo /root/srv/signalo/scripts/staging-host-setup.sh   # idempotent؛ timer را هم نصب/فعال می‌کند
+systemctl list-timers signalo-backup.timer
+systemctl status signalo-backup.timer
+sudo systemctl start signalo-backup.service            # اجرای دستی فوری
+journalctl -u signalo-backup.service -n 50 --no-pager
+```
+
+کپی off-host:
+
+```bash
+# در /etc/signalo/backup.env
+OFFSITE_RSYNC_TARGET=backup-host:/srv/backups/signalo/
+```
+
+- اگر `OFFSITE_RSYNC_TARGET` خالی باشد، `scripts/backup-offsite.sh` با `OFFSITE_SKIPPED` رد می‌شود و backup اصلی موفق می‌ماند.
+- پیش‌فرض `OFFSITE_RSYNC_OPTS="-a"` است و `--delete` ندارد؛ با `--delete`، هرس محلی (۷/۴/۱۲) نسخه‌های off-host را هم پاک می‌کند.
+- `OFFSITE_SSH_KEY` و `OFFSITE_SSH_PORT` اختیاری‌اند؛ passphrase/کلید رمزنگاری را در cron، repo یا env عمومی نگذارید.
+- `BACKUP_DIR` بیرون repo و با permission محدود (`700`) باشد و حداقل یک نسخه همیشه off-host نگه داشته شود.
+
+بررسی موفقیت:
+
+- exit code صفر و فایل جدید در `BACKUP_DIR` با sidecar `‎.sha256` سبز.
+- یک restore-test دوره‌ای (مثلاً ماهانه) روی دیتابیس disposable: `make restore-test BACKUP_FILE=backups/signalo-<timestamp>.dump`.
+- log را با `logrotate` کوتاه نگه دارید؛ خود فایل‌های backup به‌صورت خودکار هرس می‌شوند و پاک‌سازی دستی لازم نیست.
+
+جایگزین cron (اگر systemd timer نمی‌خواهید)؛ همان دو خط قبلی در `/etc/cron.d/signalo-backup`:
 
 ```cron
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 17 2 * * * root cd /srv/signalo && /usr/bin/flock -n /var/lock/signalo-backup.lock env BACKUP_DIR=/srv/signalo-backups /srv/signalo/scripts/db-backup.sh >> /var/log/signalo-backup.log 2>&1
-47 2 * * * root /usr/bin/flock -n /var/lock/signalo-offsite.lock /usr/bin/rsync -a /srv/signalo-backups/ backup-host:/srv/backups/signalo/ >> /var/log/signalo-backup.log 2>&1
+47 2 * * * root cd /srv/signalo && /usr/bin/flock -n /var/lock/signalo-offsite.lock env BACKUP_DIR=/srv/signalo-backups OFFSITE_RSYNC_TARGET=backup-host:/srv/backups/signalo/ /srv/signalo/scripts/backup-offsite.sh >> /var/log/signalo-backup.log 2>&1
 ```
 
-- `flock -n` از اجرای هم‌زمان جلوگیری می‌کند.
-- `BACKUP_DIR` بیرون repo و با permission محدود باشد (`700`).
+- در cron، `flock -n` از اجرای هم‌زمان جلوگیری می‌کند؛ در systemd، خود سرویس تک‌نمونه است و `flock` اضافه هم هست.
 - خروجی script فقط مسیر/حجم/مدت/نام دیتابیس است و secret چاپ نمی‌کند.
-- log را با `logrotate` کوتاه نگه دارید؛ خود فایل backup را با retention دوره‌ای پاک کنید (مثلاً ۷ روز).
-- کپی off-host (ترجیحاً رمزنگاری‌شده):
-
-  ```bash
-  rsync -a /srv/signalo-backups/ backup-host:/srv/backups/signalo/
-  ```
-
-  اگر از `--delete` استفاده می‌کنید، مطمئن شوید retention محلی باعث حذف نسخه‌های off-host نمی‌شود. passphrase/کلید رمزنگاری را در cron یا repo نگذارید.
-- بررسی موفقیت: exit code صفر، وجود فایل جدید و `pg_restore --list` سبز. یک restore-test دوره‌ای (مثلاً ماهانه) روی دیتابیس disposable انجام دهید.
 
 ## ۱۵. Retention دیتابیس (T64)
 
