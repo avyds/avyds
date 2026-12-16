@@ -10,6 +10,7 @@
 - `postgres` منبع حقیقت داده است: کاربر، subscription، job، result و usage ledger. `redis` فقط صف/stream، rate-limit و heartbeat است.
 - یک API instance داریم؛ schedulerهای publish، timeout و result consumer داخل همان process اجرا می‌شوند.
 - worker بدون port، با filesystem خواندنی و قابل scale است؛ قرارداد آن با API فقط Redis Streams است.
+- همه‌ی سرویس‌های long-running سقف منابع (حافظه/CPU/PID) و `cap_drop: [ALL]` دارند و Redis سقف `--maxmemory` دارد (issue #28، بخش ۲۱)؛ یک کانتینر runaway فقط خودش را OOM/throttle می‌کند، نه کل میزبان مشترک را.
 - فایل env عملیاتی `infra/.env` است و هرگز commit یا چاپ نمی‌شود. `infra/.env.example` فقط placeholder دارد.
 - `infra/certs/` شامل TLS است و در `.gitignore` قرار دارد. `backups/` و `*.dump` هم از T63 ignore شده‌اند.
 
@@ -481,6 +482,7 @@ docker compose --env-file infra/.env -f infra/compose.yml ps worker
 - heartbeat هر replica در Redis نوشته می‌شود؛ healthcheck بر اساس آخرین heartbeat است.
 - برای کاهش: `--scale worker=1`. `stop_grace_period: 30s` فرصت اتمام کار جاری را می‌دهد.
 - scale worker فقط وقتی مفید است که عمق صف/زمان انتظار واقعاً بالا باشد؛ نه به‌عنوان راه‌حل خطای داده.
+- سقف منابع #28 به‌ازای هر replica اعمال می‌شود (هر worker سقف `2g`/`2.0` CPU خودش را دارد)؛ پیش از scale به چند replica، جمع سقف‌ها را روی میزبان حساب کنید (بخش ۲۱).
 - **scale API ممنوع است تا P2.** schedulerها و consumerهای in-process و کش پلن برای single instance طراحی شده‌اند. فقط worker را scale کنید.
 
 ## ۱۳. چک‌لیست incident
@@ -669,6 +671,13 @@ done
 for svc in api web worker; do
   docker compose --env-file infra/.env -f infra/compose.yml exec -T "$svc" id -u
 done
+
+# سقف منابع و capabilityها (#28، بخش ۲۱): همه‌ی long-runningها باید memory/cpu/pids و cap_drop=ALL داشته باشند
+for svc in postgres redis api web worker nginx; do
+  docker inspect "signalo-$svc-1" --format '{{.Name}} mem={{.HostConfig.Memory}} nano_cpus={{.HostConfig.NanoCpus}} pids={{.HostConfig.PidsLimit}} capdrop={{json .HostConfig.CapDrop}} capadd={{json .HostConfig.CapAdd}}'
+done
+# سقف حافظه‌ی Redis باید عددی > 0 باشد (پیش‌فرض 512mb = 536870912)
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" INFO memory' | grep -E '^maxmemory:|^maxmemory_policy:'
 docker inspect signalo-worker-1 --format 'read_only={{.HostConfig.ReadonlyRootfs}} tmpfs={{json .HostConfig.Tmpfs}} security={{json .HostConfig.SecurityOpt}}'
 
 # headerهای بیرونی و CORS بسته
@@ -682,7 +691,7 @@ curl -k -sS -o /dev/null -D - -H 'Content-Type: application/json' \
   https://localhost/api/auth/register | grep -i '^set-cookie:' | sed -E 's/(signalo_refresh=)[^;]+/\1<redacted>/'
 ```
 
-انتظار: `uid` غیر صفر، `read_only=true` برای worker، فقط nginx با `80/443`، HSTS/nosniff/DENY/Referrer/Permissions روی HTTPS، `cache-control: no-store` روی API، نبود `x-powered-by` و `access-control-allow-origin`، و cookie با `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. در محیط production سرویس API باید `NODE_ENV=production` داشته باشد؛ Compose این مقدار را صریح ست می‌کند.
+انتظار: `uid` غیر صفر، `read_only=true` برای worker، سقف منابع و `cap_drop=ALL` روی همه‌ی سرویس‌های long-running با `capadd` فقط به‌اندازه‌ی جدول بخش ۲۱ و `maxmemory` عددی روی Redis، فقط nginx با `80/443`، HSTS/nosniff/DENY/Referrer/Permissions روی HTTPS، `cache-control: no-store` روی API، نبود `x-powered-by` و `access-control-allow-origin`، و cookie با `HttpOnly; Secure; SameSite=Strict; Path=/api/auth`. در محیط production سرویس API باید `NODE_ENV=production` داشته باشد؛ Compose این مقدار را صریح ست می‌کند.
 
 ### Incident: لو رفتن token یا API key
 
@@ -795,3 +804,77 @@ make admin-revoke EMAIL=admin@example.com
 - تغییر قیمت/سهمیه از `/admin/plans` انجام می‌شود.
 - روی DB خالی، seed همان `free` و `pro` اولیه را می‌سازد.
 - اگر عمداً می‌خواهید پلن‌ها را به مقدار اولیه برگردانید، این کار را دستی و پس از backup انجام دهید.
+
+## ۲۱. محدودیت منابع و capabilityها (issue #28)
+
+از #28 همه‌ی سرویس‌های long-running در `infra/compose.yml` سقف `deploy.resources.limits` (حافظه/CPU/PID) و `cap_drop: ["ALL"]` دارند؛ فقط capabilityهایی که entrypoint هر image واقعاً لازم دارد برگردانده شده‌اند (جدول پایین). هدف، containment همسایه‌ی پرسروصدا روی میزبان مشترک است: spike حافظه‌ی worker یا رشد stream ریدیس فقط همان کانتینر را OOM/throttle می‌کند و نباید Postgres و vhostهای دیگر روی همان میزبان را گرسنه کند. سرویس یک‌بارمصرف `migrate` (پروفایل `tools`) عمداً بدون limit است — long-running نیست.
+
+### پیش‌فرض میزبان
+
+- مقادیر بر اساس میزبان استیجینگِ مشترک تنظیم شده‌اند (system nginx هاست به‌جای nginx کامپوز + vhostهای دیگر؛ [`SAAS_STAGING_FA.md`](SAAS_STAGING_FA.md)): حداقل فرض‌شده **۴GB RAM و ۲ vCPU**، مقدار توصیه‌شده **۸GB RAM و ۴ vCPU**.
+- سقف‌ها **ceiling هستند نه رزرو**: جمع سقف‌های حافظه‌ی پایه حدود ۴٫۹GB است (بدون mailpit) و لازم نیست هم‌زمان مصرف شوند؛ روی میزبان کوچک‌تر از ۴GB (یا اگر سرویسی واقعاً به سقفش می‌خورد) با overlay مقدار را جابه‌جا کنید (بخش tuning پایین)، نه با حذف سقف.
+
+### جدول سرویس‌ها
+
+| سرویس | حافظه | CPU | PID | `cap_add` (روی `cap_drop: [ALL]`) | دلیل خلاصه |
+|---|---|---|---|---|---|
+| `postgres` | `768m` | `2.0` | `512` | `CHOWN`، `SETUID`، `SETGID` | ‏`shared_buffers` پیش‌فرض ۱۲۸m + بک‌اندها/`work_mem`؛ entrypoint روی data dir ‏`chown/chmod` و سپس `su postgres` می‌زند |
+| `redis` | `768m` | `1.0` | `128` | `CHOWN`، `SETUID`، `SETGID` | سقف کانتینر بالای `--maxmemory` (پیش‌فرض `512mb`) برای سرریز bufferها و fork ‏COW هنگام AOF rewrite؛ entrypoint فایل‌های `/data` را chown و با setpriv به کاربر redis می‌افتد |
+| `api` | `768m` | `2.0` | `256` | — | حافظه‌ی Nest/Prisma بالای RSS بیکار (~۲۰۰m) برای spike درخواست، هش Argon2 و consumerهای درون‌پروسه؛ `USER node` و پورت ۳۰۰۱ نیازی به cap ندارد |
+| `web` | `512m` | `1.0` | `256` | — | ‏SSR نکست standalone بالای RSS بیکار؛ `USER node` و پورت ۳۰۰۰ نیازی به cap ندارد |
+| `worker` | `2g` | `2.0` | `512` | — | بالاترین سقف‌ها: inference ‏scikit-learn/پانداس روی سری کندل هر job اوج مصرف استک است و spike آن باید فقط همان job/کانتینر را بکشد؛ `USER app` نیازی به cap ندارد |
+| `nginx` | `128m` | `1.0` | `128` | `NET_BIND_SERVICE`، `DAC_OVERRIDE`، `CHOWN`، `SETUID`، `SETGID` | ردپای کوچک پروکسی (`worker_connections 1024`، کش سشن SSL ده‌مگی)؛ استثناها پایین با شواهد boot |
+| `mailpit` (پروفایل `mail`) | `256m` | `0.5` | `128` | — | اینباکس صرفاً توسعه‌ای؛ با `cap_drop: [ALL]` و بدون هیچ capی بوت و پاسخ می‌دهد (پورت‌های ۱۰۲۵/۸۰۲۵ بالای ۱۰۲۴‌اند) |
+| `nginx-e2e` (فقط overlay ‏e2e) | `128m` | `1.0` | `128` | `NET_BIND_SERVICE`، `CHOWN`، `SETUID`، `SETGID` | همان `nginx` پایه ولی HTTP-only و بدون کلید TLS، پس `DAC_OVERRIDE` ندارد |
+
+### چرا دقیقاً همین capها؟ (شواهد boot)
+
+هر ترکیب با `docker run --cap-drop ALL` روی همان imageها و دقیقاً همان کانفیگ تست شد؛ هر cap افزوده‌شده یک خطای مشاهده‌شده‌ی مشخص دارد:
+
+- **postgres:** با ALL تنها روی `chmod: ... Operation not permitted` و `failed switching to 'postgres': operation not permitted` می‌افتد؛ با `CHOWN+SETUID+SETGID` ‏init کامل و `accepting connections` می‌دهد.
+- **redis:** با ALL تنها `setpriv: setresuid failed: Operation not permitted`؛ بدون `CHOWN` روی فایل root-owned داخل volume با `chown: Operation not permitted` می‌افتد؛ با هر سه‌تا `Ready to accept connections` و `PING` سبز است.
+- **nginx پایه:** کانفیگ روی پورت‌های ممتاز (privileged) ۸۰/۴۴۳ گوش می‌دهد (`infra/nginx/conf.d/default.conf`)، پس `NET_BIND_SERVICE` استثنای bind است — در این Docker (`net.ipv4.ip_unprivileged_port_start=0`) عملاً بدون آن هم bind می‌شود، ولی آن sysctl قرارداد repo نیست (روی میزبان‌های دیگر پیش‌فرض ۱۰۲۴ است و bind می‌شکست) و این cap دقیقاً و فقط برای bind پورت پایین است. ‏`DAC_OVERRIDE` لازم شد چون master روت باید `privkey.pem` را بخواند که `scripts/dev-certs.sh` با mode ‏۶۰۰ و مالک کاربر هاست می‌سازد؛ بدون آن `Permission denied` روی کلید TLS دیده شد. ‏`CHOWN` برای `chown` مسیرهای `*_temp` به کاربر nginx (`chown("/var/cache/nginx/client_temp", 101) failed`) و `SETUID/SETGID` برای افتادن workerها طبق `user nginx;` (`setgid(101) failed`) لازم شدند.
+- **nginx-e2e:** همان تست با کانفیگ HTTP-only ‏e2e و بدون `DAC_OVERRIDE` هم بوت شد (کلید TLS ندارد) — فقط همان چهار cap برگردانده شد.
+- **api/web/worker/mailpit:** کاربر نهایی غیرروت (یا در mailpit پورت‌های بالای ۱۰۲۴) است؛ در boot کامل استک یکتا همه healthy بالا آمدند و `CapAdd` آن‌ها خالی ماند.
+
+> توجه: ‏`read_only`، ‏`no-new-privileges` و digest pinning دست‌نخورده مانده‌اند — آن‌ها چرخه‌ی جدا هستند (issue #30).
+
+### Redis: سقف `maxmemory` و معناشناسی rejection
+
+- مقدار از `REDIS_MAXMEMORY` در `infra/.env` می‌آید (در [`../../infra/.env.example`](../../infra/.env.example) با پیش‌فرض `512mb`) و در `compose.yml` فقط داخل آرگومان `command` ریدیس interpolate می‌شود؛ این کلید **هرگز** به‌صورت env وارد هیچ کانتینری نمی‌شود (قاعده‌ی #13 دست‌نخورده) و در `docker inspect` فقط به‌صورت آرگومان command — یک مقدار sizing غیرsecret — دیده می‌شود. ‏`infra/.env` قدیمی بدون این کلید با همان پیش‌فرض `512mb` بوت می‌شود.
+- سیاست **`noeviction` عمداً حفظ شده**: در سقف، ریدیس نوشتن را با خطای OOM رد می‌کند (`command not allowed when used memory > 'maxmemory'` — روی استک یکتا با پر کردن عمدی تا سقف اثبات شد)؛ هیچ job یا کلید صف خاموشانه evict نمی‌شود. سمت شکست، publish/stream و rate-limit خطا می‌گیرند و sweeper/jobها دوباره تلاش می‌کنند — یعنی خرابی loud است، نه گم‌شدن خاموش صف. **به `allkeys-lru` سوئیچ نکنید.**
+- سقف کانتینر (`768m`) بالای `maxmemory` نگه داشته شده تا output buffer کلاینت‌ها، تکه‌تکه‌شدن (fragmentation) و جهش COW فورک AOF rewrite جا شوند. اگر `REDIS_MAXMEMORY` را بالا می‌برید، **هم‌زمان** limit حافظه‌ی کانتینر را در overlay بالا ببرید و `maxmemory` را خوب پایین‌تر از سقف کانتینر نگه دارید.
+- **هشدار قبل از rejection (توصیه‌ی عملیاتی):** روی نسبت `used_memory / maxmemory` در مانیتورینگ میزبان آلارم بگذارید (مثلاً هشدار در ۷۰٪ و بحرانی در ۸۵٪) تا پیش از شروع rejection فرصت بررسی `XLEN`/streamها و علت رشد (بخش ۷) باشد؛ خود repo آلرتر داخلی ندارد، پس این روی لایه‌ی مانیتورینگ میزبان است.
+
+چک سریع سقف و مصرف:
+
+```bash
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" INFO memory' | grep -E 'used_memory_human|maxmemory'
+```
+
+### overlayها و tuning
+
+محدودیت‌ها در فایل پایه‌اند و در `staging`/`test`/`e2e` خودکار به ارث می‌رسند (در staging سرویس `nginx` کامپوز اصلاً بالا نمی‌آید چون system nginx هاست لبه است؛ سقف‌های `web`/`api` همان پایه‌اند). تنها استثنای تعریف‌شده `nginx-e2e` در overlay ‏e2e است که سرویسش فقط آنجاست. برای جابه‌جایی سقف روی یک میزبان خاص، overlay جدا بسازید و کل بلوک limits هر سرویس را صریح بنویسید؛ مثال بالا بردن worker و redis روی میزبان بزرگ‌تر:
+
+```yaml
+services:
+  worker:
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+          cpus: "3.0"
+          pids: 512
+  redis:
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+          cpus: "1.0"
+          pids: 128
+    # هم‌زمان REDIS_MAXMEMORY را در infra/.env متناسب بالا ببرید (مثلاً 1gb)
+```
+
+### اثبات containment
+
+روی استک یکتا، یک کانتینر throwaway با همان پروفایل worker (`2g`/دو CPU/`512` PID و `cap_drop: [ALL]`) عمداً با تخصیص حافظه balloon شد و در سقف خودش `OOMKilled` گرفت (exit 137)؛ در همان فاصله Postgres روی `pg_isready` و `SELECT 1` پاسخ داد و همه‌ی سرویس‌ها healthy ماندند. همین تست را هرگز روی کانتینر واقعی worker/postgres اجرا نکنید — فقط کانتینر یک‌بارمصرف با همان پروفایل.

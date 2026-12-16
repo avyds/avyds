@@ -20,6 +20,20 @@
 #
 # Only nginx publishes ports (T51). api/web/worker/postgres/redis/migrate are
 # reachable only from inside the Compose networks.
+#
+# Resource limits + capability drop (#28): every long-running service carries
+# deploy.resources.limits (memory/cpus/pids) and cap_drop: [ALL], with only
+# the capabilities its entrypoint provably needs added back (see the
+# per-service blocks and docs/guides/SAAS_OPERATIONS_FA.md section 21 for the
+# sizing table, host assumptions and boot evidence). Limits are ceilings,
+# not reservations, sized generously so a runaway container is contained
+# (OOM-killed/throttled inside its own cgroup) instead of starving the
+# co-hosted stack. The one-shot `migrate` service (profile `tools`) is
+# deliberately unlimited — it is not long-running.
+# Redis additionally gets --maxmemory from ${REDIS_MAXMEMORY:-512mb}
+# (interpolation into the redis command ONLY; it is never injected as a
+# container environment variable anywhere, so the #13 secret-isolation
+# allowlists are unaffected) while keeping --maxmemory-policy noeviction.
 
 name: signalo
 
@@ -32,6 +46,24 @@ x-logging: &default-logging
 services:
   postgres:
     image: postgres:16-alpine
+    # #28 limits: generous for the default shared_buffers (128m) plus
+    # connection backends/work_mem headroom; see ops doc section 21.
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          cpus: "2.0"
+          pids: 512
+    # The official entrypoint starts as root, chowns/chmods the data dir and
+    # drops privileges to the postgres user (su/setpriv) before exec'ing the
+    # server. Booting with cap_drop: [ALL] alone fails at
+    # `chown: ... Operation not permitted` / `failed switching to 'postgres'`;
+    # these three are the minimal set that boots and initializes (verified).
+    cap_drop: ["ALL"]
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-signalo}
       POSTGRES_USER: ${POSTGRES_USER:-signalo}
@@ -52,12 +84,39 @@ services:
 
   redis:
     image: redis:7-alpine
+    # #28 limits: the container ceiling (768m) deliberately sits above
+    # --maxmemory (default 512mb, REDIS_MAXMEMORY below) to leave headroom
+    # for client output buffers, fragmentation and the copy-on-write spike
+    # of an AOF rewrite fork. Raise both together (overlay) if you raise
+    # REDIS_MAXMEMORY; keep maxmemory well under the container limit.
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          cpus: "1.0"
+          pids: 128
+    # Entrypoint chowns /data files not owned by the redis user, then drops
+    # to redis via setpriv/su. cap_drop: [ALL] alone fails with
+    # `setpriv: setresuid failed: Operation not permitted`; without CHOWN it
+    # fails on any root-owned file in the volume (#28 boot probes).
+    cap_drop: ["ALL"]
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
     command:
       - redis-server
       - --appendonly
       - "yes"
       - --appendfsync
       - everysec
+      # Bounded memory with noeviction KEPT (#28): at maxmemory, writes are
+      # rejected with an OOM error instead of silently evicting queued jobs.
+      # REDIS_MAXMEMORY is a sizing value interpolated into this command
+      # only — it is not a secret and is never injected into any container's
+      # environment (see the #13 note at the top of this file).
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-512mb}
       - --maxmemory-policy
       - noeviction
       - --requirepass
@@ -85,6 +144,16 @@ services:
       # no egress to package registries. Leave unset (default network) normally.
       network: ${COMPOSE_BUILD_NETWORK:-default}
     image: signalo-api:local
+    # #28 limits: headroom over idle Node RSS (~200m) for request spikes,
+    # Argon2 hashing and the in-process forecast consumers; no privileges
+    # are needed (USER node, binds 3001 > 1024), so cap_drop stays bare.
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          cpus: "2.0"
+          pids: 256
+    cap_drop: ["ALL"]
     # Allowlist derived from apps/api/src/config/env.validation.ts (every
     # validated key) plus the two path keys read via ConfigService in
     # result-contract.validator.ts / strategies.service.ts. The API is the
@@ -186,6 +255,15 @@ services:
       args:
         WEB_PUBLIC_URL: ${WEB_PUBLIC_URL:-http://localhost:3000}
     image: signalo-web:local
+    # #28 limits: Next.js standalone SSR headroom over idle RSS; USER node
+    # binding 3000 (>1024) needs no capabilities back.
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"
+          pids: 256
+    cap_drop: ["ALL"]
     environment:
       NODE_ENV: production
       PORT: "3000"
@@ -217,6 +295,30 @@ services:
   # backend-net.
   nginx:
     image: nginx:1.27-alpine
+    # #28 limits: small proxy footprint (worker_connections 1024, 10m SSL
+    # session cache); the ceiling only bounds a pathological burst.
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "1.0"
+          pids: 128
+    # Exceptions verified by booting this exact config with cap_drop: [ALL]
+    # (#28 probes; each line below is one observed failure without it):
+    # - NET_BIND_SERVICE: conf.d listens on privileged 80/443.
+    # - DAC_OVERRIDE: the root master must read the host-mounted TLS key,
+    #   which scripts/dev-certs.sh creates mode 600 owned by the host user
+    #   (`Permission denied` on privkey.pem without it).
+    # - CHOWN: master chowns the *_temp paths to the nginx user at startup.
+    # - SETUID/SETGID: `user nginx;` workers drop privileges from the root
+    #   master (`setgid(101) failed` without it).
+    cap_drop: ["ALL"]
+    cap_add:
+      - NET_BIND_SERVICE
+      - DAC_OVERRIDE
+      - CHOWN
+      - SETUID
+      - SETGID
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
@@ -248,6 +350,16 @@ services:
   # The web UI is bound to loopback only; SMTP stays on the backend network.
   mailpit:
     image: axllent/mailpit:v1.27
+    # #28 limits: dev-only inbox (profile `mail`); verified to boot and
+    # serve its UI/SMTP with cap_drop: [ALL] and no caps back (ports
+    # 1025/8025 are >1024, no entrypoint privilege juggling).
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+          pids: 128
+    cap_drop: ["ALL"]
     profiles: ["mail"]
     ports:
       - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
@@ -262,6 +374,17 @@ services:
       dockerfile: infra/docker/worker.Dockerfile
       network: ${COMPOSE_BUILD_NETWORK:-default}
     image: signalo-worker:local
+    # #28 limits: highest ceilings in the stack — sklearn/pandas inference
+    # (HistGradientBoosting/MLP over per-job candle series) is the peak
+    # memory/CPU consumer, and a spike here must fail this job/container
+    # only, never the co-hosted Postgres. USER app needs no capabilities.
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "2.0"
+          pids: 512
+    cap_drop: ["ALL"]
     # Allowlist derived from src/signalo/saas/settings.py `Settings.from_env`
     # (REDIS_URL, FORECAST_* stream/consumer/heartbeat/data/news tuning,
     # LLM_*), plus src/signalo/core/data_pipeline.py WALLEX_CANDLE_URL /
