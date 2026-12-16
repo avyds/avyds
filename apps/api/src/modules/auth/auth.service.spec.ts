@@ -174,6 +174,101 @@ describe('AuthService verified-email gate', () => {
   });
 });
 
+function makeRegisterService(options: { requireVerifiedEmail: boolean }) {
+  const user = {
+    id: 'user-1',
+    email: 'user@example.com',
+    displayName: null,
+    role: 'USER' as const,
+    emailVerifiedAt: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  };
+  const signAsync = jest.fn().mockResolvedValue('access-token');
+  const createRefreshTokenRow = jest.fn().mockResolvedValue({});
+  const createUser = jest.fn().mockResolvedValue(user);
+  const createFreeForUser = jest.fn().mockResolvedValue({});
+  const transactionClient = {};
+  const configValues: Record<string, unknown> = {
+    REFRESH_TOKEN_TTL_DAYS: 30,
+    REFRESH_TOKEN_REUSE_GRACE_SECONDS: 10,
+    WEB_PUBLIC_URL: 'https://example.test',
+    REQUIRE_VERIFIED_EMAIL: options.requireVerifiedEmail,
+  };
+
+  const service = new AuthService(
+    {
+      $transaction: (callback: (tx: unknown) => unknown) =>
+        Promise.resolve(callback(transactionClient)),
+      refreshToken: { create: createRefreshTokenRow },
+    } as never,
+    {
+      create: createUser,
+      toPublicUser: (record: typeof user) => ({
+        id: record.id,
+        email: record.email,
+        displayName: record.displayName,
+        role: record.role,
+        emailVerifiedAt: record.emailVerifiedAt,
+        createdAt: record.createdAt,
+      }),
+    } as never,
+    { createFreeForUser } as never,
+    { hash: jest.fn().mockResolvedValue('password-hash') } as never,
+    { signAsync } as never,
+    { configured: false } as never,
+    {} as never,
+    {
+      getOrThrow: (key: string) => configValues[key],
+    } as never,
+  );
+
+  return {
+    service,
+    signAsync,
+    createRefreshTokenRow,
+    createUser,
+    createFreeForUser,
+  };
+}
+
+describe('AuthService register session gating', () => {
+  const dto = { email: 'User@Example.com', password: 'password123' };
+
+  it('withholds the session when REQUIRE_VERIFIED_EMAIL is on', async () => {
+    const { service, signAsync, createRefreshTokenRow, createUser } =
+      makeRegisterService({ requireVerifiedEmail: true });
+
+    const result = await service.register(dto, 'agent/1');
+
+    expect(result).toEqual({
+      user: expect.objectContaining({
+        id: 'user-1',
+        email: 'user@example.com',
+      }),
+      requiresEmailVerification: true,
+    });
+    expect(result).not.toHaveProperty('accessToken');
+    expect(result).not.toHaveProperty('refreshToken');
+    expect(signAsync).not.toHaveBeenCalled();
+    expect(createRefreshTokenRow).not.toHaveBeenCalled();
+    // The account itself is still created (verification email needs it).
+    expect(createUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the session response when REQUIRE_VERIFIED_EMAIL is off', async () => {
+    const { service } = makeRegisterService({ requireVerifiedEmail: false });
+
+    const result = await service.register(dto, 'agent/1');
+
+    expect(result).toEqual({
+      user: expect.objectContaining({ id: 'user-1' }),
+      accessToken: 'access-token',
+      refreshToken: expect.any(String),
+    });
+    expect(result).not.toHaveProperty('requiresEmailVerification');
+  });
+});
+
 interface FakeRefreshRow {
   id: string;
   userId: string;

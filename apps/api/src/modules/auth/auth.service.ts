@@ -27,6 +27,7 @@ import { PublicUser } from '../users/users.types';
 import { ACCESS_TOKEN_TYPE } from './auth.constants';
 import {
   AccessTokenPayload,
+  RegisterResult,
   SessionResult,
   SessionSummary,
 } from './auth.types';
@@ -123,7 +124,10 @@ export class AuthService {
     );
   }
 
-  async register(dto: RegisterDto, userAgent?: string): Promise<SessionResult> {
+  async register(
+    dto: RegisterDto,
+    userAgent?: string,
+  ): Promise<RegisterResult> {
     const email = dto.email.trim().toLowerCase();
     const passwordHash = await this.passwordHasher.hash(dto.password);
 
@@ -139,7 +143,11 @@ export class AuthService {
         return created;
       });
 
-      const session = await this.issueSession(user, userAgent);
+      // With the flag on, registration must not hand out a usable session:
+      // login/refresh stay blocked until the address is verified (issue #38).
+      const result: RegisterResult = this.requireVerifiedEmail
+        ? { user, requiresEmailVerification: true }
+        : await this.issueSession(user, userAgent);
 
       // Verification is deliberately non-blocking. A mail failure must never
       // roll back a successfully created account.
@@ -153,7 +161,7 @@ export class AuthService {
         });
       }
 
-      return session;
+      return result;
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         throw new ConflictException({

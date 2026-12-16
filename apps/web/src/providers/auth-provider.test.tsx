@@ -126,8 +126,13 @@ describe("AuthProvider", () => {
       accessToken: "register-token",
     });
 
+    let outcome: { requiresEmailVerification: boolean } | undefined;
+
     await act(async () => {
-      await result.current.register("user@example.com", "password123");
+      outcome = await result.current.register(
+        "user@example.com",
+        "password123",
+      );
     });
 
     expect(mocks.apiFetch).toHaveBeenCalledWith("/auth/register", {
@@ -138,9 +143,39 @@ describe("AuthProvider", () => {
       }),
       skipAuthRefresh: true,
     });
+    expect(outcome).toEqual({ requiresEmailVerification: false });
     expect(result.current.status).toBe("authenticated");
     expect(result.current.user).toEqual(user);
     expect(getAccessToken()).toBe("register-token");
+  });
+
+  it("keeps the visitor unauthenticated when register requires email verification", async () => {
+    mocks.refreshAccessToken.mockResolvedValue(null);
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.status).toBe("unauthenticated");
+    });
+
+    mocks.apiFetch.mockResolvedValue({
+      user,
+      requiresEmailVerification: true,
+    });
+
+    let outcome: { requiresEmailVerification: boolean } | undefined;
+
+    await act(async () => {
+      outcome = await result.current.register(
+        "user@example.com",
+        "password123",
+      );
+    });
+
+    expect(outcome).toEqual({ requiresEmailVerification: true });
+    expect(result.current.status).toBe("unauthenticated");
+    expect(result.current.user).toBeNull();
+    expect(getAccessToken()).toBeNull();
   });
 
   it("clears the token, user, and status on logout", async () => {

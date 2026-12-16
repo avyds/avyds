@@ -30,9 +30,15 @@ interface OpenApiSchema {
   example?: Record<string, any>;
 }
 
+interface OpenApiExample {
+  summary?: string;
+  value?: Record<string, any>;
+}
+
 interface OpenApiContent {
   schema?: OpenApiSchema;
   example?: Record<string, any>;
+  examples?: Record<string, OpenApiExample>;
 }
 
 interface OpenApiResponse {
@@ -82,8 +88,11 @@ function responseExample(
   status: string,
 ): Record<string, any> | undefined {
   const content = operation.responses[status]?.content?.['application/json'];
+  const namedExample = content?.examples
+    ? Object.values(content.examples)[0]?.value
+    : undefined;
 
-  return content?.example ?? content?.schema?.example;
+  return namedExample ?? content?.example ?? content?.schema?.example;
 }
 
 function hasSecurity(operation: OpenApiOperation, scheme: string): boolean {
@@ -391,6 +400,23 @@ describe('OpenAPI document (e2e)', () => {
       },
       accessToken: '<access-token>',
     });
+
+    // Issue #38: the no-session branch is documented next to the session one.
+    const registerExamples =
+      document.paths['/api/auth/register'].post.responses['201']?.content?.[
+        'application/json'
+      ]?.examples;
+    expect(Object.keys(registerExamples ?? {})).toEqual([
+      'session',
+      'verificationRequired',
+    ]);
+    expect(registerExamples?.verificationRequired?.value).toMatchObject({
+      user: { email: 'user@example.com' },
+      requiresEmailVerification: true,
+    });
+    expect(registerExamples?.verificationRequired?.value).not.toHaveProperty(
+      'accessToken',
+    );
 
     const forecastExample = responseExample(
       document.paths['/api/forecast'].post,

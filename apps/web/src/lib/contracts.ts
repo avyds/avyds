@@ -14,6 +14,16 @@ export interface AuthSessionResponse {
   accessToken: string;
 }
 
+/** Register response when REQUIRE_VERIFIED_EMAIL=true: no session is issued. */
+export interface EmailVerificationRequiredResponse {
+  user: PublicUser;
+  requiresEmailVerification: true;
+}
+
+export type RegisterResponse =
+  | AuthSessionResponse
+  | EmailVerificationRequiredResponse;
+
 export interface MeResponse {
   user: PublicUser;
   subscription: SubscriptionSummary | null;
