@@ -86,13 +86,13 @@ Prisma خودش effect امن‌تری آورد، override حذف شود).
   `paper_trading` و …) در هیچ مسیر production ایمپورت نمی‌شوند.
 - ‏`core/strategy_research.py` مسیر پیش‌فرض ناموجود را load می‌کند و `[]` می‌گیرد.
 
-### ۱۰. عدم تقارن DLQ
+### ۱۰. عدم تقارن DLQ (رفع‌شده در issue ‏#16)
 
-consumer نتایج API برای پیام‌های نامعتبر، ورودی DLQ با `sourceStream=forecast:results`
-می‌نویسد؛ اما اسکریپت `apps/api/scripts/requeue-dlq.ts` فقط ورودی‌های
-`sourceStream=forecast:jobs` با payload از نوع `job.v1` را قبول می‌کند. در نتیجه ورودی‌های
-ساخته‌شده توسط API هرگز با این اسکریپت replay نمی‌شوند و اکشن audit ‏`DLQ_REPLAYED` نیز
-هیچ‌جا ثبت نمی‌شود. مسیر اپراتوری DLQ سمت نتایج نیازمند تصمیم و پیاده‌سازی جداست.
+اسکریپت `apps/api/scripts/requeue-dlq.ts` ورودی‌های DLQ سمت نتایج
+(`sourceStream=forecast:results`) را پس از اعتبارسنجی `contracts/v1` به results stream
+re-drive می‌کند و برای هر replay موفق در حالت apply ردیف audit ‏`DLQ_REPLAYED` می‌نویسد؛
+ورودی نامعتبر سمت نتایج عمداً در DLQ skip می‌ماند. جزئیات معنای replay و ترتیب
+audit در بخش DLQ راهنمای عملیات آمده است.
 
 ### ۱۱. refund ادمین فقط در دیتابیس است
 

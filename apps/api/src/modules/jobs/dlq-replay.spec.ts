@@ -1,13 +1,42 @@
+import { resolve } from 'node:path';
+import type { ConfigService } from '@nestjs/config';
 import {
   applyDlqReplay,
   parseDlqEntry,
   parseDlqStreamEntries,
   planDlqReplay,
+  type DlqReplayAuditEvent,
   type RawDlqEntry,
 } from './dlq-replay';
+import { ResultContractValidator } from './result-contract.validator';
 
 const JOBS_STREAM = 'forecast:jobs';
+const RESULTS_STREAM = 'forecast:results';
 const DLQ_STREAM = 'forecast:dlq';
+const CONTRACTS_DIR = resolve(__dirname, '../../../../../contracts/v1');
+
+/** Same contracts/v1 validation the result consumer and the script use. */
+function realResultValidator(): ResultContractValidator {
+  const config = {
+    get: (key: string) => (key === 'CONTRACTS_DIR' ? CONTRACTS_DIR : undefined),
+  } as unknown as ConfigService;
+
+  return new ResultContractValidator(config);
+}
+
+function resultEnvelope(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    schemaVersion: 'result.v1',
+    jobId: '11111111-1111-4111-8111-111111111111',
+    status: 'RUNNING',
+    attempt: 0,
+    producedAt: '2026-11-16T10:00:10.000Z',
+    durationMs: 5,
+    ...overrides,
+  };
+}
 
 function jobPayload(jobId = '11111111-1111-4111-8111-111111111111'): string {
   return JSON.stringify({
@@ -104,6 +133,10 @@ describe('planDlqReplay', () => {
         sourceId: '1700000000000-0',
         jobId: '11111111-1111-4111-8111-111111111111',
         payload,
+        sourceKind: 'jobs',
+        sourceStream: JOBS_STREAM,
+        targetStream: JOBS_STREAM,
+        reason: 'worker_error',
       },
     ]);
   });
@@ -171,6 +204,175 @@ describe('planDlqReplay', () => {
   });
 });
 
+describe('planDlqReplay results-source entries', () => {
+  const validator = realResultValidator();
+  const validateResultPayload = (payload: unknown): boolean =>
+    validator.validate(payload).ok;
+
+  function planResults(payload: unknown, entryId = '7-0') {
+    return planDlqReplay(
+      [
+        rawEntry(
+          JSON.stringify(
+            dlqEntry({
+              sourceStream: RESULTS_STREAM,
+              reason: 'job_not_found',
+              originalPayload: payload,
+            }),
+          ),
+          entryId,
+        ),
+      ],
+      {
+        jobsStream: JOBS_STREAM,
+        resultsStream: RESULTS_STREAM,
+        validateResultPayload,
+      },
+    );
+  }
+
+  it('plans a contract-valid result envelope (object payload) for the results stream', () => {
+    const envelope = resultEnvelope();
+    const plan = planResults(envelope);
+
+    expect(plan.skipped).toEqual([]);
+    expect(plan.replays).toEqual([
+      {
+        entryId: '7-0',
+        sourceId: '1700000000000-0',
+        jobId: envelope.jobId,
+        payload: JSON.stringify(envelope),
+        sourceKind: 'results',
+        sourceStream: RESULTS_STREAM,
+        targetStream: RESULTS_STREAM,
+        reason: 'job_not_found',
+      },
+    ]);
+  });
+
+  it('plans a contract-valid result envelope stored as a JSON string', () => {
+    const raw = JSON.stringify(resultEnvelope());
+    const plan = planResults(raw);
+
+    expect(plan.skipped).toEqual([]);
+    expect(plan.replays[0].payload).toBe(raw);
+    expect(plan.replays[0].targetStream).toBe(RESULTS_STREAM);
+  });
+
+  it.each([
+    ['OK envelope without result', resultEnvelope({ status: 'OK' })],
+    ['unknown schema version', resultEnvelope({ schemaVersion: 'result.v2' })],
+    ['job.v1 payload from the results stream', JSON.parse(jobPayload())],
+    ['non-JSON string payload', 'not-json'],
+    ['missing jobId', resultEnvelope({ jobId: undefined })],
+  ])('skips invalid contract payload: %s', (_label, payload) => {
+    const plan = planResults(payload);
+
+    expect(plan.replays).toEqual([]);
+    expect(plan.skipped).toEqual([
+      { entryId: '7-0', reason: 'invalid_result_payload' },
+    ]);
+  });
+
+  it('skips results entries when no validator is configured', () => {
+    const plan = planDlqReplay(
+      [
+        rawEntry(
+          JSON.stringify(
+            dlqEntry({
+              sourceStream: RESULTS_STREAM,
+              originalPayload: resultEnvelope(),
+            }),
+          ),
+          '8-0',
+        ),
+      ],
+      { jobsStream: JOBS_STREAM, resultsStream: RESULTS_STREAM },
+    );
+
+    expect(plan.replays).toEqual([]);
+    expect(plan.skipped).toEqual([
+      { entryId: '8-0', reason: 'result_validation_unavailable' },
+    ]);
+  });
+
+  it('skips results entries when the validator throws', () => {
+    const plan = planDlqReplay(
+      [
+        rawEntry(
+          JSON.stringify(
+            dlqEntry({
+              sourceStream: RESULTS_STREAM,
+              originalPayload: resultEnvelope(),
+            }),
+          ),
+          '9-0',
+        ),
+      ],
+      {
+        jobsStream: JOBS_STREAM,
+        resultsStream: RESULTS_STREAM,
+        validateResultPayload: () => {
+          throw new Error('schema unavailable');
+        },
+      },
+    );
+
+    expect(plan.replays).toEqual([]);
+    expect(plan.skipped).toEqual([
+      { entryId: '9-0', reason: 'result_validation_unavailable' },
+    ]);
+  });
+
+  it('still skips entries from an unknown stream', () => {
+    const plan = planDlqReplay(
+      [
+        rawEntry(
+          JSON.stringify(
+            dlqEntry({
+              sourceStream: 'forecast:unknown',
+              originalPayload: resultEnvelope(),
+            }),
+          ),
+          '10-0',
+        ),
+      ],
+      {
+        jobsStream: JOBS_STREAM,
+        resultsStream: RESULTS_STREAM,
+        validateResultPayload,
+      },
+    );
+
+    expect(plan.replays).toEqual([]);
+    expect(plan.skipped).toEqual([
+      { entryId: '10-0', reason: 'source_stream_mismatch' },
+    ]);
+  });
+
+  it('keeps legacy jobs-only behaviour when no results stream is configured', () => {
+    const plan = planDlqReplay(
+      [
+        rawEntry(
+          JSON.stringify(
+            dlqEntry({
+              sourceStream: RESULTS_STREAM,
+              originalPayload: resultEnvelope(),
+            }),
+          ),
+          '11-0',
+        ),
+      ],
+      JOBS_STREAM,
+    );
+
+    expect(plan.replays).toEqual([]);
+    expect(plan.skipped).toEqual([
+      { entryId: '11-0', reason: 'source_stream_mismatch' },
+    ]);
+  });
+});
+
 describe('applyDlqReplay', () => {
   let xadd: jest.Mock;
   let xdel: jest.Mock;
@@ -180,11 +382,44 @@ describe('applyDlqReplay', () => {
     xdel = jest.fn().mockResolvedValue(1);
   });
 
-  function apply(entries: RawDlqEntry[], applyChanges: boolean) {
+  const validator = realResultValidator();
+  const validateResultPayload = (payload: unknown): boolean =>
+    validator.validate(payload).ok;
+
+  function resultsOptions() {
+    return {
+      resultsStream: RESULTS_STREAM,
+      validateResultPayload,
+    };
+  }
+
+  function resultsEntry(payload: unknown, entryId = '1700000000000-0') {
+    return rawEntry(
+      JSON.stringify(
+        dlqEntry({
+          sourceStream: RESULTS_STREAM,
+          reason: 'job_not_found',
+          originalPayload: payload,
+        }),
+      ),
+      entryId,
+    );
+  }
+
+  function apply(
+    entries: RawDlqEntry[],
+    applyChanges: boolean,
+    extras: {
+      auditDlqReplayed?: (event: DlqReplayAuditEvent) => Promise<void>;
+      withResults?: boolean;
+    } = {},
+  ) {
     return applyDlqReplay({ xadd, xdel }, entries, {
       jobsStream: JOBS_STREAM,
       dlqStream: DLQ_STREAM,
       apply: applyChanges,
+      ...(extras.withResults ? resultsOptions() : {}),
+      auditDlqReplayed: extras.auditDlqReplayed,
     });
   }
 
@@ -257,10 +492,158 @@ describe('applyDlqReplay', () => {
     expect(result).toMatchObject({
       scanned: 0,
       replayed: 0,
+      audited: 0,
       skipped: 0,
       failed: 0,
     });
     expect(xadd).not.toHaveBeenCalled();
     expect(xdel).not.toHaveBeenCalled();
+  });
+
+  it('does not touch Redis or the audit sink in dry-run for results entries', async () => {
+    const audit = jest
+      .fn<Promise<void>, [DlqReplayAuditEvent]>()
+      .mockResolvedValue(undefined);
+    const result = await apply(
+      [
+        resultsEntry(resultEnvelope()),
+        resultsEntry(resultEnvelope({ status: 'OK' }), '2-0'),
+      ],
+      false,
+      { auditDlqReplayed: audit, withResults: true },
+    );
+
+    expect(result).toMatchObject({
+      scanned: 2,
+      replayed: 0,
+      audited: 0,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(result.skippedEntries).toEqual([
+      { entryId: '2-0', reason: 'invalid_result_payload' },
+    ]);
+    expect(xadd).not.toHaveBeenCalled();
+    expect(xdel).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it('re-drives a valid results entry to the results stream and audits between XADD and XDEL', async () => {
+    const audit = jest
+      .fn<Promise<void>, [DlqReplayAuditEvent]>()
+      .mockResolvedValue(undefined);
+    const envelope = resultEnvelope();
+
+    const result = await apply([resultsEntry(envelope)], true, {
+      auditDlqReplayed: audit,
+      withResults: true,
+    });
+
+    expect(result).toMatchObject({
+      scanned: 1,
+      replayed: 1,
+      audited: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(xadd).toHaveBeenCalledWith(
+      RESULTS_STREAM,
+      '*',
+      'payload',
+      JSON.stringify(envelope),
+    );
+    expect(audit).toHaveBeenCalledTimes(1);
+    expect(audit).toHaveBeenCalledWith({
+      entryId: '1700000000000-0',
+      sourceId: '1700000000000-0',
+      jobId: envelope.jobId,
+      sourceStream: RESULTS_STREAM,
+      targetStream: RESULTS_STREAM,
+      sourceKind: 'results',
+      reason: 'job_not_found',
+    });
+    expect(xdel).toHaveBeenCalledWith(DLQ_STREAM, '1700000000000-0');
+    expect(xadd.mock.invocationCallOrder[0]).toBeLessThan(
+      audit.mock.invocationCallOrder[0],
+    );
+    expect(audit.mock.invocationCallOrder[0]).toBeLessThan(
+      xdel.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('audits jobs-source replays with the jobs source kind', async () => {
+    const audit = jest
+      .fn<Promise<void>, [DlqReplayAuditEvent]>()
+      .mockResolvedValue(undefined);
+
+    const result = await apply([rawEntry(JSON.stringify(dlqEntry()))], true, {
+      auditDlqReplayed: audit,
+    });
+
+    expect(result).toMatchObject({ replayed: 1, audited: 1, failed: 0 });
+    expect(xadd).toHaveBeenCalledWith(
+      JOBS_STREAM,
+      '*',
+      'payload',
+      jobPayload(),
+    );
+    expect(audit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jobId: '11111111-1111-4111-8111-111111111111',
+        sourceKind: 'jobs',
+        sourceStream: JOBS_STREAM,
+        targetStream: JOBS_STREAM,
+        reason: 'worker_error',
+      }),
+    );
+  });
+
+  it('keeps the DLQ entry and reports audit_failed when the audit sink throws', async () => {
+    const audit = jest
+      .fn<Promise<void>, [DlqReplayAuditEvent]>()
+      .mockRejectedValueOnce(new Error('db down'));
+
+    const result = await apply([resultsEntry(resultEnvelope())], true, {
+      auditDlqReplayed: audit,
+      withResults: true,
+    });
+
+    expect(result).toMatchObject({ replayed: 1, audited: 0, failed: 1 });
+    expect(result.failedEntries).toEqual([
+      { entryId: '1700000000000-0', reason: 'audit_failed' },
+    ]);
+    expect(xadd).toHaveBeenCalledWith(
+      RESULTS_STREAM,
+      '*',
+      'payload',
+      expect.any(String),
+    );
+    expect(xdel).not.toHaveBeenCalled();
+  });
+
+  it('never re-drives a contract-invalid results entry in apply mode', async () => {
+    const audit = jest
+      .fn<Promise<void>, [DlqReplayAuditEvent]>()
+      .mockResolvedValue(undefined);
+
+    const result = await apply(
+      [resultsEntry(resultEnvelope({ status: 'OK' }))],
+      true,
+      { auditDlqReplayed: audit, withResults: true },
+    );
+
+    expect(result).toMatchObject({
+      scanned: 1,
+      replayed: 0,
+      audited: 0,
+      skipped: 1,
+      failed: 0,
+    });
+    expect(result.skippedEntries).toEqual([
+      { entryId: '1700000000000-0', reason: 'invalid_result_payload' },
+    ]);
+    expect(xadd).not.toHaveBeenCalled();
+    expect(xdel).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
   });
 });

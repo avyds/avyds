@@ -874,11 +874,12 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T api \
 ```
 
 - `--limit=<n>` حداکثر تعداد entry خوانده‌شده با `XRANGE` است (پیش‌فرض ۱۰۰، حداکثر ۱۰۰۰۰).
-- فقط entryهای کامل `dlq.v1` که `sourceStream` آن‌ها برابر `FORECAST_JOBS_STREAM` باشد و `originalPayload` آن‌ها JSON معتبر با `schemaVersion="job.v1"` و `jobId` غیرخالی باشد replay می‌شوند.
-- entryهای مربوط به `forecast:results`، payload غیر job.v1، JSON خراب و فیلدهای ناقص با reason امن skip می‌شوند.
-- در حالت `--apply` اول `XADD` روی jobs stream انجام می‌شود و فقط بعد از موفقیت `XDEL` روی DLQ. اگر `XADD` خطا بدهد entry در DLQ می‌ماند.
-- خروجی یک JSON خلاصه است: `event`, `mode`, `scanned`, `replayed`, `skipped`, `failed` و لیست `entryId`/`reason` برای موارد skip/failed. هیچ payload، secret یا Redis URL چاپ نمی‌شود.
-- replay در حالت عادی idempotent است: بعد از `XDEL` اجرای دوباره همان entry را نمی‌بیند. اگر بین `XADD` و `XDEL` پروسه crash کند، ممکن است پیام duplicate شود؛ worker با `jobId` idempotent است و دوباره‌کاری نمی‌کند.
+- Jobs-source بدون تغییر: فقط entryهای کامل `dlq.v1` که `sourceStream` آن‌ها برابر `FORECAST_JOBS_STREAM` باشد و `originalPayload` آن‌ها JSON معتبر با `schemaVersion="job.v1"` و `jobId` غیرخالی باشد به jobs stream replay می‌شوند.
+- Results-source: entryهای `forecast:results` ساخته‌شده توسط API consumer وقتی replay می‌شوند که `originalPayload` آن‌ها با اعتبارسنجی `contracts/v1` ‏(`result-envelope` + `forecast-result`، همان validator consumer) معتبر باشد؛ در این صورت پیام به results stream ‏`XADD` می‌شود و consumer آن را idempotent پردازش می‌کند. payload نامعتبر/بدون validator با علت `invalid_result_payload`/`result_validation_unavailable` skip می‌شود و در DLQ می‌ماند (re-drive آن فقط DLQ دوباره می‌ساخت و job قابل‌استخراج قبلاً با `CONTRACT_ERROR` نهایی شده است).
+- stream ناشناخته، JSON خراب و فیلدهای ناقص با reason امن skip می‌شوند.
+- در حالت `--apply` ترتیب `XADD` روی stream مقصد ← ثبت audit ‏`DLQ_REPLAYED` ‏(`AdminAuditService`) ← ‏`XDEL` روی DLQ است؛ برای هر replay موفق یک ردیف audit نوشته می‌شود و اگر ثبت audit شکست بخورد entry در DLQ می‌ماند (`audit_failed`). apply به `DATABASE_URL` و اتصال دیتابیس قبل از هر تغییر stream نیاز دارد؛ هویت auditor از `DLQ_REPLAY_ACTOR_ID` (اختیاری) و `DLQ_REPLAY_ACTOR_EMAIL` (پیش‌فرض `dlq-replay@system.local`) می‌آید. dry-run هیچ تغییر Redis/DB و audit ندارد. اگر `XADD` خطا بدهد entry در DLQ می‌ماند.
+- خروجی یک JSON خلاصه است: `event`, `mode`, `scanned`, `replayed`, `audited`, `skipped`, `failed` و لیست `entryId`/`reason` برای موارد skip/failed. هیچ payload، secret یا Redis URL چاپ نمی‌شود.
+- replay در حالت عادی idempotent است: بعد از `XDEL` اجرای دوباره همان entry را نمی‌بیند. اگر بین `XADD`/`XDEL` پروسه crash کند، ممکن است پیام duplicate شود؛ worker با `jobId` و result consumer با attempt/status idempotent هستند و دوباره‌کاری مخرب ندارند.
 - خطای اتصال یا خطای غیرمنتظره exit code غیرصفر می‌دهد و فقط `event=dlq_requeue_failed` و `errorName` را چاپ می‌کند.
 
 ### trim ایمن result stream
