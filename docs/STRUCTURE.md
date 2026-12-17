@@ -44,7 +44,7 @@
 | `src/signalo/runners/` | اجراهای آماده: `testfinal` (CLI اصلی)، `fasttest*` |
 | `src/signalo/api/` | روترهای مالی، ترکیبی و fasttest |
 | `src/signalo/scheduler/` | اجرای چرخه‌ای روی استراتژی‌ها |
-| `src/signalo/finance/` | موتور مدیریت مالی شخصی (+ دانش در `config/knowledge_base/`) |
+| `src/signalo/finance/` | موتور مدیریت مالی شخصی (قواعد در پایتون هاردکد شده‌اند) |
 | `src/signalo/intelligence/` | لایه هوشمند زنده: `assistant_service` (lazy)، `signal_engine`/`confidence_engine`، `data_quality`/`target_engine`، `walk_forward`/`monte_carlo`، `probability_engine`/`uncertainty_engine`، `regime_engine`/`structure_engine`، `position_sizing` |
 
 ## لایه SaaS
@@ -103,7 +103,7 @@
 1. **پیش‌بینی تکی**: `cli.run_prediction` → `core.data_pipeline.CandleCrawler` → `core.models.ForecastEngine` + `core.indi` + `core.newsSentiments` → `core.leverage` → `core.reporting`
 2. **اسکن استراتژی**: `strategies/<name>.core.Service` → `core.data_pipeline` → detector/strategy → `core.chart_artifacts` (PNG) → `data/outputs/`
 3. **بک‌تست چنداستراتژی**: `runners.fasttest_final2` → `core.strategy_registry` + `intelligence.walk_forward/monte_carlo` + `core.cost_model/ranking/robustness` → `core.result_store`
-4. **مالی**: `api.fastapi_managment` → `finance.engine.analyze_finances` → `config/knowledge_base`
+4. **مالی**: `api.fastapi_managment` → `finance.engine.analyze_finances`
 
 ## وضعیت تست‌ها (سریع: ۲۰۲۶-۱۲-۱۷ — slow/API/Web از ممیزی ۲۰۲۶-۱۲-۱۵)
 

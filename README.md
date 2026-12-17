@@ -157,11 +157,8 @@ pytest src/signalo/strategies -q   # تست‌های داخلی استراتژی
 
 | فایل | کاربرد |
 |---|---|
-| `config/fasttest_config.yaml` | بازارها، تایم‌فریم‌ها، هزینه‌ها، واک‌فوروارد |
-| `config/management_config.json` | تنظیمات موتور مالی |
 | `config/strategy_registry.json` | رجیستری استراتژی‌های بک‌تست |
 | `config/strategy_catalog.json` | کاتالوگ واحد ۱۵ استراتژی اجرایی SaaS / personal runner |
-| `config/knowledge_base/` | قوانین دانش مالی/بازار |
 
 ## داکیومنت‌ها
 
