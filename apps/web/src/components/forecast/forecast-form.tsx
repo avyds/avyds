@@ -20,7 +20,9 @@ import {
   LayersIcon,
   SparkIcon,
 } from "@/components/ui/icons";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { revalidateField, setFieldError } from "@/lib/form-errors";
 import type {
   CreateForecastRequest,
   CreateForecastResponse,
@@ -124,6 +126,81 @@ function getSelectClasses(hasError: boolean): string {
   return `w-full cursor-pointer rounded-xl border bg-white/80 px-3.5 py-2.5 text-sm text-ink shadow-sm outline-none transition-colors duration-200 focus-visible:ring-4 ${borderClasses}`;
 }
 
+function validateSymbolValue(value: string): string | undefined {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return messages.forecastSymbolRequired;
+  }
+
+  if (trimmed.length > SYMBOL_MAX_LENGTH) {
+    return messages.forecastSymbolTooLong;
+  }
+
+  if (!SYMBOL_PATTERN.test(trimmed)) {
+    return messages.forecastSymbolInvalid;
+  }
+
+  return undefined;
+}
+
+function validateCandlesValue(
+  value: string,
+  maxCandles: number,
+): string | undefined {
+  const raw = value.trim();
+
+  if (!raw) {
+    return messages.forecastCandlesRequired;
+  }
+
+  const parsed = Number(raw);
+
+  if (!Number.isInteger(parsed)) {
+    return messages.forecastCandlesInteger;
+  }
+
+  if (parsed < MIN_CANDLES) {
+    return messages.forecastCandlesMin;
+  }
+
+  if (parsed > maxCandles) {
+    return messages.forecastCandlesMax(maxCandles);
+  }
+
+  return undefined;
+}
+
+function validateOptionValue<T>(
+  value: T,
+  options: readonly T[],
+): string | undefined {
+  return options.includes(value) ? undefined : messages.forecastOptionInvalid;
+}
+
+function validateTimeframeValue(
+  value: ForecastTimeframe,
+  available: readonly ForecastTimeframe[],
+  mode: ForecastMode,
+): string | undefined {
+  if (available.includes(value)) {
+    return undefined;
+  }
+
+  return mode === "strategy"
+    ? messages.forecastStrategyInvalidTimeframe
+    : messages.forecastOptionInvalid;
+}
+
+function validateStrategyValue(
+  mode: ForecastMode,
+  strategy: StrategySummary | undefined,
+): string | undefined {
+  return mode === "strategy" && !strategy
+    ? messages.forecastStrategyRequired
+    : undefined;
+}
+
 function getCreateForecastErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (
@@ -183,6 +260,8 @@ export function ForecastForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const usageController = useRef<AbortController | null>(null);
   const strategiesController = useRef<AbortController | null>(null);
   const marketId = useId();
@@ -311,19 +390,57 @@ export function ForecastForm() {
     setFormError(null);
   }
 
+  function revalidateWith(
+    field: keyof FieldErrors,
+    validateValue: () => string | undefined,
+  ) {
+    setErrors((current) => revalidateField(current, field, validateValue));
+    setFormError(null);
+  }
+
+  function validateWith(
+    field: keyof FieldErrors,
+    error: string | undefined,
+  ) {
+    setErrors((current) => setFieldError(current, field, error));
+  }
+
   function handleMarketChange(event: ChangeEvent<HTMLSelectElement>) {
-    setMarket(event.target.value as ForecastMarket);
-    clearError("market");
+    const value = event.target.value as ForecastMarket;
+
+    setMarket(value);
+    revalidateWith("market", () => validateOptionValue(value, MARKETS));
+  }
+
+  function handleMarketBlur() {
+    validateWith("market", validateOptionValue(market, MARKETS));
   }
 
   function handleTimeframeChange(event: ChangeEvent<HTMLSelectElement>) {
-    setTimeframe(event.target.value as ForecastTimeframe);
-    clearError("timeframe");
+    const value = event.target.value as ForecastTimeframe;
+
+    setTimeframe(value);
+    revalidateWith("timeframe", () =>
+      validateTimeframeValue(value, availableTimeframes, mode),
+    );
+  }
+
+  function handleTimeframeBlur() {
+    validateWith(
+      "timeframe",
+      validateTimeframeValue(timeframe, availableTimeframes, mode),
+    );
   }
 
   function handleSessionChange(event: ChangeEvent<HTMLSelectElement>) {
-    setSession(event.target.value as ForecastSession);
-    clearError("session");
+    const value = event.target.value as ForecastSession;
+
+    setSession(value);
+    revalidateWith("session", () => validateOptionValue(value, SESSIONS));
+  }
+
+  function handleSessionBlur() {
+    validateWith("session", validateOptionValue(session, SESSIONS));
   }
 
   function handleModeChange(nextMode: ForecastMode) {
@@ -349,107 +466,137 @@ export function ForecastForm() {
     const next = strategies.find((item) => item.id === nextId);
 
     setStrategyId(nextId);
-    clearError("strategy");
+    revalidateWith("strategy", () =>
+      validateStrategyValue("strategy", next),
+    );
 
     if (next) {
       setTimeframe(next.defaultTimeframe);
-      clearError("timeframe");
+      revalidateWith("timeframe", () =>
+        validateTimeframeValue(
+          next.defaultTimeframe,
+          next.timeframes,
+          "strategy",
+        ),
+      );
     }
   }
 
+  function handleStrategyBlur() {
+    validateWith("strategy", validateStrategyValue(mode, selectedStrategy));
+  }
+
   function handleSymbolChange(event: ChangeEvent<HTMLInputElement>) {
-    setSymbol(event.target.value);
-    clearError("symbol");
+    const value = event.target.value;
+
+    setSymbol(value);
+    revalidateWith("symbol", () => validateSymbolValue(value));
   }
 
   function handleSymbolBlur() {
-    const nextErrors = validate();
-    setErrors((current) => ({ ...current, symbol: nextErrors.symbol }));
+    validateWith("symbol", validateSymbolValue(symbol));
   }
 
   function toggleAnalysis(value: ForecastAnalysis) {
-    setAnalysis((current) =>
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
+    const next = analysis.includes(value)
+      ? analysis.filter((item) => item !== value)
+      : [...analysis, value];
+
+    setAnalysis(next);
+    revalidateWith("analysis", () =>
+      next.length === 0 ? messages.forecastAnalysisRequired : undefined,
     );
-    clearError("analysis");
+  }
+
+  function handleAnalysisBlur() {
+    validateWith(
+      "analysis",
+      analysis.length === 0 ? messages.forecastAnalysisRequired : undefined,
+    );
   }
 
   function toggleMethod(value: ForecastMethod) {
-    setMethod((current) =>
-      current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
+    const next = method.includes(value)
+      ? method.filter((item) => item !== value)
+      : [...method, value];
+
+    setMethod(next);
+    revalidateWith("method", () =>
+      next.length === 0 ? messages.forecastMethodRequired : undefined,
     );
-    clearError("method");
+  }
+
+  function handleMethodBlur() {
+    validateWith(
+      "method",
+      method.length === 0 ? messages.forecastMethodRequired : undefined,
+    );
   }
 
   function handleCandlesChange(event: ChangeEvent<HTMLInputElement>) {
-    setCandles(event.target.value);
-    clearError("candles");
+    const value = event.target.value;
+
+    setCandles(value);
+    revalidateWith("candles", () =>
+      validateCandlesValue(value, maxCandles),
+    );
   }
 
   function handleCandlesBlur() {
-    const nextErrors = validate();
-    setErrors((current) => ({ ...current, candles: nextErrors.candles }));
+    validateWith("candles", validateCandlesValue(candles, maxCandles));
   }
 
   function validate(): FieldErrors {
     const nextErrors: FieldErrors = {};
-    const trimmedSymbol = symbol.trim();
+    const symbolError = validateSymbolValue(symbol);
+    const marketError = validateOptionValue(market, MARKETS);
+    const sessionError = validateOptionValue(session, SESSIONS);
+    const timeframeError = validateTimeframeValue(
+      timeframe,
+      availableTimeframes,
+      mode,
+    );
+    const strategyError = validateStrategyValue(mode, selectedStrategy);
+    const analysisError =
+      mode === "forecast" && analysis.length === 0
+        ? messages.forecastAnalysisRequired
+        : undefined;
+    const methodError =
+      mode === "forecast" && method.length === 0
+        ? messages.forecastMethodRequired
+        : undefined;
+    const candlesError = validateCandlesValue(candles, maxCandles);
 
-    if (!trimmedSymbol) {
-      nextErrors.symbol = messages.forecastSymbolRequired;
-    } else if (trimmedSymbol.length > SYMBOL_MAX_LENGTH) {
-      nextErrors.symbol = messages.forecastSymbolTooLong;
-    } else if (!SYMBOL_PATTERN.test(trimmedSymbol)) {
-      nextErrors.symbol = messages.forecastSymbolInvalid;
+    if (symbolError) {
+      nextErrors.symbol = symbolError;
     }
 
-    if (!MARKETS.includes(market)) {
-      nextErrors.market = messages.forecastOptionInvalid;
+    if (marketError) {
+      nextErrors.market = marketError;
     }
 
-    if (!SESSIONS.includes(session)) {
-      nextErrors.session = messages.forecastOptionInvalid;
+    if (sessionError) {
+      nextErrors.session = sessionError;
     }
 
-    if (!availableTimeframes.includes(timeframe)) {
-      nextErrors.timeframe =
-        mode === "strategy"
-          ? messages.forecastStrategyInvalidTimeframe
-          : messages.forecastOptionInvalid;
+    if (timeframeError) {
+      nextErrors.timeframe = timeframeError;
     }
 
-    if (mode === "strategy") {
-      if (!selectedStrategy) {
-        nextErrors.strategy = messages.forecastStrategyRequired;
-      }
-    } else {
-      if (analysis.length === 0) {
-        nextErrors.analysis = messages.forecastAnalysisRequired;
-      }
-
-      if (method.length === 0) {
-        nextErrors.method = messages.forecastMethodRequired;
-      }
+    if (strategyError) {
+      nextErrors.strategy = strategyError;
     }
 
-    const rawCandles = candles.trim();
+    if (analysisError) {
+      nextErrors.analysis = analysisError;
+    }
 
-    if (!rawCandles) {
-      nextErrors.candles = messages.forecastCandlesRequired;
-    } else {
-      const parsedCandles = Number(rawCandles);
+    if (methodError) {
+      nextErrors.method = methodError;
+    }
 
-      if (!Number.isInteger(parsedCandles)) {
-        nextErrors.candles = messages.forecastCandlesInteger;
-      } else if (parsedCandles < MIN_CANDLES) {
-        nextErrors.candles = messages.forecastCandlesMin;
-      } else if (parsedCandles > maxCandles) {
-        nextErrors.candles = messages.forecastCandlesMax(maxCandles);
-      }
+    if (candlesError) {
+      nextErrors.candles = candlesError;
     }
 
     return nextErrors;
@@ -468,6 +615,7 @@ export function ForecastForm() {
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
+      focusFirstError();
       return;
     }
 
@@ -542,6 +690,7 @@ export function ForecastForm() {
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={handleSubmit}
       className="space-y-8 rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8"
@@ -619,6 +768,7 @@ export function ForecastForm() {
               name="strategy"
               value={strategyId}
               onChange={handleStrategyChange}
+              onBlur={handleStrategyBlur}
               aria-invalid={errors.strategy ? true : undefined}
               aria-describedby={
                 hasStrategySelect && errors.strategy
@@ -678,6 +828,7 @@ export function ForecastForm() {
               name="market"
               value={market}
               onChange={handleMarketChange}
+              onBlur={handleMarketBlur}
               aria-invalid={errors.market ? true : undefined}
               aria-describedby={errors.market ? marketErrorId : undefined}
               className={getSelectClasses(Boolean(errors.market))}
@@ -707,6 +858,7 @@ export function ForecastForm() {
               name="timeframe"
               value={timeframe}
               onChange={handleTimeframeChange}
+              onBlur={handleTimeframeBlur}
               aria-invalid={errors.timeframe ? true : undefined}
               aria-describedby={errors.timeframe ? timeframeErrorId : undefined}
               className={getSelectClasses(Boolean(errors.timeframe))}
@@ -736,6 +888,7 @@ export function ForecastForm() {
               name="session"
               value={session}
               onChange={handleSessionChange}
+              onBlur={handleSessionBlur}
               aria-invalid={errors.session ? true : undefined}
               aria-describedby={errors.session ? sessionErrorId : undefined}
               className={getSelectClasses(Boolean(errors.session))}
@@ -806,6 +959,7 @@ export function ForecastForm() {
                     onChange={() => {
                       toggleAnalysis(option.value);
                     }}
+                    onBlur={handleAnalysisBlur}
                     className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                   />
                   <span
@@ -857,6 +1011,7 @@ export function ForecastForm() {
                     onChange={() => {
                       toggleMethod(option.value);
                     }}
+                    onBlur={handleMethodBlur}
                     className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
                   />
                   <span

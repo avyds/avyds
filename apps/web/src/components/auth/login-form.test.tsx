@@ -66,18 +66,35 @@ describe("LoginForm", () => {
     expect(mocks.login).not.toHaveBeenCalled();
   });
 
-  it("clears a field error when the user edits that field", async () => {
+  it("moves focus to the email field on an empty submit", async () => {
     const user = userEvent.setup();
 
     render(<LoginForm />);
 
     await user.click(screen.getByRole("button", { name: messages.login }));
-    expect(screen.getByText(messages.emailRequired)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(messages.email), "u");
+    expect(screen.getByLabelText(messages.email)).toHaveFocus();
+  });
 
-    expect(screen.queryByText(messages.emailRequired)).not.toBeInTheDocument();
+  it("keeps the error while the edited value is still invalid and clears it after revalidation", async () => {
+    const user = userEvent.setup();
+
+    render(<LoginForm />);
+
+    await user.click(screen.getByRole("button", { name: messages.login }));
+
+    const emailInput = screen.getByLabelText(messages.email);
+
+    await user.type(emailInput, "u");
+
+    expect(emailInput).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText(messages.emailInvalid)).toBeInTheDocument();
     expect(screen.getByText(messages.passwordRequired)).toBeInTheDocument();
+
+    await user.type(emailInput, "ser@example.com");
+
+    expect(screen.queryByText(messages.emailInvalid)).not.toBeInTheDocument();
+    expect(emailInput).not.toHaveAttribute("aria-invalid");
   });
 
   it("submits the trimmed email and untrimmed password, then redirects to the dashboard", async () => {

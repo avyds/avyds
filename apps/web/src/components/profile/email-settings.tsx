@@ -3,7 +3,9 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { FormField } from "@/components/auth/form-field";
 import { Alert } from "@/components/ui/alert";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { ApiError } from "@/lib/api-client";
+import { revalidateField, setFieldError } from "@/lib/form-errors";
 import { messages } from "@/lib/messages";
 import { requestEmailChange, resendVerificationEmail } from "@/lib/profile-api";
 import { getRequestErrorMessage } from "@/lib/profile-errors";
@@ -129,6 +131,8 @@ export function EmailChangeForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
 
   if (!user) {
     return null;
@@ -158,24 +162,50 @@ export function EmailChangeForm() {
     return undefined;
   }
 
-  function handleCurrentPasswordChange(event: ChangeEvent<HTMLInputElement>) {
-    setCurrentPassword(event.target.value);
-    setFieldErrors((current) =>
-      current.currentPassword
-        ? { ...current, currentPassword: undefined }
-        : current,
-    );
+  function revalidate(
+    field: keyof typeof fieldErrors,
+    validate: () => string | undefined,
+  ) {
+    setFieldErrors((current) => revalidateField(current, field, validate));
     setFormError(null);
     setSuccessMessage(null);
   }
 
-  function handleNewEmailChange(event: ChangeEvent<HTMLInputElement>) {
-    setNewEmail(event.target.value);
-    setFieldErrors((current) =>
-      current.newEmail ? { ...current, newEmail: undefined } : current,
-    );
+  function validate(
+    field: keyof typeof fieldErrors,
+    error: string | undefined,
+  ) {
+    setFieldErrors((current) => setFieldError(current, field, error));
     setFormError(null);
     setSuccessMessage(null);
+  }
+
+  function handleCurrentPasswordChange(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+
+    setCurrentPassword(value);
+    revalidate(
+      "currentPassword",
+      () => (value ? undefined : messages.passwordRequired),
+    );
+  }
+
+  function handleCurrentPasswordBlur() {
+    validate(
+      "currentPassword",
+      currentPassword ? undefined : messages.passwordRequired,
+    );
+  }
+
+  function handleNewEmailChange(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+
+    setNewEmail(value);
+    revalidate("newEmail", () => validateEmail(value));
+  }
+
+  function handleNewEmailBlur() {
+    validate("newEmail", validateEmail(newEmail));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -201,6 +231,7 @@ export function EmailChangeForm() {
 
     if (nextErrors.currentPassword || nextErrors.newEmail) {
       setFieldErrors(nextErrors);
+      focusFirstError();
       return;
     }
 
@@ -247,7 +278,12 @@ export function EmailChangeForm() {
         {profileMessages.emailChangeLead}
       </p>
 
-      <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={handleSubmit}
+        className="mt-5 space-y-4"
+      >
         {formError ? (
           <Alert>{formError}</Alert>
         ) : null}
@@ -267,6 +303,7 @@ export function EmailChangeForm() {
           required
           value={currentPassword}
           onChange={handleCurrentPasswordChange}
+          onBlur={handleCurrentPasswordBlur}
           error={fieldErrors.currentPassword}
         />
 
@@ -279,6 +316,7 @@ export function EmailChangeForm() {
           required
           value={newEmail}
           onChange={handleNewEmailChange}
+          onBlur={handleNewEmailBlur}
           error={fieldErrors.newEmail}
         />
 
