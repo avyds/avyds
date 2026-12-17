@@ -198,9 +198,9 @@ export function ChangePasswordForm() {
       aria-labelledby="change-password-title"
       className="rounded-3xl border border-line bg-paper p-6 shadow-card sm:p-7"
     >
-      <h2 id="change-password-title" className="section-heading">
+      <h3 id="change-password-title" className="section-heading">
         {profileMessages.changePasswordTitle}
-      </h2>
+      </h3>
       <p className="mt-1.5 text-sm leading-7 text-muted">
         {profileMessages.changePasswordLead}
       </p>

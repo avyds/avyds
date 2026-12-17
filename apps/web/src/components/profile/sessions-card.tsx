@@ -171,9 +171,9 @@ export function SessionsCard() {
       aria-labelledby="sessions-title"
       className="rounded-3xl border border-line bg-paper p-6 shadow-card sm:p-7"
     >
-      <h2 id="sessions-title" className="section-heading">
+      <h3 id="sessions-title" className="section-heading">
         {profileMessages.sessionsTitle}
-      </h2>
+      </h3>
       <p className="mt-1.5 text-sm leading-7 text-muted">
         {profileMessages.sessionsLead}
       </p>

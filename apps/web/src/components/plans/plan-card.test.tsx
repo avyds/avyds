@@ -33,6 +33,18 @@ const proPlan: PlanSummary = {
   currency: "IRT",
 };
 
+function expectNoDanglingDescribedBy() {
+  document.querySelectorAll("[aria-describedby]").forEach((element) => {
+    const ids = (element.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .filter(Boolean);
+
+    for (const id of ids) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+}
+
 function renderCard(
   overrides: Partial<ComponentProps<typeof PlanCard>> = {},
 ) {
@@ -136,6 +148,10 @@ describe("PlanCard", () => {
 
     expect(button).toBeEnabled();
     expect(screen.getByText(messages.plansPaidDescription)).toBeInTheDocument();
+    expect(button).toHaveAccessibleDescription(
+      messages.plansPaidDescription,
+    );
+    expectNoDanglingDescribedBy();
 
     await user.click(button);
 
@@ -147,9 +163,14 @@ describe("PlanCard", () => {
     const user = userEvent.setup();
     const { onActivate } = renderCard();
 
-    await user.click(
-      screen.getByRole("button", { name: messages.plansActivateFree }),
-    );
+    const button = screen.getByRole("button", {
+      name: messages.plansActivateFree,
+    });
+
+    expect(button).not.toHaveAttribute("aria-describedby");
+    expectNoDanglingDescribedBy();
+
+    await user.click(button);
 
     expect(onActivate).toHaveBeenCalledTimes(1);
     expect(onActivate).toHaveBeenCalledWith(freePlan);

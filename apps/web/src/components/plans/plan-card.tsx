@@ -293,7 +293,10 @@ export function PlanCard({
           {buttonLabel}
         </button>
         {!isFree ? (
-          <p className={`mt-2.5 text-center text-caption ${subtleTextClasses}`}>
+          <p
+            id={paidNoteId}
+            className={`mt-2.5 text-center text-caption ${subtleTextClasses}`}
+          >
             {messages.plansPaidDescription}
           </p>
         ) : null}

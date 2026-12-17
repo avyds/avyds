@@ -136,12 +136,12 @@ export function DeleteAccountCard() {
       aria-labelledby="delete-account-title"
       className="rounded-3xl border border-danger-200 bg-danger-50/40 p-6 shadow-card sm:p-7"
     >
-      <h2
+      <h3
         id="delete-account-title"
         className="text-lg font-bold tracking-tight text-danger-800 sm:text-xl"
       >
         {profileMessages.deleteAccountTitle}
-      </h2>
+      </h3>
       <p className="mt-1.5 text-sm leading-7 text-danger-900/80">
         {profileMessages.deleteAccountLead}
       </p>
