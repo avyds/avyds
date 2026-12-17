@@ -42,11 +42,17 @@ describe('Forecast job timeout sweeper (e2e, real Postgres)', () => {
   let runningJobId: string;
   let freshJobId: string;
   let doneJobId: string;
+  let retryJobId: string;
+  let backlogJobId: string;
 
   async function createJob(
     label: string,
     status: JobStatus,
     createdAt: Date,
+    overrides: {
+      nextAttemptAt?: Date | null;
+      startedAt?: Date | null;
+    } = {},
   ): Promise<string> {
     const job = await prisma.job.create({
       data: {
@@ -58,9 +64,12 @@ describe('Forecast job timeout sweeper (e2e, real Postgres)', () => {
         status,
         createdAt,
         startedAt:
-          status === JobStatus.RUNNING || status === JobStatus.DONE
-            ? createdAt
-            : null,
+          overrides.startedAt !== undefined
+            ? overrides.startedAt
+            : status === JobStatus.RUNNING || status === JobStatus.DONE
+              ? createdAt
+              : null,
+        nextAttemptAt: overrides.nextAttemptAt ?? null,
         finishedAt: status === JobStatus.DONE ? createdAt : null,
       },
     });
@@ -113,6 +122,12 @@ describe('Forecast job timeout sweeper (e2e, real Postgres)', () => {
     runningJobId = await createJob('RUNNING', JobStatus.RUNNING, oldCreatedAt);
     freshJobId = await createJob('FRESH', JobStatus.QUEUED, freshCreatedAt);
     doneJobId = await createJob('DONE', JobStatus.DONE, oldCreatedAt);
+    retryJobId = await createJob('RETRY', JobStatus.QUEUED, oldCreatedAt, {
+      nextAttemptAt: new Date(now.getTime() + 60_000),
+    });
+    backlogJobId = await createJob('BACKLOG', JobStatus.RUNNING, oldCreatedAt, {
+      startedAt: new Date(now.getTime() - 10_000),
+    });
   });
 
   afterAll(async () => {
@@ -163,22 +178,56 @@ describe('Forecast job timeout sweeper (e2e, real Postgres)', () => {
     expect(done.errorMessage).toBeNull();
     expect(done.finishedAt).toEqual(oldCreatedAt);
 
+    const retry = await prisma.job.findUniqueOrThrow({
+      where: { id: retryJobId },
+    });
+
+    expect(retry.status).toBe(JobStatus.QUEUED);
+    expect(retry.errorCode).toBeNull();
+    expect(retry.nextAttemptAt).toEqual(new Date(now.getTime() + 60_000));
+
+    const backlog = await prisma.job.findUniqueOrThrow({
+      where: { id: backlogJobId },
+    });
+
+    expect(backlog.status).toBe(JobStatus.RUNNING);
+    expect(backlog.errorCode).toBeNull();
+    expect(backlog.startedAt).toEqual(new Date(now.getTime() - 10_000));
+
     const usageAfterSweep = await prisma.usageLedger.findMany({
       where: {
-        jobId: { in: [queuedJobId, runningJobId, freshJobId, doneJobId] },
+        jobId: {
+          in: [
+            queuedJobId,
+            runningJobId,
+            freshJobId,
+            doneJobId,
+            retryJobId,
+            backlogJobId,
+          ],
+        },
       },
       select: { jobId: true },
     });
 
     expect(usageAfterSweep.map((row) => row.jobId).sort()).toEqual(
-      [freshJobId, doneJobId].sort(),
+      [freshJobId, doneJobId, retryJobId, backlogJobId].sort(),
     );
 
     await expect(sweeper.sweepOnce(now)).resolves.toBe(0);
 
     const afterSecondSweep = await prisma.job.findMany({
       where: {
-        id: { in: [queuedJobId, runningJobId, freshJobId, doneJobId] },
+        id: {
+          in: [
+            queuedJobId,
+            runningJobId,
+            freshJobId,
+            doneJobId,
+            retryJobId,
+            backlogJobId,
+          ],
+        },
       },
       orderBy: { id: 'asc' },
     });
@@ -195,5 +244,11 @@ describe('Forecast job timeout sweeper (e2e, real Postgres)', () => {
     expect(afterSecondSweep.find((job) => job.id === doneJobId)?.status).toBe(
       JobStatus.DONE,
     );
+    expect(afterSecondSweep.find((job) => job.id === retryJobId)?.status).toBe(
+      JobStatus.QUEUED,
+    );
+    expect(
+      afterSecondSweep.find((job) => job.id === backlogJobId)?.status,
+    ).toBe(JobStatus.RUNNING);
   });
 });

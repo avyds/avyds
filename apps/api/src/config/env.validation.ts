@@ -727,6 +727,18 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     );
   }
 
+  // A job timeout at or below the longest retry backoff can expire a job while
+  // its retry is still waiting, so the retry would silently never run.
+  if (
+    forecastRetryEnabled &&
+    forecastMaxAttempts > 1 &&
+    forecastJobTimeoutSeconds <= forecastRetryMaxSeconds
+  ) {
+    errors.push(
+      'FORECAST_JOB_TIMEOUT_SECONDS must be greater than FORECAST_RETRY_MAX_SECONDS when FORECAST_RETRY_ENABLED=true',
+    );
+  }
+
   const forecastResultsTrimEnabled = readStrictBoolean(
     config,
     'FORECAST_RESULTS_TRIM_ENABLED',

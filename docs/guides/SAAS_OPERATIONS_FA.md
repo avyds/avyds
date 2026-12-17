@@ -374,8 +374,9 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c
 ### Timeout
 
 - `FORECAST_JOB_TIMEOUT_SECONDS` (پیش‌فرض `900`).
-- `JobsTimeoutSweeper` هر ۳۰ ثانیه jobهای `QUEUED`/`RUNNING` قدیمی‌تر از سقف را `EXPIRED` می‌کند (`errorCode=JOB_TIMEOUT`، `retryable=false`).
-- timeout بر اساس `createdAt` است، نه `startedAt`.
+- `JobsTimeoutSweeper` هر ۳۰ ثانیه jobهای `QUEUED`/`RUNNING` را که آخرین فعالیتشان از سقف قدیمی‌تر است `EXPIRED` می‌کند (`errorCode=JOB_TIMEOUT`، `retryable=false`) و رزرو `usage_ledger` را در همان transaction آزاد می‌کند.
+- timeout بر اساس آخرین فعالیت است، نه فقط `createdAt`: jobهای `QUEUED` با `nextAttemptAt` آینده (retry زمان‌بندی‌شده) منقضی نمی‌شوند و برای `RUNNING` مقدار `startedAt` (و در نبود آن `updatedAt`) ملاک است؛ jobی که از backlog تازه شروع شده وسط اجرا منقضی نمی‌شود. گارد `updateMany` هم همین شرط‌ها را دوباره چک می‌کند.
+- اگر retry فعال و `FORECAST_MAX_ATTEMPTS>1` باشد، `FORECAST_JOB_TIMEOUT_SECONDS` باید از `FORECAST_RETRY_MAX_SECONDS` بزرگ‌تر باشد؛ وگرنه startup رد می‌شود. پیش‌فرض‌ها سازگارند (`900` در برابر `300`).
 - timeout **process پایتون را kill نمی‌کند**؛ worker ممکن است کار را ادامه دهد ولی نتیجه‌اش پذیرفته نمی‌شود. اگر worker واقعاً hang کرده، container را restart کنید.
 - `FORECAST_SWEEPER_ENABLED=false` فقط برای تست است؛ در production روشن بماند.
 
