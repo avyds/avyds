@@ -23,11 +23,78 @@ const CONSUMER_ERROR_BACKOFF_MS = 1000;
 const READ_BATCH_SIZE = 10;
 const CLAIM_BATCH_SIZE = 10;
 
+/**
+ * Upper bound for the JSON-less scan of a payload that could not be parsed.
+ * The worker writes `jobId`/`attempt` near the start of the envelope, so a
+ * small prefix is enough to fail the matching job promptly without parsing an
+ * arbitrarily large payload.
+ */
+const JOB_HINT_SCAN_BYTES = 8192;
+const INT32_MAX = 2_147_483_647;
+
+/** Job.id is a Postgres uuid; other ids must never reach a query. */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RAW_JOB_ID_PATTERN =
+  /"jobId"\s*:\s*"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"/i;
+const RAW_ATTEMPT_PATTERN = /"attempt"\s*:\s*(\d{1,6})(?=\s*[,}])/;
+
 const TERMINAL_STATUSES: ReadonlySet<JobStatus> = new Set([
   JobStatus.DONE,
   JobStatus.FAILED,
   JobStatus.EXPIRED,
 ]);
+
+interface JobHint {
+  jobId?: string;
+  attempt?: number;
+}
+
+function attemptHint(value: unknown): number | undefined {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= INT32_MAX
+    ? value
+    : undefined;
+}
+
+function attemptHintFromPayload(payload: unknown): number | undefined {
+  if (
+    typeof payload !== 'object' ||
+    payload === null ||
+    Array.isArray(payload)
+  ) {
+    return undefined;
+  }
+
+  return attemptHint((payload as Record<string, unknown>).attempt);
+}
+
+/**
+ * Best-effort and bounded: scans only the first `JOB_HINT_SCAN_BYTES` of a raw
+ * payload with linear patterns. The payload is never JSON-parsed and never
+ * copied in full, so hostile input cannot trigger an unbounded parse. A
+ * non-uuid jobId is ignored so a hostile payload cannot poison the consumer
+ * with an unqueryable uuid.
+ */
+function extractJobHint(raw: string): JobHint {
+  const prefix = raw.slice(0, JOB_HINT_SCAN_BYTES);
+  const jobIdMatch = RAW_JOB_ID_PATTERN.exec(prefix);
+
+  if (!jobIdMatch) {
+    return {};
+  }
+
+  const hint: JobHint = { jobId: jobIdMatch[1] };
+  const attemptMatch = RAW_ATTEMPT_PATTERN.exec(prefix);
+
+  if (attemptMatch) {
+    hint.attempt = Number.parseInt(attemptMatch[1], 10);
+  }
+
+  return hint;
+}
 
 export interface StreamMessage {
   id: string;
@@ -291,12 +358,15 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
     const raw = message.payload;
 
     if (raw === null || raw.length === 0) {
+      // Nothing to identify a job with: the job, if any, is left to the
+      // timeout sweeper (EXPIRED) as before.
       await this.sendToDlq(message.id, 'missing_payload', raw);
       await this.ack(message.id);
       return true;
     }
 
     if (Buffer.byteLength(raw, 'utf8') > this.maxResultBytes) {
+      await this.failInvalidContractFromRaw(raw);
       await this.sendToDlq(message.id, 'payload_too_large', raw);
       await this.ack(message.id);
       return true;
@@ -307,6 +377,7 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
     try {
       parsed = JSON.parse(raw) as unknown;
     } catch {
+      await this.failInvalidContractFromRaw(raw);
       await this.sendToDlq(message.id, 'invalid_json', raw);
       await this.ack(message.id);
       return true;
@@ -318,7 +389,7 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
       const jobId = this.validator.extractJobId(parsed);
 
       if (jobId !== undefined) {
-        await this.failInvalidContract(jobId);
+        await this.failInvalidContract(jobId, attemptHintFromPayload(parsed));
       }
 
       await this.sendToDlq(message.id, 'invalid_contract', parsed);
@@ -562,12 +633,37 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
     await this.ack(messageId);
   }
 
-  private async failInvalidContract(jobId: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+  private async failInvalidContractFromRaw(raw: string): Promise<void> {
+    const hint = extractJobHint(raw);
+
+    if (hint.jobId === undefined) {
+      return;
+    }
+
+    await this.failInvalidContract(hint.jobId, hint.attempt);
+  }
+
+  /**
+   * Terminally fails a job whose result payload violated the contract. When
+   * the payload carried a numeric attempt, the update requires attempt
+   * equality (same guard as applyResult): a stale or duplicate envelope from
+   * a previous attempt must never fail the retried attempt or release its
+   * usage reservation.
+   */
+  private async failInvalidContract(
+    jobId: string,
+    attempt?: number,
+  ): Promise<void> {
+    if (!UUID_PATTERN.test(jobId)) {
+      return;
+    }
+
+    const failed = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.job.updateMany({
         where: {
           id: jobId,
           status: { in: [JobStatus.QUEUED, JobStatus.RUNNING] },
+          ...(attempt !== undefined ? { attempt } : {}),
         },
         data: {
           status: JobStatus.FAILED,
@@ -580,8 +676,17 @@ export class ForecastResultConsumer implements OnModuleInit, OnModuleDestroy {
 
       if (updated.count === 1) {
         await this.metering.releaseUsage(tx, jobId);
+        return true;
       }
+
+      return false;
     });
+
+    if (failed) {
+      this.logger.warn(
+        `job failed jobId=${jobId} attempt=${attempt ?? 'unknown'} errorCode=CONTRACT_ERROR`,
+      );
+    }
   }
 
   private async sendToDlq(
