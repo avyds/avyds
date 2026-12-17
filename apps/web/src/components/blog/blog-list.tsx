@@ -169,7 +169,7 @@ export function BlogList({
                   setQuery(event.target.value);
                   pushSearch(event.target.value);
                 }}
-                className="w-full rounded-2xl border border-line-strong bg-white/80 py-3 pe-4 ps-11 text-sm text-ink shadow-sm placeholder:text-muted/60 focus:outline-2 focus:outline-mint-700"
+                className="w-full rounded-2xl border border-line-strong bg-white/80 py-3 pe-4 ps-11 text-sm text-ink shadow-sm placeholder:text-muted focus:outline-2 focus:outline-mint-700"
               />
               <span aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-muted">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="h-4 w-4">
