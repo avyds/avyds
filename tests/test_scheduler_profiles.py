@@ -224,3 +224,206 @@ def test_run_forever_keys_schedule_state_by_index_not_name(monkeypatch):
 def test_run_forever_requires_an_enabled_profile():
     with pytest.raises(ValueError, match="No enabled cycle profiles"):
         run_forever([CycleProfile(name="off", enabled=False)])
+
+
+# --- lazy public constants and runner proxies -------------------------------
+
+def test_module_getattr_exposes_legacy_constants_lazily():
+    assert cycle_runner.MODEL_TIMEFRAMES
+    assert len(cycle_runner.TOP_150_USDT) == 150
+    with pytest.raises(AttributeError, match="NOPE"):
+        cycle_runner.NOPE
+
+
+def test_legacy_runner_is_loaded_once_and_cached():
+    assert cycle_runner._runner() is cycle_runner._runner()
+
+
+def test_proxies_delegate_to_the_legacy_runner(monkeypatch):
+    calls = []
+
+    class FakeRunner:
+        def run_one(self, *args, **kwargs):
+            calls.append(("run_one", args, kwargs))
+            return {"ok": True}
+
+        def consolidate_symbol_signals(self, *args, **kwargs):
+            calls.append(("consolidate_symbol_signals", args, kwargs))
+            return {"signal": "x"}
+
+        def _jsonable(self, value):
+            calls.append(("_jsonable", value))
+            return value
+
+        def _slug(self, value):
+            calls.append(("_slug", value))
+            return f"slug-{value}"
+
+    monkeypatch.setattr(cycle_runner, "_runner", lambda: FakeRunner())
+    assert cycle_runner.run_one("m", "s", "1h", "dir", 1, 2) == {"ok": True}
+    assert cycle_runner.consolidate_symbol_signals([{"a": 1}], ["1h"]) == {"signal": "x"}
+    assert cycle_runner._jsonable({"x": 1}) == {"x": 1}
+    assert cycle_runner._slug("a b") == "slug-a b"
+    assert calls == [
+        ("run_one", ("m", "s", "1h", "dir", 1, 2), {}),
+        ("consolidate_symbol_signals", ([{"a": 1}], ["1h"]), {}),
+        ("_jsonable", {"x": 1}),
+        ("_slug", "a b"),
+    ]
+
+
+# --- run_cycle -------------------------------------------------------------
+
+def test_run_cycle_writes_contained_artifacts_and_stops_at_target(tmp_path, monkeypatch):
+    profile = CycleProfile.from_dict({
+        "name": "../evil/name",
+        "symbols": ["btcusdt", "ethusdt"],
+        "models": [VALID_MODEL],
+        "timeframes": ["1h"],
+        "target_signals": 1,
+        "output_dir": str(tmp_path),
+    })
+    attempts = []
+
+    def fake_run_one(model, symbol, timeframe, item_dir, analysis, chart):
+        attempts.append((model, symbol, timeframe, Path(item_dir)))
+        return {"ok": True, "symbol": symbol, "timeframe": timeframe, "report": {"r": 1}}
+
+    monkeypatch.setattr(cycle_runner, "run_one", fake_run_one)
+    monkeypatch.setattr(
+        cycle_runner, "consolidate_symbol_signals",
+        lambda rows, timeframes: {"signal": "accepted"} if rows else None,
+    )
+    received = []
+    payload = cycle_runner.run_cycle(profile, on_signal=received.append)
+
+    # target_signals=1 is reached after the first job: the second is not queued.
+    assert len(attempts) == 1
+    assert payload["items_attempted"] == 1
+    assert payload["successful_items"] == 1
+    assert payload["accepted_count"] == 1
+    assert payload["accepted_signals"] == [{"signal": "accepted", "accepted_rank": 1}]
+    assert received == payload["accepted_signals"]
+
+    files = [path for path in tmp_path.rglob("*") if path.is_file()]
+    assert {path.name for path in files} == {"result.json", "cycle_result.json"}
+    # The raw name stays in the payload, but path separators are slugged away:
+    # every artifact resolves under the profile output dir.
+    assert payload["profile"] == "../evil/name"
+    for path in files:
+        assert path.resolve().is_relative_to(tmp_path.resolve())
+
+
+def test_run_cycle_records_failed_job_without_report(tmp_path, monkeypatch):
+    profile = CycleProfile.from_dict({
+        "name": "p", "symbols": ["BTCUSDT"], "models": [VALID_MODEL],
+        "timeframes": ["1h"], "output_dir": str(tmp_path),
+    })
+    monkeypatch.setattr(cycle_runner, "run_one", lambda *args, **kwargs: {"ok": False})
+    monkeypatch.setattr(cycle_runner, "consolidate_symbol_signals", lambda rows, timeframes: None)
+
+    payload = cycle_runner.run_cycle(profile)
+    assert payload["items_attempted"] == 1
+    assert payload["successful_items"] == 0
+    assert payload["accepted_count"] == 0
+    assert [path.name for path in tmp_path.rglob("*") if path.is_file()] == ["cycle_result.json"]
+
+
+# --- load_profiles error mapping --------------------------------------------
+
+def test_load_profiles_rejects_invalid_json(tmp_path):
+    config = tmp_path / "bad.json"
+    config.write_text("{nope", encoding="utf-8")
+    with pytest.raises(ValueError, match="Invalid JSON"):
+        load_profiles(config)
+
+
+def test_load_profiles_rejects_scalar_configuration(tmp_path):
+    config = tmp_path / "scalar.json"
+    config.write_text('"x"', encoding="utf-8")
+    with pytest.raises(ValueError, match="must be an object or a list"):
+        load_profiles(config)
+
+
+def test_load_profiles_rejects_non_list_profiles(tmp_path):
+    config = tmp_path / "profiles.json"
+    config.write_text('{"profiles": "x"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="'profiles' list"):
+        load_profiles(config)
+
+
+def test_load_profiles_empty_object_is_empty_list(tmp_path):
+    config = tmp_path / "profiles.json"
+    config.write_text("{}", encoding="utf-8")
+    assert load_profiles(config) == []
+
+
+# --- remaining from_dict bounds --------------------------------------------
+
+@pytest.mark.parametrize("field_name, value, expected", [
+    ("interval_minutes", True, "interval_minutes must be an integer"),
+    ("interval_minutes", 1.5, "interval_minutes must be an integer"),
+    ("interval_minutes", 525_601, "interval_minutes must be between"),
+    ("target_signals", -1, "target_signals must be between"),
+    ("analysis_candles", 79, "analysis_candles must be between"),
+    ("analysis_candles", 20_001, "analysis_candles must be between"),
+    ("chart_candles", 14, "chart_candles must be between"),
+    ("chart_candles", 301, "chart_candles must be between"),
+])
+def test_bounded_profile_fields_reject_out_of_range(field_name, value, expected):
+    with pytest.raises(ValueError, match=expected):
+        CycleProfile.from_dict({"name": "broken", "symbols": ["BTCUSDT"], field_name: value})
+
+
+@pytest.mark.parametrize("limit", [-1, 10_001])
+def test_universe_limit_is_bounded(limit):
+    with pytest.raises(ValueError, match=r"universe\.limit must be between"):
+        CycleProfile.from_dict({"name": "broken", "universe": {"limit": limit}})
+
+
+def test_from_dict_accepts_integral_float_and_timeframe_tuple():
+    integral = CycleProfile.from_dict(
+        {"name": "t", "symbols": ["BTCUSDT"], "interval_minutes": 2.0})
+    assert integral.interval_minutes == 2
+    jobbed = CycleProfile.from_dict({
+        "name": "t",
+        "jobs": [{"symbol": "btcusdt", "model": VALID_MODEL, "timeframes": ("1h",)}],
+    })
+    assert jobbed.jobs[0].symbol == "BTCUSDT"
+    assert jobbed.jobs[0].timeframes == ["1h"]
+
+
+def test_from_dict_blank_output_dir_uses_default():
+    profile = CycleProfile.from_dict({"name": "t", "symbols": ["BTCUSDT"], "output_dir": "  "})
+    assert profile.output_dir == (OUTPUTS_DIR / "cycle_runs").resolve()
+
+
+# --- CLI entry point -------------------------------------------------------
+
+def test_scheduler_main_once_runs_only_enabled_profiles(monkeypatch, capsys):
+    from signalo.scheduler import scheduler as scheduler_module
+
+    profiles = [CycleProfile(name="on", enabled=True), CycleProfile(name="off", enabled=False)]
+    monkeypatch.setattr(scheduler_module, "load_profiles", lambda path: profiles)
+    monkeypatch.setattr(scheduler_module, "run_cycle", lambda profile: {"accepted_count": 2})
+    monkeypatch.setattr(sys, "argv", ["scheduler", "--once"])
+
+    assert scheduler_module.main() == 0
+    output = capsys.readouterr().out
+    assert '"profile": "on"' in output
+    assert "off" not in output
+
+
+def test_scheduler_main_recovers_from_keyboard_interrupt(monkeypatch, capsys):
+    from signalo.scheduler import scheduler as scheduler_module
+
+    monkeypatch.setattr(scheduler_module, "load_profiles", lambda path: [CycleProfile(name="p")])
+
+    def interrupt(profiles):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(scheduler_module, "run_forever", interrupt)
+    monkeypatch.setattr(sys, "argv", ["scheduler"])
+
+    assert scheduler_module.main() == 0
+    assert "Cycle scheduler stopped." in capsys.readouterr().out
