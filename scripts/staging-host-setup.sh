@@ -14,9 +14,11 @@
 #      non-root deploy user (forced command: only scripts/deploy-staging.sh
 #      via sudo), and keeps the legacy unrestricted root line during the
 #      transition unless REVOKE_ROOT_CI_KEY=1
-#   4. installs the host-nginx vhost for signalo.avyd.ir
-#   5. obtains the free Let's Encrypt certificate with certbot (skipped
-#      when one already exists) and reloads nginx
+#   4. renders and installs the host-nginx vhost for signalo.avyd.ir from the
+#      loopback ports in infra/.env (nginx -t gate, rollback on failure)
+#   5. obtains the free Let's Encrypt certificate with `certbot certonly
+#      --webroot` (skipped when one already exists; certbot never edits the
+#      vhost) and reloads nginx
 #   6. installs the daily backup systemd timer (signalo-backup.timer) and the
 #      host config /etc/signalo/backup.env for the offsite copy sample
 #   7. deploys the stack via scripts/deploy-staging.sh
@@ -215,32 +217,85 @@ fi
 chmod 600 "$deploy_dir/infra/.env"
 echo "==> infra/.env present (mode 600, contents never printed)"
 
-# --- 5. host nginx vhost ---------------------------------------------------
+# --- 5. host nginx vhost + TLS certificate --------------------------------
+# The vhost is a template rendered from this checkout's infra/.env loopback
+# ports (the same values compose.staging.yml publishes) by
+# scripts/host-nginx-conf.sh; TLS is pinned in the template itself.
+# certbot runs with `certonly --webroot`: it only writes ACME challenge files
+# under /var/www/letsencrypt and NEVER edits the vhost (the old
+# `certbot --nginx` installer did, which made the TLS posture unreviewable -
+# issue #66).
 echo "==> installing host nginx vhost for $domain"
-install -m 644 "$deploy_dir/infra/nginx/host/signalo.avyd.ir.conf" \
-  /etc/nginx/sites-available/signalo.avyd.ir
-ln -sfn /etc/nginx/sites-available/signalo.avyd.ir \
-  /etc/nginx/sites-enabled/signalo.avyd.ir
-nginx -t
+install -d -m 755 /var/www/letsencrypt
+# certonly has no installer, so reload nginx ourselves after each renewal.
+install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
+cat >/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh <<'EOF'
+#!/bin/sh
+# Installed by scripts/staging-host-setup.sh (issue #66): reload host nginx
+# after certbot renews. `certbot certonly` has no installer to do it.
+systemctl reload nginx 2>/dev/null || nginx -s reload
+EOF
+chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 
-# --- 6. Let's Encrypt certificate -----------------------------------------
-echo "==> ensuring TLS certificate for $domain"
+. "$deploy_dir/scripts/host-nginx-conf.sh"
+
 if [[ -f "/etc/letsencrypt/live/$domain/fullchain.pem" ]]; then
-  echo "    certificate already exists; certbot renewal timer owns renewal"
+  echo "==> TLS certificate for $domain already exists; certbot renewal timer owns renewal"
   certbot certificates --non-interactive 2>/dev/null | grep -A2 "^  Certificate Name: $domain$" || true
 else
   if [[ -z "${CERTBOT_EMAIL:-}" ]]; then
     echo "error: CERTBOT_EMAIL is required for the first certificate issuance" >&2
     exit 1
   fi
-  certbot --nginx -d "$domain" --redirect --non-interactive \
-    --agree-tos -m "$CERTBOT_EMAIL"
-fi
-nginx -t
-systemctl reload nginx 2>/dev/null || nginx -s reload
-echo "    nginx reloaded"
+  # Bootstrap an HTTP-only vhost for the webroot challenge: the full vhost
+  # cannot pass `nginx -t` before the certificate exists.
+  echo "==> issuing first TLS certificate with certbot certonly --webroot"
+  vhost_backup=""
+  if [[ -f /etc/nginx/sites-available/signalo.avyd.ir ]]; then
+    vhost_backup="/etc/nginx/sites-available/signalo.avyd.ir.bak.$(date -u +%Y%m%dT%H%M%SZ)"
+    cp -p /etc/nginx/sites-available/signalo.avyd.ir "$vhost_backup"
+    echo "    previous vhost backed up: $vhost_backup"
+  fi
+  bootstrap="$(mktemp)"
+  cat >"$bootstrap" <<EOF
+# Temporary bootstrap vhost written by scripts/staging-host-setup.sh (issue #66).
+# Serves only the ACME challenge over HTTP until the certificate exists; the
+# real vhost is installed immediately after issuance.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $domain;
 
-# --- 7. daily backup timer + offsite copy sample (issue #33) --------------
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type text/plain;
+    }
+    location / { return 404; }
+}
+EOF
+  install -m 644 "$bootstrap" /etc/nginx/sites-available/signalo.avyd.ir
+  rm -f "$bootstrap"
+  ln -sfn /etc/nginx/sites-available/signalo.avyd.ir \
+    /etc/nginx/sites-enabled/signalo.avyd.ir
+  nginx -t
+  systemctl reload nginx 2>/dev/null || nginx -s reload
+  if ! certbot certonly --webroot -w /var/www/letsencrypt -d "$domain" \
+    --non-interactive --agree-tos -m "$CERTBOT_EMAIL"; then
+    echo "error: certificate issuance failed; restoring the previous vhost" >&2
+    if [[ -n "$vhost_backup" ]]; then
+      install -m 644 "$vhost_backup" /etc/nginx/sites-available/signalo.avyd.ir
+      nginx -t && { systemctl reload nginx 2>/dev/null || nginx -s reload; } || true
+    fi
+    exit 1
+  fi
+fi
+
+# Install/update the repo vhost rendered from infra/.env; the helper runs
+# `nginx -t` before reloading and rolls back on failure.
+host_nginx_sync "$deploy_dir" "$deploy_dir/infra/.env"
+echo "    host nginx vhost active for $domain"
+
+# --- 6. daily backup timer + offsite copy sample (issue #33) --------------
 # Idempotent: units are re-rendered from the repo copy, the host env file is
 # only created when missing (operator edits are preserved), and enabling an
 # already-enabled timer is a no-op.
@@ -271,7 +326,7 @@ else
   warn "systemctl not found; backup units installed but not enabled"
 fi
 
-# --- 8. deploy --------------------------------------------------------------
+# --- 7. deploy --------------------------------------------------------------
 echo "==> deploying stack"
 systemctl enable --now docker 2>/dev/null || warn "could not systemctl-enable docker (container/shared host?)"
 # First run may use the copied local tree if the GitHub fetch is not wired

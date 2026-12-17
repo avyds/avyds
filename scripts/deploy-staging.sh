@@ -124,6 +124,20 @@ else
   echo "warning: scripts/ensure-runtime-db-env.sh missing (pre-#21 tree?); skipping env upgrade" >&2
 fi
 
+# --- host nginx vhost <-> loopback ports (issue #66) ----------------------
+# The host vhost proxies to WEB/API_LOOPBACK_PORT from the same infra/.env
+# the staging overlay publishes. A drifted vhost silently sends public
+# traffic to a port nothing listens on, so assert/regenerate it BEFORE any
+# compose up: a mismatch is re-rendered, `nginx -t`-gated and reloaded; if
+# that cannot be done safely (e.g. no write access) the deploy aborts here.
+if [[ -f scripts/host-nginx-conf.sh ]]; then
+  # shellcheck source=scripts/host-nginx-conf.sh
+  . scripts/host-nginx-conf.sh
+  host_nginx_sync "$PWD" "$env_file"
+else
+  echo "warning: scripts/host-nginx-conf.sh missing (pre-#66 tree?); skipping host nginx port assertion" >&2
+fi
+
 echo "==> validating compose configuration"
 "${compose_cmd[@]}" config --quiet
 

@@ -72,6 +72,9 @@ jobs:
       - name: Run dev cert expiry shell tests (issue #59)
         run: bash scripts/test-dev-certs.sh
 
+      - name: Run host nginx vhost shell tests (issue #66)
+        run: bash scripts/test-host-nginx-conf.sh
+
       # Slow tests (model training/smoke) are excluded from the default
       # addopts; run them explicitly with their own timeout budget.
       - name: Run slow pytest suite (model training/smoke)
