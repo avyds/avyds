@@ -14,7 +14,7 @@ TEST_COMPOSE_CMD = $(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) -f $(COM
 # generic integration tests remain separate. Test-DB targets cover T21-T27.
 .PHONY: env check-env config build certs up migrate up-data down down-clean ps logs \
 	health-data test-python test-unit test-contract test-web test-all test-backup \
-	test-db-up test-db-down migrate-test reset-test-db seed-test verify-db \
+	test-dev-certs test-db-up test-db-down migrate-test reset-test-db seed-test verify-db \
 	backup restore-test test-api-auth e2e-install test-e2e \
 	admin-grant admin-revoke admin-list
 
@@ -41,7 +41,7 @@ build: check-env
 	$(COMPOSE_CMD) build
 
 # Generate a local self-signed certificate for nginx. Idempotent: existing
-# certificates are kept unless FORCE=1 is set.
+# certificates are kept unless they expire within 30 days or FORCE=1 is set.
 certs:
 	./scripts/dev-certs.sh
 
@@ -164,6 +164,10 @@ test-python:
 # deploy locking (issue #33). No Docker/Postgres/systemd is touched.
 test-backup:
 	bash scripts/test-backup-tooling.sh
+
+# Offline shell tests for the dev TLS certificate expiry gate (issue #59).
+test-dev-certs:
+	bash scripts/test-dev-certs.sh
 
 test-unit:
 	python3 -m pytest -q tests/saas/unit
