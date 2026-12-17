@@ -271,7 +271,7 @@ curl -k -H "Authorization: Bearer $ACCESS_TOKEN" \
 - `requestId` با header `X-Request-Id` هم برمی‌گردد و برای همبستگی log استفاده می‌شود.
 - `details` اختیاری است و برای خطاهای 4xx می‌تواند شامل `validation` یا جزئیات سهمیه باشد. برای 5xx هرگز stack، query یا جزئیات داخلی برنمی‌گردد.
 - کدهای رایج: `INVALID_REQUEST` (400/422)، `UNAUTHORIZED` (401)، `FORBIDDEN` (403)، `NOT_FOUND` (404)، `CONFLICT`/`API_KEY_LIMIT_REACHED` (409)، `PLAN_LIMIT`/`PLAN_NOT_PAYABLE` (422)، `QUOTA_EXCEEDED`/`CONCURRENCY_LIMIT`/`RATE_LIMITED` (429)، `INTERNAL` (500)، `PAYMENT_PROVIDER_ERROR` (502) و `SERVICE_UNAVAILABLE` (503). `PAYMENT_PROVIDER_NOT_CONFIGURED` (501) وقتی `BILLING_MODE` درگاه را فعال نکرده باشد.
-- `/api/health/ready` در حالت ناسالم `503` با `{ "status": "not_ready", "checks": ... }` می‌دهد، نه envelope خطا.
+- `/api/health/ready` در حالت ناسالم `503` با `{ "status": "not_ready" }` می‌دهد، نه envelope خطا. پاسخ عمداً فقط وضعیت کلی است و جزئیات وابستگی‌ها (DB/Redis) عمومی نمی‌شود؛ نتیجه‌ی کاوش برای `HEALTH_READY_CACHE_TTL_MS` (پیش‌فرض ۵ ثانیه، `0` یعنی بدون cache) نگه داشته می‌شود و درخواست‌های هم‌زمان داخل این پنجره یک کاوش مشترک دارند؛ مسیر سقف اختصاصی ۶۰ درخواست در دقیقه دارد (بخش ۲۵ [`SAAS_LOCAL_DEV_FA.md`](SAAS_LOCAL_DEV_FA.md)).
 
 مثال خطای اعتبارسنجی:
 

@@ -38,4 +38,7 @@ process.env.FORECAST_RETENTION_ENABLED = 'false';
 process.env.AUTH_RETENTION_ENABLED = 'false';
 process.env.PAYMENTS_RECONCILE_ENABLED = 'false';
 process.env.THROTTLE_ENABLED = 'false';
+// The readiness probe is cached for 5s in production (#68); e2e specs assert
+// each request's dependency outcome independently, so disable the cache here.
+process.env.HEALTH_READY_CACHE_TTL_MS = '0';
 process.env.ENABLE_SWAGGER = 'false';

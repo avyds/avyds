@@ -64,6 +64,7 @@ describe('validateEnv', () => {
       PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: 3600,
       PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: 5,
       REFRESH_TOKEN_RETENTION_DAYS: 30,
+      HEALTH_READY_CACHE_TTL_MS: 5000,
       THROTTLE_ENABLED: true,
       ENABLE_SWAGGER: false,
       MAIL_MODE: 'disabled',
@@ -164,6 +165,7 @@ describe('validateEnv', () => {
       PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: 3600,
       PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: 5,
       REFRESH_TOKEN_RETENTION_DAYS: 30,
+      HEALTH_READY_CACHE_TTL_MS: 5000,
       THROTTLE_ENABLED: true,
       ENABLE_SWAGGER: true,
       MAIL_MODE: 'disabled',
@@ -951,6 +953,29 @@ describe('validateEnv', () => {
       'PAYMENTS_RECONCILE_RETRY_MAX_SECONDS must be greater than or equal to PAYMENTS_RECONCILE_RETRY_BASE_SECONDS',
     );
   });
+
+  it('defaults HEALTH_READY_CACHE_TTL_MS to 5000 and accepts an override', () => {
+    expect(validateEnv({ ...VALID_ENV }).HEALTH_READY_CACHE_TTL_MS).toBe(5000);
+    expect(
+      validateEnv({ ...VALID_ENV, HEALTH_READY_CACHE_TTL_MS: '0' })
+        .HEALTH_READY_CACHE_TTL_MS,
+    ).toBe(0);
+    expect(
+      validateEnv({ ...VALID_ENV, HEALTH_READY_CACHE_TTL_MS: '15000' })
+        .HEALTH_READY_CACHE_TTL_MS,
+    ).toBe(15000);
+  });
+
+  it.each(['-1', '60001', '1.5', 'five'])(
+    'fails for invalid HEALTH_READY_CACHE_TTL_MS: %s',
+    (value) => {
+      expect(() =>
+        validateEnv({ ...VALID_ENV, HEALTH_READY_CACHE_TTL_MS: value }),
+      ).toThrow(
+        'HEALTH_READY_CACHE_TTL_MS must be an integer between 0 and 60000',
+      );
+    },
+  );
 
   it('defaults THROTTLE_ENABLED to true and accepts false', () => {
     expect(validateEnv({ ...VALID_ENV }).THROTTLE_ENABLED).toBe(true);

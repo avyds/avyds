@@ -783,7 +783,8 @@ T61 یک rate limit سراسری با storage روی Redis اضافه می‌ک�
 | `POST /api/auth/login` | ۵ درخواست در ۶۰ ثانیه | IP |
 | `POST /api/auth/register` | ۳ درخواست در ۶۰ ثانیه | IP |
 | `POST /api/forecast` | ۱۰ درخواست در ۶۰ ثانیه | user |
-| `GET /api/health` و `GET /api/health/ready` | بدون limit | — |
+| `GET /api/health` | بدون limit | — |
+| `GET /api/health/ready` | ۶۰ درخواست در ۶۰ ثانیه | IP |
 
 - پنجره و block duration هر دو ۶۰ ثانیه‌اند: بعد از عبور از سقف، پاسخ‌های بعدی تا پایان پنجرهٔ block با `429` رد می‌شوند.
 - هر handler شمارندهٔ جدای خود را دارد؛ login و register و forecast همدیگر را مصرف نمی‌کنند.
@@ -816,7 +817,8 @@ X-RateLimit-Reset: 60
 ```
 
 - `requestId` از middleware در body و header `x-request-id` باقی می‌ماند.
-- routeهای health با `@SkipThrottle()` خارج شده‌اند: نه headerهای rate limit می‌گیرند و نه تحت تأثیر burst قبلی همان IP قرار می‌گیرند.
+- `GET /api/health` (liveness) با `@SkipThrottle()` خارج شده است: نه headerهای rate limit می‌گیرد و نه تحت تأثیر burst قبلی همان IP قرار می‌گیرد.
+- `GET /api/health/ready` (#68) سقف اختصاصی و سخاوتمندانه‌ی ۶۰ درخواست در ۶۰ ثانیه دارد. Compose هر ۱۰ ثانیه (۶ در دقیقه) probe می‌کند، پس ۱۰ برابر فضای اضافی برای probeهای دیگر و بررسی دستی باقی می‌ماند. نتیجه‌ی کاوش DB/Redis هم برای `HEALTH_READY_CACHE_TTL_MS` (پیش‌فرض ۵۰۰۰ میلی‌ثانیه؛ `0` خاموش می‌کند) cache می‌شود و درخواست‌های هم‌زمان داخل این پنجره یک promise مشترک را await می‌کنند (single-flight)، بنابراین burst به یک round trip برای هر وابستگی تبدیل می‌شود. فاصله‌ی ۱۰ ثانیه‌ای Compose از TTL ۵ ثانیه‌ای بزرگ‌تر است، پس هر probe همچنان وضعیت تازه می‌بیند. پاسخ عمومی فقط `{ "status": "ready" | "not_ready" }` است و جزئیات وابستگی‌ها را لو نمی‌دهد.
 
 ### Redis و تصمیم fail-open
 

@@ -60,6 +60,9 @@ const DEFAULT_PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS = 5;
 // retained for at least its full would-be validity window after revocation,
 // so future reuse detection (#34) can spot replay of a rotated token.
 const DEFAULT_REFRESH_TOKEN_RETENTION_DAYS = 30;
+// Readiness probe cache (#68): Compose probes every 10s, so a 5s TTL still
+// gives a fresh check on each probe while collapsing request bursts.
+const DEFAULT_HEALTH_READY_CACHE_TTL_MS = 5000;
 const DEFAULT_THROTTLE_ENABLED = true;
 const DEFAULT_ENABLE_SWAGGER = false;
 const DEFAULT_MAIL_MODE: MailMode = 'disabled';
@@ -127,6 +130,7 @@ export interface EnvConfig {
   PAYMENTS_RECONCILE_RETRY_MAX_SECONDS: number;
   PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS: number;
   REFRESH_TOKEN_RETENTION_DAYS: number;
+  HEALTH_READY_CACHE_TTL_MS: number;
   THROTTLE_ENABLED: boolean;
   ENABLE_SWAGGER: boolean;
   MAIL_MODE: MailMode;
@@ -585,6 +589,15 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     errors,
   );
 
+  const healthReadyCacheTtlMs = readBoundedInteger(
+    config,
+    'HEALTH_READY_CACHE_TTL_MS',
+    DEFAULT_HEALTH_READY_CACHE_TTL_MS,
+    0,
+    60000,
+    errors,
+  );
+
   const throttleEnabled = readStrictBoolean(
     config,
     'THROTTLE_ENABLED',
@@ -976,6 +989,7 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     PAYMENTS_RECONCILE_ALERT_AFTER_ATTEMPTS:
       paymentsReconcileAlertAfterAttempts,
     REFRESH_TOKEN_RETENTION_DAYS: refreshTokenRetentionDays,
+    HEALTH_READY_CACHE_TTL_MS: healthReadyCacheTtlMs,
     THROTTLE_ENABLED: throttleEnabled,
     ENABLE_SWAGGER: enableSwagger,
     MAIL_MODE: mailMode,
