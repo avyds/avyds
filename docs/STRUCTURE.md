@@ -17,7 +17,7 @@
 | `cost_model` | مدل هزینه (کارمزد، اسپرد، لغزش) |
 | `robustness` | امتیاز پایداری و دسته‌بندی متریک‌ها |
 | `ranking` | رتبه‌بندی نتایج استراتژی‌ها |
-| `strategy_registry` / `strategy_research` | رجیستری و منابع تحقیق استراتژی‌های بک‌تست |
+| `strategy_registry` | رجیستری استراتژی‌های بک‌تست |
 | `strategy_catalog` | کاتالوگ واحد ۱۵ استراتژی اجرایی، timeframe و preset |
 | `strategy_charts` | چارت‌های اختیاری price/equity/drawdown برای بک‌تست legacy |
 | `timeframe_registry` | تایم‌فریم‌های استاندارد Binance |
@@ -45,7 +45,7 @@
 | `src/signalo/api/` | روترهای مالی، ترکیبی و fasttest |
 | `src/signalo/scheduler/` | اجرای چرخه‌ای روی استراتژی‌ها |
 | `src/signalo/finance/` | موتور مدیریت مالی شخصی (+ دانش در `config/knowledge_base/`) |
-| `src/signalo/intelligence/` | بک‌تست، ریسک، مونت‌کارلو، واک‌فوروارد، رژیم، ... |
+| `src/signalo/intelligence/` | لایه هوشمند زنده: `assistant_service` (lazy)، `signal_engine`/`confidence_engine`، `data_quality`/`target_engine`، `walk_forward`/`monte_carlo`، `probability_engine`/`uncertainty_engine`، `regime_engine`/`structure_engine`، `position_sizing` |
 
 ## لایه SaaS
 
@@ -105,11 +105,11 @@
 3. **بک‌تست چنداستراتژی**: `runners.fasttest_final2` → `core.strategy_registry` + `intelligence.walk_forward/monte_carlo` + `core.cost_model/ranking/robustness` → `core.result_store`
 4. **مالی**: `api.fastapi_managment` → `finance.engine.analyze_finances` → `config/knowledge_base`
 
-## وضعیت تست‌ها (آخرین تأیید: ممیزی ۲۰۲۶-۱۲-۱۵)
+## وضعیت تست‌ها (سریع: ۲۰۲۶-۱۲-۱۷ — slow/API/Web از ممیزی ۲۰۲۶-۱۲-۱۵)
 
 | suite | نتیجه تأییدشده |
 |---|---|
-| `pytest -q` | ۴۵۲ passed، ۱ skipped، ۶ deselected در ۱۰۱٫۷۳ ثانیه (integration و slow با marker حذف می‌شوند) |
+| `pytest -q` | ۴۷۲ passed، ۱ skipped، ۶ deselected در ۱۰۰٫۳۰ ثانیه (integration و slow با marker حذف می‌شوند؛ شامل ۲۰ تست گارد گراف ایمپورت) |
 | `pytest -m slow -q` | ۶ تست کند (آموزش مدل/smoke) در ~۵۹۷ ثانیه؛ سوئیت کامل با slow: ۴۵۸ passed، ۱ skipped در ۶۹۸٫۳۷ ثانیه |
 | `pytest src/signalo/strategies -q` | ۲۱۶ passed در ۳۴٫۷ ثانیه |
 | `python3 scripts/validate_contracts.py` | ۶ schema، ۱۱ fixture معتبر و ۱۸ fixture نامعتبر؛ ۲۹ بررسی سبز |
