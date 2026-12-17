@@ -946,7 +946,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                 tabIndex={tab === item.id ? 0 : -1}
                 onClick={() => setTab(item.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`inline-flex shrink-0 items-center rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-11 shrink-0 items-center rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                   tab === item.id
                     ? "bg-ink text-paper"
                     : "text-muted hover:bg-ink/5 hover:text-ink"
@@ -1099,7 +1099,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                               setDialogError(null);
                               setDialog({ kind: "cancelSubscription" });
                             }}
-                            className="font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
+                            className="inline-flex min-h-11 items-center font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
                           >
                             {adminMessages.userSubscriptionCancel}
                           </button>

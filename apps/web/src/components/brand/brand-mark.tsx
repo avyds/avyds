@@ -53,7 +53,7 @@ export function BrandLink({ size = "md", href = "/" }: BrandLinkProps) {
   return (
     <Link
       href={href}
-      className="inline-flex rounded-xl transition-opacity hover:opacity-80"
+      className="inline-flex min-h-11 items-center rounded-xl transition-opacity hover:opacity-80"
     >
       <BrandMark size={size} />
     </Link>

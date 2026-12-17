@@ -77,6 +77,8 @@ describe("AdminUserDetailPage tabs", () => {
     expect(profileTab).toHaveAttribute("aria-controls", "user-tab-profile");
 
     for (const tab of tabs) {
+      expect(tab).toHaveClass("min-h-11");
+
       if (tab !== profileTab) {
         expect(tab).toHaveAttribute("aria-selected", "false");
         expect(tab).toHaveAttribute("tabindex", "-1");

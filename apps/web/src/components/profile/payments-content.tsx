@@ -223,7 +223,7 @@ export function PaymentsContent() {
                   <td className="px-4 py-3">
                     <Link
                       href={`/payments/${payment.id}`}
-                      className="link-quiet whitespace-nowrap text-xs"
+                      className="link-quiet inline-flex min-h-11 items-center whitespace-nowrap text-xs"
                     >
                       {profileMessages.viewReceipt}
                     </Link>

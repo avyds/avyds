@@ -98,7 +98,7 @@ export default function TermsPage() {
         <ol className="mt-3 grid gap-2 sm:grid-cols-2">
           {toc.map((item) => (
             <li key={item.id}>
-              <a href={`#${item.id}`} className="link-quiet text-body">
+              <a href={`#${item.id}`} className="link-quiet inline-flex min-h-11 items-center text-body">
                 {item.t}
               </a>
             </li>

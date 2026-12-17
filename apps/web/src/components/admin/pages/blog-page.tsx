@@ -713,7 +713,7 @@ export function AdminBlogPage() {
                 <button
                   type="button"
                   onClick={() => openEdit(post)}
-                  className="font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
                 >
                   {adminMessages.edit}
                 </button>
@@ -723,7 +723,7 @@ export function AdminBlogPage() {
                     setDeleteError(null);
                     setDeleteTarget(post);
                   }}
-                  className="font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-danger-700 underline-offset-4 hover:text-danger-900 hover:underline"
                 >
                   {adminMessages.blogDelete}
                 </button>

@@ -242,7 +242,7 @@ export default function LandingPage() {
             </Link>
             <Link
               href="/pricing"
-              className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-bold text-mint-800 hover:text-ink hover:underline"
+              className="inline-flex min-h-11 items-center gap-1.5 px-2 py-2 text-sm font-bold text-mint-800 hover:text-ink hover:underline"
             >
               مقایسه پلن‌ها
             </Link>
@@ -318,7 +318,7 @@ export default function LandingPage() {
           ))}
         </ul>
         <div>
-          <Link href="/features" className="link-quiet inline-flex items-center gap-1.5 text-sm">
+          <Link href="/features" className="link-quiet inline-flex min-h-11 items-center gap-1.5 text-sm">
             همه قابلیت‌ها را با جزئیات ببینید
             <ArrowLeftIcon className="h-4 w-4" />
           </Link>
@@ -499,8 +499,8 @@ export default function LandingPage() {
         <div className="space-y-3">
           {faqs.map((f) => (
             <details key={f.q} className="group rounded-2xl border border-line bg-paper px-5 py-4 shadow-card">
-              <summary className="cursor-pointer list-none text-sm font-black text-ink marker:hidden [&::-webkit-details-marker]:hidden">
-                <span className="flex items-center justify-between gap-3">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-black text-ink marker:hidden [&::-webkit-details-marker]:hidden">
+                <span className="flex w-full items-center justify-between gap-3">
                   {f.q}
                   <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line text-muted group-open:rotate-45 group-open:border-mint-500 group-open:text-mint-700">+</span>
                 </span>
@@ -509,7 +509,7 @@ export default function LandingPage() {
             </details>
           ))}
         </div>
-        <Link href="/faq" className="link-quiet inline-flex items-center gap-1.5 text-sm">
+        <Link href="/faq" className="link-quiet inline-flex min-h-11 items-center gap-1.5 text-sm">
           همه سؤال‌ها
           <ArrowLeftIcon className="h-4 w-4" />
         </Link>
@@ -533,7 +533,7 @@ export default function LandingPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {["پیش‌بینی قیمت بیت‌کوین", "سیگنال فارکس", "تحلیل تکنیکال سهام", "مدیریت ریسک در ترید", "الگوی کندلی", "آموزش ترید با هوش مصنوعی"].map((tag) => (
-            <Link key={tag} href="/blog" className="rounded-full border border-line bg-canvas/60 px-3 py-1.5 text-caption font-semibold text-muted hover:text-ink">
+            <Link key={tag} href="/blog" className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas/60 px-3 py-1.5 text-caption font-semibold text-muted hover:text-ink">
               {tag}
             </Link>
           ))}

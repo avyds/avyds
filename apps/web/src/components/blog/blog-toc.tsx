@@ -19,7 +19,7 @@ export function BlogToc({ entries }: BlogTocProps) {
       <h2 className="text-sm font-black text-ink">
         {blogMessages.blogTocTitle}
       </h2>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-3 space-y-0">
         {entries.map((entry) => (
           <li
             key={entry.id}
@@ -27,7 +27,7 @@ export function BlogToc({ entries }: BlogTocProps) {
           >
             <Link
               href={`#${entry.id}`}
-              className="text-body font-semibold leading-7 text-muted hover:text-ink hover:underline hover:underline-offset-4"
+              className="inline-flex min-h-11 items-center text-body font-semibold leading-7 text-muted hover:text-ink hover:underline hover:underline-offset-4"
             >
               {entry.text}
             </Link>

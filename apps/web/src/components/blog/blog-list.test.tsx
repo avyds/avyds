@@ -163,11 +163,18 @@ describe("BlogList", () => {
     ).toHaveAttribute("href", "/blog/welcome-signalo");
     expect(screen.getByText("تحریریه سیگنالو")).toBeInTheDocument();
 
+    // 44px touch targets (issue #46) on card chips and actions.
+    expect(titleLink).toHaveClass("min-h-11");
+    expect(
+      screen.getByRole("link", { name: blogMessages.blogReadMore }),
+    ).toHaveClass("min-h-11");
+
     const introLinks = screen.getAllByRole("link", { name: "معرفی" });
 
     expect(introLinks).toHaveLength(2);
     for (const link of introLinks) {
       expect(link).toHaveAttribute("href", "/blog/tag/intro");
+      expect(link).toHaveClass("min-h-11");
     }
   });
 

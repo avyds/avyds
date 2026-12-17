@@ -211,7 +211,7 @@ export function AdminAuditPage() {
                 <button
                   type="button"
                   onClick={() => setMetadataEntry(entry)}
-                  className="font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
+                  className="inline-flex min-h-11 items-center font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
                 >
                   {adminMessages.auditViewMetadata}
                 </button>

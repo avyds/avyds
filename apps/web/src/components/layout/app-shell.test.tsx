@@ -95,6 +95,14 @@ describe("AppShell", () => {
     expect(
       screen.getByRole("link", { name: messages.dashboard }),
     ).toHaveAttribute("aria-current", "page");
+
+    // 44px touch targets (issue #46) for the account trigger and nav pills.
+    expect(
+      screen.getByRole("button", { name: profileMessages.accountMenu }),
+    ).toHaveClass("min-h-11");
+    expect(
+      screen.getByRole("link", { name: messages.newForecast }),
+    ).toHaveClass("min-h-11");
   });
 
   it("highlights the section of the current path", () => {

@@ -618,7 +618,7 @@ export function AdminPlansPage() {
               <button
                 type="button"
                 onClick={() => openEdit(plan)}
-                className="font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
+                className="inline-flex min-h-11 items-center font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
               >
                 {adminMessages.edit}
               </button>

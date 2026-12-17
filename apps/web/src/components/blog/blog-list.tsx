@@ -191,7 +191,7 @@ export function BlogList({
           <Link
             href="/blog"
             aria-current={activeTag ? undefined : "page"}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               activeTag
                 ? "border border-line bg-paper text-muted hover:border-ink/25 hover:text-ink"
                 : "bg-ink text-paper shadow"
@@ -207,7 +207,7 @@ export function BlogList({
                 key={tag.slug}
                 href={`/blog/tag/${encodeURIComponent(tag.slug)}`}
                 aria-current={isActive ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   isActive
                     ? "bg-ink text-paper shadow"
                     : "border border-line bg-paper text-muted hover:border-ink/25 hover:text-ink"
@@ -305,7 +305,7 @@ export function BlogList({
                 ) : null}
               </div>
               <h2 className="text-lg font-black leading-8 text-ink">
-                <Link href={`/blog/${post.slug}`} className="transition-colors group-hover:text-mint-800">
+                <Link href={`/blog/${post.slug}`} className="inline-flex min-h-11 items-center transition-colors group-hover:text-mint-800">
                   {post.title}
                 </Link>
               </h2>
@@ -318,7 +318,7 @@ export function BlogList({
                     <Link
                       key={tag.slug}
                       href={`/blog/tag/${encodeURIComponent(tag.slug)}`}
-                      className="rounded-full border border-line bg-canvas/60 px-2.5 py-0.5 text-caption font-semibold text-muted transition-colors hover:border-ink/25 hover:text-ink"
+                      className="inline-flex min-h-11 items-center rounded-full border border-line bg-canvas/60 px-2.5 py-0.5 text-caption font-semibold text-muted transition-colors hover:border-ink/25 hover:text-ink"
                     >
                       {tag.name}
                     </Link>
@@ -328,7 +328,7 @@ export function BlogList({
               <div className="mt-auto pt-2">
                 <Link
                   href={`/blog/${post.slug}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-mint-800 transition-colors hover:text-ink"
+                  className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-mint-800 transition-colors hover:text-ink"
                 >
                   {blogMessages.blogReadMore}
                   <span aria-hidden="true">←</span>

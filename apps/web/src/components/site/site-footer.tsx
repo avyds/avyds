@@ -17,19 +17,19 @@ export function SiteFooter() {
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink">
               محصول
             </p>
-            <ul className="mt-3 space-y-2 text-sm text-muted">
+            <ul className="mt-3 space-y-0 text-sm text-muted">
               <li>
-                <Link href="/features" className="hover:text-ink">
+                <Link href="/features" className="inline-flex min-h-11 items-center hover:text-ink">
                   قابلیت‌ها
                 </Link>
               </li>
               <li>
-                <Link href="/pricing" className="hover:text-ink">
+                <Link href="/pricing" className="inline-flex min-h-11 items-center hover:text-ink">
                   قیمت‌گذاری
                 </Link>
               </li>
               <li>
-                <Link href="/blog" className="hover:text-ink">
+                <Link href="/blog" className="inline-flex min-h-11 items-center hover:text-ink">
                   بلاگ
                 </Link>
               </li>
@@ -39,19 +39,19 @@ export function SiteFooter() {
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink">
               شرکت
             </p>
-            <ul className="mt-3 space-y-2 text-sm text-muted">
+            <ul className="mt-3 space-y-0 text-sm text-muted">
               <li>
-                <Link href="/about" className="hover:text-ink">
+                <Link href="/about" className="inline-flex min-h-11 items-center hover:text-ink">
                   درباره ما
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-ink">
+                <Link href="/contact" className="inline-flex min-h-11 items-center hover:text-ink">
                   تماس
                 </Link>
               </li>
               <li>
-                <Link href="/faq" className="hover:text-ink">
+                <Link href="/faq" className="inline-flex min-h-11 items-center hover:text-ink">
                   سؤالات متداول
                 </Link>
               </li>
@@ -61,14 +61,14 @@ export function SiteFooter() {
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink">
               حقوقی
             </p>
-            <ul className="mt-3 space-y-2 text-sm text-muted">
+            <ul className="mt-3 space-y-0 text-sm text-muted">
               <li>
-                <Link href="/terms" className="hover:text-ink">
+                <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-ink">
                   شرایط استفاده
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="hover:text-ink">
+                <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-ink">
                   حریم خصوصی
                 </Link>
               </li>

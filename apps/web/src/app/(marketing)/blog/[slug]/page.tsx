@@ -121,7 +121,7 @@ export default async function BlogPostPage({
       <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
       <Link
         href="/blog"
-        className="inline-flex text-sm font-semibold text-muted hover:text-ink"
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-muted hover:text-ink"
       >
         {`← ${blogMessages.blogBackToBlog}`}
       </Link>
@@ -167,7 +167,7 @@ export default async function BlogPostPage({
               <Link
                 key={tag.slug}
                 href={`/blog/tag/${encodeURIComponent(tag.slug)}`}
-                className="inline-flex items-center rounded-full border border-line bg-paper px-3.5 py-1.5 text-xs font-semibold text-muted hover:text-ink"
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-paper px-3.5 py-1.5 text-xs font-semibold text-muted hover:text-ink"
               >
                 {tag.name}
               </Link>
@@ -193,7 +193,7 @@ export default async function BlogPostPage({
                 <h3 className="text-base font-bold text-ink">
                   <Link
                     href={`/blog/${item.slug}`}
-                    className="hover:text-mint-700"
+                    className="inline-flex min-h-11 items-center hover:text-mint-700"
                   >
                     {item.title}
                   </Link>
@@ -205,7 +205,7 @@ export default async function BlogPostPage({
                 ) : null}
                 <Link
                   href={`/blog/${item.slug}`}
-                  className="mt-2 inline-flex text-sm font-semibold text-mint-700 hover:underline"
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-mint-700 hover:underline"
                 >
                   {blogMessages.blogReadMore}
                 </Link>

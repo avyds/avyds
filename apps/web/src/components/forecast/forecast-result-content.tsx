@@ -203,7 +203,7 @@ export function ForecastResultContent({ jobId }: { jobId: string }) {
               <>
                 <ForecastResultView result={result} />
                 <details className="group rounded-2xl border border-line bg-paper p-5 shadow-card">
-                  <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold text-ink-soft transition-colors hover:text-ink">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold text-ink-soft transition-colors hover:text-ink">
                     <span
                       aria-hidden="true"
                       className="grid h-6 w-6 place-items-center rounded-md border border-line bg-canvas text-2xs font-black text-mint-700 transition-transform group-open:rotate-45"

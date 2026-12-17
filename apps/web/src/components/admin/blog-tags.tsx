@@ -234,7 +234,7 @@ export function BlogTagManager() {
                   setDeleteTarget(tag);
                 }}
                 aria-label={`${adminMessages.blogTagDelete}: ${tag.name}`}
-                className="grid h-6 w-6 place-items-center rounded-full text-muted transition-colors hover:bg-danger-50 hover:text-danger-700"
+                className="-my-2 grid h-11 w-11 place-items-center rounded-full text-muted transition-colors hover:bg-danger-50 hover:text-danger-700"
               >
                 <span aria-hidden="true" className="text-sm leading-none">
                   ×

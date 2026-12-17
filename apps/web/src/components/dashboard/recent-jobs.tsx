@@ -110,7 +110,7 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
                 <td className={bodyCellClasses}>
                   <Link
                     href={`/forecast/${job.id}`}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-mint-800 transition-colors hover:text-ink"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-mint-800 transition-colors hover:text-ink"
                   >
                     {messages.viewJob}
                     <ArrowLeftIcon className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5" />
@@ -157,7 +157,7 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
             </time>
             <Link
               href={`/forecast/${job.id}`}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-mint-800 transition-colors hover:text-ink"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-mint-800 transition-colors hover:text-ink"
             >
               {messages.viewJob}
               <ArrowLeftIcon className="h-4 w-4" />

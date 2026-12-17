@@ -423,8 +423,8 @@ export default function FaqPage() {
                 key={item.q}
                 className="group rounded-2xl border border-line bg-paper px-5 py-4 shadow-card"
               >
-                <summary className="cursor-pointer list-none text-sm font-black text-ink [&::-webkit-details-marker]:hidden">
-                  <span className="flex items-center justify-between gap-3">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-black text-ink [&::-webkit-details-marker]:hidden">
+                  <span className="flex w-full items-center justify-between gap-3">
                     {item.q}
                     <span
                       aria-hidden="true"

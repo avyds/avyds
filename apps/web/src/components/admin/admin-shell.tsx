@@ -88,7 +88,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="relative min-h-screen overflow-x-clip">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:start-3 focus:z-50 focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:start-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper focus:shadow-lg"
       >
         {adminMessages.skipToContent}
       </a>
@@ -153,7 +153,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-200 ${
+                  className={`flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-200 ${
                     isActive ? activeLinkClasses : idleLinkClasses
                   }`}
                 >
@@ -183,7 +183,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-200 ${
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-200 ${
                     isActive ? activeLinkClasses : idleLinkClasses
                   }`}
                 >
