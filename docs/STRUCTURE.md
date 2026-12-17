@@ -109,7 +109,8 @@
 
 | suite | نتیجه تأییدشده |
 |---|---|
-| `pytest -q` | در اجرای پایه ۲۵۹ passed، ۱ failed (کلید `llm` در `EXPECTED_KEYS`؛ اصلاح شد و فایل مربوط ۱۲/۱۲ سبز شد)، ۱ skip (integration بدون `TEST_REDIS_URL`) در ۸۰۰ ثانیه؛ کندی عمدتاً آموزش مدل در تست‌های یکپارچه است |
+| `pytest -q` | ۴۵۲ passed، ۱ skipped، ۶ deselected در ۱۰۱٫۷۳ ثانیه (integration و slow با marker حذف می‌شوند) |
+| `pytest -m slow -q` | ۶ تست کند (آموزش مدل/smoke) در ~۵۹۷ ثانیه؛ سوئیت کامل با slow: ۴۵۸ passed، ۱ skipped در ۶۹۸٫۳۷ ثانیه |
 | `pytest src/signalo/strategies -q` | ۲۱۶ passed در ۳۴٫۷ ثانیه |
 | `python3 scripts/validate_contracts.py` | ۶ schema، ۱۱ fixture معتبر و ۱۸ fixture نامعتبر؛ ۲۹ بررسی سبز |
 | API (`apps/api`) | پس از `prisma:generate`: lint سبز، typecheck سبز، unit ‏۳۸۴ تست در ۲۹ suite سبز، e2e mock ‏۲۷ تست در ۲ suite سبز، build سبز. e2e با Postgres/Redis واقعی در این محیط اجرا نشد (Docker ناموجود) — BLOCKED |
@@ -117,7 +118,8 @@
 | E2E (Playwright روی Compose) | در این محیط اجرا نشد (Docker ناموجود) — BLOCKED |
 | audit وابستگی | Web ‏runtime در سطح high/critical صفر؛ API ‏runtime ‏۴ مورد high باقی (critical ‏`cross-spawn` رفع شد) — جزئیات در [`KNOWN_ISSUES_FA.md`](KNOWN_ISSUES_FA.md) |
 
-سوئیت پیش‌فرض `pytest` فقط `tests/` را شامل می‌شود (integration با marker حذف شده).
+سوئیت پیش‌فرض `pytest` فقط `tests/` را شامل می‌شود (integration و slow با marker حذف شده‌اند؛
+معیار `slow`: زمان اندازه‌گیری‌شده ≥۳۰ ثانیه).
 تست‌های داخلی استراتژی‌ها زیر `src/signalo/strategies/` فقط با مسیر صریح جمع می‌شوند؛
 فایل‌های `test.py` همان‌جا تست pytest نیستند، اسکریپت CLI دستی‌اند.
 جزئیات ممیزی و شواهد: [`reports/PROJECT_AUDIT_2026-12-15_FA.md`](reports/PROJECT_AUDIT_2026-12-15_FA.md).

@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import pytest
+
 from signalo.cli import SESSIONS, _risk, auto_leverage, run_prediction, session_filter
 from signalo.paths import SAMPLE_CRYPTO_CSV
 
@@ -17,6 +19,7 @@ def test_cli_still_exports_legacy_helpers() -> None:
     assert SESSIONS["utc"] == "UTC"
 
 
+@pytest.mark.slow  # full training pass, >40s measured
 def test_run_prediction_writes_legacy_artifacts(tmp_path: Path) -> None:
     result = run_prediction(
         raw_csv=str(SAMPLE_CRYPTO_CSV),

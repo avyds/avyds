@@ -27,7 +27,10 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-m 'not integration'"
+# Fast feedback by default: integration needs Redis/Postgres, slow covers
+# model-training/smoke tests (minutes). Run them explicitly, e.g. `pytest -m slow`.
+addopts = "-m 'not integration and not slow'"
 markers = [
   "integration: requires Redis/Postgres",
+  "slow: model-training/smoke tests (minutes); excluded from the default suite",
 ]
