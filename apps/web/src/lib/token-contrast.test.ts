@@ -7,7 +7,7 @@
  * objects).
  */
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -114,6 +114,48 @@ describe("design token contrast", () => {
     for (const color of colors) {
       expect(contrast(color, WHITE)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("muted text with opacity meets 4.5:1 unless listed as decoration", () => {
+    // `text-muted/NN` is normal text content unless it is explicitly
+    // decorative. The only allowed exception is the aria-hidden em dash
+    // between the billing-period dates in the usage meter; every other usage
+    // must stay at/above AA on the darkest light surface (canvas).
+    const decorativeExceptions = new Set([
+      "components/dashboard/usage-meter.tsx:text-muted/50",
+    ]);
+    const opacityUsage = /text-muted\/(\d+)/g;
+    const sources = [
+      { path: "app/globals.css", source: readFileSync(GLOBALS_CSS, "utf8") },
+      ...tsxFiles(SRC_ROOT).map((file) => ({
+        path: relative(SRC_ROOT, file),
+        source: readFileSync(file, "utf8"),
+      })),
+    ];
+
+    const seen = new Set<string>();
+    const failures: string[] = [];
+    for (const { path, source } of sources) {
+      for (const match of source.matchAll(opacityUsage)) {
+        const key = `${path}:${match[0]}`;
+        seen.add(key);
+        if (decorativeExceptions.has(key)) continue;
+        const color = blend(
+          token("muted"),
+          token("canvas"),
+          Number(match[1] ?? 100) / 100,
+        );
+        const ratio = contrast(color, token("canvas"));
+        if (ratio < 4.5) failures.push(`${key} = ${ratio.toFixed(2)}:1 on canvas`);
+      }
+    }
+
+    // A stale allowlist entry fails too, so the exception is re-reviewed if
+    // the decorative usage ever disappears.
+    for (const exception of decorativeExceptions) {
+      expect(seen).toContain(exception);
+    }
+    expect(failures).toEqual([]);
   });
 });
 

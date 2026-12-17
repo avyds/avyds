@@ -151,7 +151,7 @@ export function BlogList({
           <p className="mt-2 max-w-2xl text-sm leading-8 text-muted">
             {blogMessages.blogLead}
           </p>
-          <p className="max-w-2xl text-xs leading-7 text-muted/90">
+          <p className="max-w-2xl text-xs leading-7 text-muted">
             از کندل‌شناسی تا خواندن جدول مدل‌ها — کوتاه، کاربردی و قابل اجرا در داشبورد.
           </p>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">

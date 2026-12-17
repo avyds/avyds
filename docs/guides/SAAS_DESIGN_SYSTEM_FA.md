@@ -169,6 +169,9 @@ Payment و Subscription هر دو amber؛ `REFUNDED` (به‌جای indigo) sky 
   شده است.
 - حتی روی تیره‌ترین پس‌زمینه ممکن (canvas با گرادیان `mint-200` ۳۰٪ ≈ `#dff1e3`)
   نسبت `muted` برابر ۴.۹۰ است.
+- هر استفاده از `text-muted/NN` روی متن محتوا باید ≥۴.۵:۱ باشد. تنها استثنای
+  تزئینی، جداکننده `aria-hidden` با `text-muted/50` در usage-meter است که در
+  تست allowlist شده و متن محتوا نیست.
 - `chart-tokens.ts` آینه‌ی همین پالت است و مقدار `muted` آن همگام شده است.
 
 ## بررسی خودکار
