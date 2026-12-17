@@ -84,9 +84,7 @@ APIهای مالی/ترکیبی پیش‌فرض `data/outputs` دارند و و�
 ### ۹. کد مرده و ماژول‌های بلااستفاده
 
 - ‏`AuthTokenService.deleteStale()` از طریق `AuthRetentionSweeper` روزانه اجرا می‌شود (issue #14، رفع شد)؛ ردیف‌های `refresh_tokens` هم با grace ‏`REFRESH_TOKEN_RETENTION_DAYS` پاک می‌شوند.
-- شماری از ماژول‌های `intelligence/` (از جمله `backtest_engine`، `drift_detector`،
-  `paper_trading` و …) در هیچ مسیر production ایمپورت نمی‌شوند.
-- ‏`core/strategy_research.py` مسیر پیش‌فرض ناموجود را load می‌کند و `[]` می‌گیرد.
+- شماری از ماژول‌های مرده `intelligence/` (۱۷ ماژول شامل `backtest_engine`، `drift_detector`، `paper_trading`، `news_intelligence`/`news_engine` و …) و `core/strategy_research.py` در issue #48 حذف شدند؛ گارد `tests/test_import_graph.py` از بازگشت آن‌ها جلوگیری می‌کند.
 
 ### ۱۰. عدم تقارن DLQ (رفع‌شده در issue ‏#16)
 
