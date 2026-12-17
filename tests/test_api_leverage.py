@@ -1,8 +1,13 @@
+import pytest
 from fastapi.testclient import TestClient
 
 import signalo.paths as paths_module
 from signalo.app import app
 from signalo.paths import SAMPLE_CRYPTO_CSV
+
+# Whole file trains models through the FastAPI /predict endpoint (>50s
+# measured); excluded from the default suite via the `slow` marker.
+pytestmark = pytest.mark.slow
 
 
 def test_fastapi_auto_leverage(tmp_path, monkeypatch):

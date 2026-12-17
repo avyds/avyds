@@ -1,5 +1,7 @@
 import tempfile
 
+import pytest
+
 from signalo.cli import run_prediction
 from signalo.core.models import accepted_predictions
 from signalo.paths import SAMPLE_CRYPTO_CSV
@@ -12,6 +14,7 @@ def test_accepted_predictions_filter():
     assert list(accepted) == ["good"], accepted
 
 
+@pytest.mark.slow  # full training pass, >150s measured
 def test_quality_gate_integration():
     out = tempfile.mkdtemp(prefix="quality_")
     r = run_prediction(raw_csv=str(SAMPLE_CRYPTO_CSV), output_dir=out, candles=300,

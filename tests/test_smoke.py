@@ -1,11 +1,16 @@
 import os
 
+import pytest
 from fastapi.testclient import TestClient
 
 import signalo.paths as paths_module
 from signalo.app import app
 from signalo.cli import run_prediction
 from signalo.paths import SAMPLE_CRYPTO_CSV
+
+# Whole file trains ML/MLP models end to end (>100s measured); excluded from the
+# default suite via the `slow` marker.
+pytestmark = pytest.mark.slow
 
 
 def test_smoke_end_to_end(tmp_path, monkeypatch):

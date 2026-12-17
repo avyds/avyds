@@ -1,7 +1,13 @@
 import tempfile
 
+import pytest
+
 from signalo.cli import run_prediction
 from signalo.paths import LEVERAGE_DATASET_CSV, SAMPLE_CRYPTO_CSV
+
+# Whole file trains ML/MLP models (>150s measured); excluded from the default
+# suite via the `slow` marker.
+pytestmark = pytest.mark.slow
 
 
 def test_leverage_integration():

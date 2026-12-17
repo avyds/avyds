@@ -60,7 +60,8 @@ make up         # cert خودامضا + migrate/seed + کل استک؛ سپس ht
 
 # تست‌ها
 make test-all   # pytest پایتون + قراردادها + وب (شامل API/E2E نیست)
-pytest -q                                   # legacy+SaaS پایتون، بدون integration
+pytest -q                                   # legacy+SaaS پایتون (fast)، بدون integration و slow
+pytest -m slow -q                           # تست‌های کند (آموزش مدل/smoke)؛ در CI یک step جدا دارد
 pytest src/signalo/strategies -q            # ۲۱۶ تست داخلی استراتژی‌ها
 python3 scripts/validate_contracts.py       # اعتبارسنجی آفلاین قراردادهای wire
 npm --prefix apps/api run lint              # پیش‌نیاز: prisma:generate (CI همین ترتیب را دارد)

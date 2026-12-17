@@ -1,8 +1,14 @@
 import os
 import tempfile
 
+import pytest
+
 from signalo.cli import run_prediction
 from signalo.paths import SAMPLE_CRYPTO_CSV
+
+# Whole file runs two full training passes (>80s measured); excluded from the
+# default suite via the `slow` marker.
+pytestmark = pytest.mark.slow
 
 
 def test_artifact_naming_unique():

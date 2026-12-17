@@ -33,7 +33,7 @@
 
 | job | timeout | needs | چه چیزی اجرا می‌شود | cache |
 |---|---:|---|---|---|
-| `python` | ۳۰ دقیقه | — | `pytest -q`، `pytest src/signalo/strategies -q`، `pytest -q tests/saas`، `python scripts/validate_contracts.py` | pip با `requirements.txt` + `requirements-dev.txt` |
+| `python` | ۴۰ دقیقه | — | `pytest -q` (fast)، `pytest src/signalo/strategies -q`، `pytest -q tests/saas`، `python scripts/validate_contracts.py`، و در پایان step جدا `pytest -q -o addopts="" -m "slow"` با timeout ۲۵ دقیقه | pip با `requirements.txt` + `requirements-dev.txt` |
 | `python-integration` | ۱۵ دقیقه | — | `pytest -q -o addopts="" -m integration tests/saas` با Redis 7 واقعی روی `127.0.0.1:6379/15` | pip با دو فایل requirements |
 | `api` | ۳۰ دقیقه | — | Prisma generate، lint، unit، mock e2e، build، migrate deploy، seed (دو بار برای اثبات idempotency)، auth/DB e2e | npm با `apps/api/package-lock.json` |
 | `web` | ۲۰ دقیقه | — | `npm --prefix apps/web run verify` و بررسی وجود `apps/web/.next/standalone/server.js` | npm با `apps/web/package-lock.json` |
@@ -55,9 +55,10 @@ pytest -q
 pytest src/signalo/strategies -q
 pytest -q tests/saas
 python scripts/validate_contracts.py
+pytest -q -o addopts="" -m "slow"   # step جدا با timeout ۲۵ دقیقه
 ```
 
-`pytest -q tests/saas` به‌دلیل `addopts = "-m 'not integration'"` تست‌های integration را deselect می‌کند؛ اجرای واقعی integration در job جدا با Redis انجام می‌شود.
+`pytest -q` به‌دلیل `addopts = "-m 'not integration and not slow'"` تست‌های integration و slow را deselect می‌کند؛ integration در job جدا با Redis و slow در step صریح انتهای همین job اجرا می‌شوند.
 
 ### جزئیات `python-integration`
 
@@ -266,6 +267,9 @@ make test-all
 # پیش‌نیاز: Redis در دسترس روی 127.0.0.1:6379
 TEST_REDIS_URL=redis://127.0.0.1:6379/15 \
   pytest -q -o addopts="" -m integration tests/saas
+
+# Python slow (آموزش مدل/smoke؛ همان step صریح CI)
+pytest -q -o addopts="" -m "slow"
 
 # API
 npm --prefix apps/api run lint

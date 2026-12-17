@@ -29,7 +29,7 @@ jobs:
   python:
     name: python
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -65,6 +65,12 @@ jobs:
 
       - name: Run backup tooling shell tests (issue #33)
         run: bash scripts/test-backup-tooling.sh
+
+      # Slow tests (model training/smoke) are excluded from the default
+      # addopts; run them explicitly with their own timeout budget.
+      - name: Run slow pytest suite (model training/smoke)
+        run: pytest -q -o addopts="" -m "slow"
+        timeout-minutes: 25
 
   python-integration:
     name: python-integration

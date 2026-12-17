@@ -117,14 +117,18 @@ uvicorn signalo.api.fastapi_combined:app --host 127.0.0.1 --port 8002
 ## تست
 
 ```bash
-pytest                 # سوئیت پیش‌فرض (فقط tests/؛ integration حذف شده) — کند، عدد ثابت ندارد
+pytest                            # سوئیت پیش‌فرض (tests/؛ integration و slow حذف شده) — ~۱۰۱ ثانیه
+pytest -m slow -q                 # تست‌های کند (آموزش مدل و smoke) — ~۱۰ دقیقه
+pytest -m slow tests/test_smoke.py -q   # تست دودکش سرتاسری (عضو گروه slow)
 pytest src/signalo/strategies -q   # تست‌های داخلی استراتژی‌ها
-pytest tests/test_smoke.py -q      # تست دودکش سرتاسری (کند؛ در سوئیت پیش‌فرض هم هست)
 ```
 
-مدت سوئیت پیش‌فرض به ماشین وابسته است و عدد ثابتی ندارد: در ممیزی ۲۰۲۶-۱۲-۱۵ روی ماشین
-ممیزی حدود ۸۰۰ ثانیه طول کشید (کندی عمدتاً آموزش مدل در تست‌های یکپارچه است؛ جزئیات در
-[`docs/STRUCTURE.md`](docs/STRUCTURE.md) بخش «وضعیت تست‌ها»).
+مدت‌ها اندازه‌گیری‌شده‌اند (۲۰۲۶-۱۲-۱۷، Python 3.12، ماشین توسعه):
+- سوئیت پیش‌فرض: ۴۵۲ passed، ۱ skipped، ۶ deselected در ۱۰۱٫۷۳ ثانیه.
+- سوئیت کامل (با slow): ۴۵۸ passed، ۱ skipped در ۶۹۸٫۳۷ ثانیه.
+
+معیار `slow`: تست‌های با زمان اجرای اندازه‌گیری‌شده ≥۳۰ ثانیه (کندترین تست غیر-slow: ۹٫۷ ثانیه)؛
+جزئیات در [`docs/STRUCTURE.md`](docs/STRUCTURE.md) بخش «وضعیت تست‌ها».
 
 ## داده‌ها و خروجی‌ها
 
