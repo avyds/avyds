@@ -1,7 +1,0 @@
-{
-  "version": "1.0.0",
-  "bounds": {
-    "crypto_low_risk": 0.03,
-    "single_asset_max": 0.4
-  }
-}

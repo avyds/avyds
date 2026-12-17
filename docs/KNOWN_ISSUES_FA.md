@@ -67,12 +67,13 @@ APIهای مالی/ترکیبی پیش‌فرض `data/outputs` دارند و و�
 (مسیر جدیدتر `market_predictor` صراحتاً bfill نمی‌کند). تغییر رفتار پیش‌بینی دارد و نیازمند
 آزمایش آفلاین/بک‌تست مقایسه‌ای است؛ فعلاً فقط ثبت می‌شود.
 
-### ۷. کانفیگ‌های یتیم
+### ۷. کانفیگ‌های یتیم (رفع‌شده در issue #60)
 
-`config/fasttest_config.yaml` و `config/management_config.json` و هر ۱۰ فایل
-`config/knowledge_base/*.json` توسط هیچ کدی خوانده نمی‌شوند (PyYAML اصلاً وابستگی نیست؛
-مقادیر واقعی در پایتون هاردکدند). `config/strategy_library.json` نیز کپی بلااستفاده از
-`strategy_registry.json` است. یا سیم‌کشی شوند یا با برچسب «مرجع تاریخی» حذف شوند.
+`config/fasttest_config.yaml`، `config/management_config.json` و هر ۱۰ فایل
+`config/knowledge_base/*.json` حذف شدند؛ هیچ کدی آن‌ها را نمی‌خواند (PyYAML اصلاً
+وابستگی نیست و قواعد واقعی در `src/signalo/finance/engine.py` هاردکد شده‌اند).
+`config/strategy_library.json` حفظ شد چون `tests/test_strategy_registry_consistency.py`
+آن را با `strategy_registry.json` مقایسه می‌کند.
 
 ### ۸. لایه مالی legacy عمدتاً stub است
 

@@ -42,7 +42,7 @@ tests/           تست پایتون (legacy کم‌حجم + tests/saas واحد
                  تست‌های استراتژی‌ها داخل src/signalo/strategies/**/ با نام test_*.py هستند و
                  در اجرای پیش‌فرض pytest نیستند؛ فایل‌های test.py آنجا اسکریپت CLI دستی‌اند، نه تست pytest.
 contracts/v1/    تنها منبع حقیقت قرارداد wire (بدون codegen)
-config/          strategy_catalog.json (۱۵ استراتژی SaaS، تست‌اجباری) + registryها و knowledge_base
+config/          strategy_catalog.json (۱۵ استراتژی SaaS، تست‌اجباری) + registryهای legacy
 infra/           compose.yml (+overlay تست/E2E)، nginx، Dockerfileها، .env.example
 scripts/         validate_contracts.py، gen-env/dev-certs، db-backup/restore، verify-saas-db
 docs/            راهنماها و گزارش‌ها (فارسی) — ایندکس: docs/README.md
