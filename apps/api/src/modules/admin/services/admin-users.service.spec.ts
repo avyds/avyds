@@ -91,3 +91,142 @@ describe('AdminUsersService.listApiKeys', () => {
     );
   });
 });
+
+describe('AdminUsersService mail actions', () => {
+  const ACTOR = { id: 'admin-1', email: 'admin@example.com' };
+
+  let prisma: { user: { findUnique: jest.Mock } };
+  let auth: {
+    canDeliverEmail: jest.Mock;
+    requestEmailVerification: jest.Mock;
+    requestPasswordReset: jest.Mock;
+  };
+  let audit: { record: jest.Mock };
+  let service: AdminUsersService;
+
+  beforeEach(() => {
+    prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: USER_ID,
+          email: 'user@example.com',
+          displayName: null,
+          role: 'USER',
+          emailVerifiedAt: null,
+          lastLoginAt: null,
+          disabledAt: null,
+          deletionRequestedAt: null,
+          createdAt: CREATED_AT,
+          updatedAt: CREATED_AT,
+        }),
+      },
+    };
+    auth = {
+      canDeliverEmail: jest.fn().mockReturnValue(true),
+      requestEmailVerification: jest.fn().mockResolvedValue(undefined),
+      requestPasswordReset: jest.fn().mockResolvedValue(undefined),
+    };
+    audit = { record: jest.fn().mockResolvedValue(undefined) };
+    service = new AdminUsersService(
+      prisma as unknown as PrismaService,
+      {} as UsersService,
+      auth as unknown as AuthService,
+      {} as SubscriptionsService,
+      {} as MeteringService,
+      {} as AdminPaymentsService,
+      {} as AdminJobsService,
+      audit as unknown as AdminAuditService,
+    );
+  });
+
+  it('records the verification intent before sending the mail', async () => {
+    const order: string[] = [];
+    audit.record.mockImplementation(() => {
+      order.push('audit');
+    });
+    auth.requestEmailVerification.mockImplementation(() => {
+      order.push('mail');
+    });
+
+    await service.resendVerification(ACTOR, USER_ID);
+
+    expect(order).toEqual(['audit', 'mail']);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'USER_VERIFICATION_RESENT',
+        targetId: USER_ID,
+        metadata: { mail: 'requested' },
+      }),
+    );
+  });
+
+  it('does not send verification mail when the audit intent fails', async () => {
+    audit.record.mockRejectedValue(new Error('audit unavailable'));
+
+    await expect(service.resendVerification(ACTOR, USER_ID)).rejects.toThrow(
+      'audit unavailable',
+    );
+
+    expect(auth.requestEmailVerification).not.toHaveBeenCalled();
+  });
+
+  it('sends exactly one verification mail when a failed audit attempt is retried', async () => {
+    audit.record.mockRejectedValueOnce(new Error('audit unavailable'));
+
+    await expect(service.resendVerification(ACTOR, USER_ID)).rejects.toThrow(
+      'audit unavailable',
+    );
+    expect(auth.requestEmailVerification).not.toHaveBeenCalled();
+
+    await service.resendVerification(ACTOR, USER_ID);
+
+    expect(auth.requestEmailVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the requested audit row when verification delivery fails', async () => {
+    auth.requestEmailVerification.mockRejectedValue(
+      new Error('email delivery failed'),
+    );
+
+    await expect(service.resendVerification(ACTOR, USER_ID)).rejects.toThrow(
+      'email delivery failed',
+    );
+
+    expect(audit.record).toHaveBeenCalledTimes(1);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: { mail: 'requested' } }),
+    );
+  });
+
+  it('records the password-reset intent before sending the mail', async () => {
+    const order: string[] = [];
+    audit.record.mockImplementation(() => {
+      order.push('audit');
+    });
+    auth.requestPasswordReset.mockImplementation(() => {
+      order.push('mail');
+    });
+
+    await service.sendPasswordReset(ACTOR, USER_ID);
+
+    expect(order).toEqual(['audit', 'mail']);
+    expect(auth.requestPasswordReset).toHaveBeenCalledWith('user@example.com');
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'USER_PASSWORD_RESET_SENT',
+        targetId: USER_ID,
+        metadata: { mail: 'requested' },
+      }),
+    );
+  });
+
+  it('does not send the password-reset mail when the audit intent fails', async () => {
+    audit.record.mockRejectedValue(new Error('audit unavailable'));
+
+    await expect(service.sendPasswordReset(ACTOR, USER_ID)).rejects.toThrow(
+      'audit unavailable',
+    );
+
+    expect(auth.requestPasswordReset).not.toHaveBeenCalled();
+  });
+});

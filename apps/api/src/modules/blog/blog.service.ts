@@ -214,27 +214,47 @@ export class BlogService {
     requestId?: string,
   ): Promise<BlogPostView> {
     const tagIds = await this.resolveTagIds(dto.tags ?? []);
-    let post;
     try {
-      post = await this.prisma.blogPost.create({
-        data: {
-          title: dto.title,
-          slug: dto.slug,
-          excerpt: dto.excerpt ?? null,
-          content: dto.content,
-          coverImageUrl: dto.coverImageUrl ?? null,
-          authorId: authorId ?? null,
-          authorName: dto.authorName ?? null,
-          status: (dto.status ?? 'DRAFT') as any,
-          publishedAt: dto.status === 'PUBLISHED' ? new Date() : null,
-          seoTitle: dto.seoTitle ?? null,
-          seoDescription: dto.seoDescription ?? null,
-          tags: {
-            create: tagIds.map((tagId) => ({ tagId })),
+      // The mutation and its audit row commit or roll back together: a failed
+      // audit must never leave an unaudited (or half-applied) post behind.
+      const post = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.blogPost.create({
+          data: {
+            title: dto.title,
+            slug: dto.slug,
+            excerpt: dto.excerpt ?? null,
+            content: dto.content,
+            coverImageUrl: dto.coverImageUrl ?? null,
+            authorId: authorId ?? null,
+            authorName: dto.authorName ?? null,
+            status: (dto.status ?? 'DRAFT') as any,
+            publishedAt: dto.status === 'PUBLISHED' ? new Date() : null,
+            seoTitle: dto.seoTitle ?? null,
+            seoDescription: dto.seoDescription ?? null,
+            tags: {
+              create: tagIds.map((tagId) => ({ tagId })),
+            },
           },
-        },
-        include: postInclude,
+          include: postInclude,
+        });
+
+        if (actor && this.audit) {
+          await this.audit.record(
+            {
+              actor,
+              action: 'BLOG_POST_CREATED',
+              targetType: 'BLOG',
+              targetId: created.id,
+              metadata: { slug: created.slug, status: created.status },
+              requestId,
+            },
+            tx,
+          );
+        }
+
+        return created;
       });
+      return toView(post);
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         throw new ConflictException({
@@ -244,17 +264,6 @@ export class BlogService {
       }
       throw error;
     }
-    if (actor && this.audit) {
-      await this.audit.record({
-        actor,
-        action: 'BLOG_POST_CREATED',
-        targetType: 'BLOG',
-        targetId: post.id,
-        metadata: { slug: post.slug, status: post.status },
-        requestId,
-      });
-    }
-    return toView(post);
   }
 
   async update(
@@ -289,9 +298,13 @@ export class BlogService {
       }
     }
 
-    if (dto.tags !== undefined) {
-      const tagIds = await this.resolveTagIds(dto.tags);
-      await this.prisma.$transaction(async (tx) => {
+    const tagIds =
+      dto.tags !== undefined ? await this.resolveTagIds(dto.tags) : undefined;
+
+    // Tag replacement, the post update and the audit row share one
+    // transaction; an audit failure rolls the whole edit back.
+    const post = await this.prisma.$transaction(async (tx) => {
+      if (tagIds !== undefined) {
         await tx.blogPostTag.deleteMany({ where: { postId: id } });
         if (tagIds.length > 0) {
           await tx.blogPostTag.createMany({
@@ -299,36 +312,34 @@ export class BlogService {
             skipDuplicates: true,
           });
         }
-        await tx.blogPost.update({
-          where: { id },
-          data,
-          include: postInclude,
-        });
-      });
-    } else {
-      await this.prisma.blogPost.update({
+      }
+
+      const updated = await tx.blogPost.update({
         where: { id },
         data,
         include: postInclude,
       });
-    }
-    const post = await this.prisma.blogPost.findUniqueOrThrow({
-      where: { id },
-      include: postInclude,
+
+      if (actor && this.audit) {
+        await this.audit.record(
+          {
+            actor,
+            action:
+              dto.status === 'PUBLISHED'
+                ? 'BLOG_POST_PUBLISHED'
+                : 'BLOG_POST_UPDATED',
+            targetType: 'BLOG',
+            targetId: id,
+            metadata: { slug: updated.slug, status: updated.status },
+            requestId,
+          },
+          tx,
+        );
+      }
+
+      return updated;
     });
-    if (actor && this.audit) {
-      await this.audit.record({
-        actor,
-        action:
-          dto.status === 'PUBLISHED'
-            ? 'BLOG_POST_PUBLISHED'
-            : 'BLOG_POST_UPDATED',
-        targetType: 'BLOG',
-        targetId: id,
-        metadata: { slug: post.slug, status: post.status },
-        requestId,
-      });
-    }
+
     return toView(post);
   }
 
@@ -347,17 +358,23 @@ export class BlogService {
         message: 'blog post not found',
       });
     }
-    await this.prisma.blogPost.delete({ where: { id } });
-    if (actor && this.audit && existing) {
-      await this.audit.record({
-        actor,
-        action: 'BLOG_POST_DELETED',
-        targetType: 'BLOG',
-        targetId: id,
-        metadata: { slug: existing.slug },
-        requestId,
-      });
-    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.blogPost.delete({ where: { id } });
+
+      if (actor && this.audit) {
+        await this.audit.record(
+          {
+            actor,
+            action: 'BLOG_POST_DELETED',
+            targetType: 'BLOG',
+            targetId: id,
+            metadata: { slug: existing.slug },
+            requestId,
+          },
+          tx,
+        );
+      }
+    });
   }
 
   async createTag(
@@ -366,20 +383,27 @@ export class BlogService {
     requestId?: string,
   ): Promise<{ id: string; slug: string; name: string }> {
     try {
-      const tag = await this.prisma.blogTag.create({
-        data: { slug: dto.slug, name: dto.name },
-      });
-      if (actor && this.audit) {
-        await this.audit.record({
-          actor,
-          action: 'BLOG_TAG_CREATED',
-          targetType: 'BLOG',
-          targetId: tag.id,
-          metadata: { slug: tag.slug, name: tag.name },
-          requestId,
+      return await this.prisma.$transaction(async (tx) => {
+        const tag = await tx.blogTag.create({
+          data: { slug: dto.slug, name: dto.name },
         });
-      }
-      return { id: tag.id, slug: tag.slug, name: tag.name };
+
+        if (actor && this.audit) {
+          await this.audit.record(
+            {
+              actor,
+              action: 'BLOG_TAG_CREATED',
+              targetType: 'BLOG',
+              targetId: tag.id,
+              metadata: { slug: tag.slug, name: tag.name },
+              requestId,
+            },
+            tx,
+          );
+        }
+
+        return { id: tag.id, slug: tag.slug, name: tag.name };
+      });
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         throw new ConflictException({
@@ -406,17 +430,23 @@ export class BlogService {
         message: 'blog tag not found',
       });
     }
-    await this.prisma.blogTag.delete({ where: { id } });
-    if (actor && this.audit && existing) {
-      await this.audit.record({
-        actor,
-        action: 'BLOG_TAG_DELETED',
-        targetType: 'BLOG',
-        targetId: id,
-        metadata: { slug: existing.slug },
-        requestId,
-      });
-    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.blogTag.delete({ where: { id } });
+
+      if (actor && this.audit) {
+        await this.audit.record(
+          {
+            actor,
+            action: 'BLOG_TAG_DELETED',
+            targetType: 'BLOG',
+            targetId: id,
+            metadata: { slug: existing.slug },
+            requestId,
+          },
+          tx,
+        );
+      }
+    });
   }
 
   private async resolveTagIds(slugs: string[]): Promise<string[]> {

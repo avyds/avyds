@@ -93,6 +93,14 @@ GET    /api/admin/users/:userId/usage
   قبلی باطل می‌مانند و کاربر باید دوباره login کند.
 - ارسال دوباره verification یا trigger reset رمز، هیچ رمزی را برای ادمین نمایش
   نمی‌دهد.
+- در این دو اقدام ابتدا ردیف audit با metadata ‏`{ mail: 'requested' }` ثبت می‌شود
+  و بعد ایمیل ارسال می‌شود. اگر ثبت audit شکست بخورد هیچ ایمیلی ارسال نمی‌شود و
+  retry فقط یک ایمیل می‌فرستد. اگر ارسال ایمیل بعد از ثبت audit شکست بخورد، ردیف
+  requested عمداً باقی می‌ماند تا اپراتور تلاش را ببیند؛ تحویل at-least-once است و
+  در حالت SMTP اگر سرور پیام را پذیرفته باشد ولی پاسخ خطا بدهد، retry می‌تواند
+  دوباره ارسال کند. `requestPasswordReset` خطای تحویل را عمداً می‌بلعد (ضد
+  enumeration)، پس برای reset رمز نتیجه‌ی واقعی ارسال از پاسخ API قابل تشخیص
+  نیست و ردیف requested تنها سند موجود است.
 
 ### اشتراک‌ها
 
@@ -190,6 +198,9 @@ GET /api/admin/users/:userId/audit
   `PaymentsReconciliationSweeper`، issue #31).
 - audit فقط خواندنی است؛ endpoint حذف وجود ندارد. actor email snapshot می‌شود و
   metadata حداکثر ۸ KiB است (بیشتر از آن با `truncated` جایگزین می‌شود).
+- عملیات بلاگ (ساخت/ویرایش/حذف پست و تگ) و ردیف audit آن‌ها در یک
+  `$transaction` واحد commit می‌شوند؛ اگر ثبت audit شکست بخورد تغییر بلاگ
+  rollback می‌شود و پاسخ 500 است بدون هیچ نوشتن جزئی.
 - هیچ token، رمز یا payload کامل job در audit ذخیره نمی‌شود.
 
 ## ۵. Audit actions
