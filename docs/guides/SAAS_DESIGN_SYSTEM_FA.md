@@ -137,6 +137,43 @@ Payment و Subscription هر دو amber؛ `REFUNDED` (به‌جای indigo) sky 
 - متن فارسی از `messages` / `*-messages.ts` می‌آید؛ primitiveها هیچ متن ثابتی
   ندارند جز پیش‌فرض‌های ConfirmDialog که از `messages` می‌خوانند.
 
+## کنتراست و دسترس‌پذیری (WCAG AA)
+
+حداقل کنتراست برای متن معمولی **۴.۵:۱** و برای متن بزرگ/عناصر گرافیکی **۳:۱** است.
+نسبت‌ها با فرمول luminance نسبی WCAG 2.x محاسبه شده‌اند و تست
+`apps/web/src/lib/token-contrast.test.ts` آن‌ها را از خود `globals.css` می‌خواند
+(بدون تکرار hex در تست).
+
+| جفت توکن | نسبت | حد |
+|---|---:|---:|
+| `muted` روی `canvas` | ۵.۲۰ | ۴.۵ |
+| `muted` روی `paper` | ۵.۵۸ | ۴.۵ |
+| `muted` روی سفید (پس‌زمینه ورودی) | ۵.۷۸ | ۴.۵ |
+| placeholder (`text-muted` کامل) روی سفید | ۵.۷۸ | ۴.۵ |
+| `ink` روی `canvas` / `paper` | ۱۶.۱۳ / ۱۷.۳۲ | ۴.۵ |
+| `ink-soft` روی `canvas` / `paper` | ۱۰.۲۱ / ۱۰.۹۶ | ۴.۵ |
+| `mint-800` روی `canvas` / `paper` | ۶.۷۶ / ۷.۲۶ | ۴.۵ |
+| `mint-700` روی `paper` (حلقه focus) | ۵.۰۶ | ۳ |
+| `mint-600` روی `canvas` (آیکون) | ۳.۱۸ | ۳ |
+| `paper` روی `ink` (دکمه primary) | ۱۷.۳۲ | ۴.۵ |
+| `mint-200` روی `ink` (selection) | ۱۳.۳۵ | ۴.۵ |
+| `success-700` روی `success-50` | ۴.۹۱ | ۴.۵ |
+| `warning-700` روی `warning-50` | ۴.۸۴ | ۴.۵ |
+| `danger-700` روی `danger-50` | ۵.۹۱ | ۴.۵ |
+| `info-700` روی `info-50` | ۵.۵۷ | ۴.۵ |
+
+- **تغییر issue #73:** `muted` از `#69726a` (۴.۴۸ روی canvas، ۴.۸۱ روی paper) به
+  `#5f6860` تیره شد؛ نام و هویت mint/paper/ink حفظ می‌شود.
+- placeholder قبلاً `text-muted/60` بود (۲.۳۶ روی سفید)؛ اکنون با `muted` کامل
+  رندر می‌شود. این قاعده در `.input-surface` (globals.css) و جست‌وجوی بلاگ اعمال
+  شده است.
+- حتی روی تیره‌ترین پس‌زمینه ممکن (canvas با گرادیان `mint-200` ۳۰٪ ≈ `#dff1e3`)
+  نسبت `muted` برابر ۴.۹۰ است.
+- هر استفاده از `text-muted/NN` روی متن محتوا باید ≥۴.۵:۱ باشد. تنها استثنای
+  تزئینی، جداکننده `aria-hidden` با `text-muted/50` در usage-meter است که در
+  تست allowlist شده و متن محتوا نیست.
+- `chart-tokens.ts` آینه‌ی همین پالت است و مقدار `muted` آن همگام شده است.
+
 ## بررسی خودکار
 
 ```bash
@@ -145,5 +182,6 @@ grep -rnE '(text|rounded|shadow)-\[[^]]+\]' apps/web/src
 grep -rnE '\b(bg|text|border|ring|fill|stroke)-(red|amber|sky|indigo)-' apps/web/src
 grep -rn "bg-danger-700" apps/web/src --include=*.tsx   # فقط Button (و آیکون تزئینی)
 grep -rnE "function .*StatusBadge|const .*StatusBadge" apps/web/src  # فقط ui/status-badge.tsx
+npm --prefix apps/web run test -- src/lib/token-contrast.test.ts
 npm --prefix apps/web run verify
 ```

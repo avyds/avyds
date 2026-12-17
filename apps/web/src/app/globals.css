@@ -10,7 +10,7 @@
   --color-paper: #fcfbf7;
   --color-ink: #141815;
   --color-ink-soft: #353c36;
-  --color-muted: #69726a;
+  --color-muted: #5f6860;
   --color-line: #e3e2d8;
   --color-line-strong: #cbcabe;
 
@@ -193,7 +193,7 @@ body::after {
   }
 
   .input-surface {
-    @apply min-h-[44px] w-full rounded-xl border border-line-strong bg-white/80 px-3.5 py-2.5 text-sm text-ink shadow-sm outline-none transition-colors duration-200 placeholder:text-muted/60 hover:border-ink/25 focus-visible:border-mint-500 focus-visible:ring-4 focus-visible:ring-mint-500/15 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted;
+    @apply min-h-[44px] w-full rounded-xl border border-line-strong bg-white/80 px-3.5 py-2.5 text-sm text-ink shadow-sm outline-none transition-colors duration-200 placeholder:text-muted hover:border-ink/25 focus-visible:border-mint-500 focus-visible:ring-4 focus-visible:ring-mint-500/15 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted;
   }
 
   .eyebrow {

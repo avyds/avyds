@@ -13,7 +13,7 @@ export const chartTokens = {
     paper: "#fcfbf7",
     ink: "#141815",
     inkSoft: "#353c36",
-    muted: "#69726a",
+    muted: "#5f6860",
     line: "#e3e2d8",
     lineStrong: "#cbcabe",
     mint200: "#adeccb",
@@ -24,7 +24,7 @@ export const chartTokens = {
   },
   chart: {
     background: "#fcfbf7",
-    text: "#69726a",
+    text: "#5f6860",
     grid: "#e8e7dd",
     axisBorder: "#d7d6cb",
     fontFamily:
@@ -33,7 +33,7 @@ export const chartTokens = {
   tone: {
     bullish: "#109c5f",
     bearish: "#e05252",
-    neutral: "#69726a",
+    neutral: "#5f6860",
     entry: "#0d7c4c",
     stop: "#dc2626",
     target: "#0e7490",
