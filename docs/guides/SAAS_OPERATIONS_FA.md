@@ -52,6 +52,48 @@ make up
 - migrationها باید additive باشند تا در فاصله‌ی بین migrate و بالا آمدن نسخه‌ی جدید، نسخه‌ی قبلی هم بتواند کار کند. حذف/تغییر نام ستون در یک deploy انجام نمی‌شود.
 - اگر build در این host به شبکه‌ی host نیاز دارد (طبق `COMPOSE_BUILD_NETWORK=host` در env)، از `DOCKER_BUILDKIT=0 make build` و `DOCKER_BUILDKIT=0 make up` استفاده کنید. جزئیات در [`SAAS_LOCAL_DEV_FA.md`](SAAS_LOCAL_DEV_FA.md) بخش ۲۱.
 
+### `scripts/update-deploy.sh` — update و redeploy یک‌مرحله‌ای روی سرور
+
+این اسکریپت برای سروری است که checkout را خودش به‌روز می‌کند و می‌خواهد در یک اجرا build، migrate و health-verify انجام دهد. سه مسیر را از هم جدا کنید:
+
+| مسیر | چه‌وقت | چه می‌کند |
+|---|---|---|
+| `make up` | کار محلی/روی سرور با دسترسی عادی به شبکه | از درخت فعلی: `certs` + `migrate` + `up -d --wait`؛ git را به‌روز نمی‌کند و proxy انتخاب نمی‌کند |
+| `./scripts/update-deploy.sh` | سروری که دسترسی خروجی‌اش فقط از proxy است و می‌خواهید branch فعلی هم fetch شود | proxy + fetch/ff-only + build + migrate + up --wait + health verify |
+| `scripts/deploy-staging.sh` (و CD گیت‌هاب) | مسیر رسمی استیجینگ `signalo.avyd.ir` با nginx هاست و overlay لوپ‌بک | pull ff-only، backup (اگر Postgres بالا باشد)، build، migrate، up --wait، health |
+
+```bash
+# روی سرور، داخل checkout، با کاربری که به Docker دسترسی دارد (معمولاً root)
+./scripts/update-deploy.sh
+CHECK_ONLY=1 ./scripts/update-deploy.sh    # فقط proxy + fetch + compose preflight
+```
+
+چه می‌کند (به ترتیب): یک proxy خروجی قابل استفاده انتخاب و دسترسی GitHub/npm/PyPI/Debian را بررسی می‌کند (یا اگر proxy تنظیم نشده باشد دسترسی مستقیم را می‌آزماید)؛ commit جدید همان branch فعلی را fetch و worktree را fast-forward می‌کند؛ imageهای api/web/worker/migrate را build می‌کند (proxy فقط build arg است)؛ سرویس یک‌بارمصرف migrate/seed را اجرا می‌کند؛ postgres/redis را با compose فعلی recreate و healthy می‌کند و بعد stack را `up -d --wait` بالا می‌آورد؛ در پایان health ‏nginx و API را داخل کانتینرها verify می‌کند.
+
+متغیرهای محیطی:
+
+| متغیر | پیش‌فرض | کاربرد |
+|---|---|---|
+| `PROXY_URL` | خالی | یک proxy صریح |
+| `UPDATE_DEPLOY_PROXIES` | خالی | لیست کاندیدهای proxy با ترتیب اولویت، جداشده با فاصله/کاما؛ مثال `http://proxy-a:3128 http://proxy-b:8888` |
+| `GIT_FETCH_URL` | URL ‏origin | fetch از URL صریح (مثلاً مخزن خصوصی) |
+| `CHECK_ONLY` | `0` | فقط proxy/fetch/compose preflight؛ بدون تغییر worktree/image/container |
+| `ALLOW_DIRTY` | `0` | اجازه به تغییرات tracked محلی (توصیه نمی‌شود) |
+| `GIT_RESET_HARD` | `0` | reset branch به remote (مخرب) |
+
+اگر هیچ‌کدام از `PROXY_URL`/`UPDATE_DEPLOY_PROXIES` تنظیم نشده باشد، دسترسی مستقیم آزمایش می‌شود و در صورت شکست اسکریپت با پیام راهنما متوقف می‌شود. این متغیرها **در `infra/.env` نوشته نشوند**: `HTTP(S)_PROXY` آن فایل env زمان اجرای worker برای دیتای بازار است، نه proxy ابزار deploy. اسکریپت هیچ proxyای را در `infra/.env`، `.git/config` یا Docker daemon ذخیره نمی‌کند و در پایان پاک می‌کند.
+
+گاردها:
+
+- `flock` روی `${TMPDIR:-/tmp}/signalo-update-deploy.lock` (issue #33): دو اجرای هم‌زمان ممکن نیست و اجرای دوم فوراً با خطا متوقف می‌شود (صف نمی‌شود؛ برخلاف `deploy-staging.sh`).
+- tracked worktree باید تمیز باشد (`ALLOW_DIRTY=1` برای override).
+- اسکن نشت proxy در imageها بعد از build؛ در صورت نشت stack بالا نمی‌آید.
+- اگر `infra/.env` نباشد ولی volume ‏`<project>_pgdata` وجود داشته باشد، به‌جای تولید secret تازه متوقف می‌شود (secret جدید یعنی قفل شدن داده‌ی Postgres فعلی).
+- upgrade درجای env قدیمی pre-#21 با `scripts/ensure-runtime-db-env.sh`.
+- قبل از migrate، postgres/redis با compose فعلی healthy می‌شوند (همان گارد issue #28 follow-up در `deploy-staging.sh`).
+
+محدودیت‌ها: backup خودکار نمی‌گیرد (قبل از اجرا `make backup` بگیرید)، فقط branch فعلی را deploy می‌کند و overlay استیجینگ (`compose.staging.yml`) را اعمال نمی‌کند. برای این مسیر عمداً target ‏Makefile اضافه نشده است: `make` کاربر اجراکننده را عوض نمی‌کند و کنار `make up` بودن یک target دوم، مرز مسیر local و مسیر deploy سرور را مبهم می‌کند؛ `make up` همان runbook محلی می‌ماند.
+
 ### health check بعد از deploy
 
 ```bash
