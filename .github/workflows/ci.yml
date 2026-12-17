@@ -69,6 +69,9 @@ jobs:
       - name: Run backup tooling shell tests (issue #33)
         run: bash scripts/test-backup-tooling.sh
 
+      - name: Run dev cert expiry shell tests (issue #59)
+        run: bash scripts/test-dev-certs.sh
+
       # Slow tests (model training/smoke) are excluded from the default
       # addopts; run them explicitly with their own timeout budget.
       - name: Run slow pytest suite (model training/smoke)

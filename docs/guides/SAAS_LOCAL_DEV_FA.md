@@ -421,7 +421,7 @@ make up
 
 - `make build` چهار image را می‌سازد: `signalo-api:local` (runtime باریک)، `signalo-api-tools:local` (ابزارهای migrate/seed و اسکریپت‌های ts-node)، `signalo-web:local` و `signalo-worker:local`.
 - `make migrate` اول imageهای API و tools را build می‌کند (از #30 سرویس `migrate` از stage `tools` در `infra/docker/api.Dockerfile` استفاده می‌کند، نه از runtime باریک) و بعد `prisma migrate deploy` و `prisma db execute --file prisma/seed.sql` را در سرویس `migrate` اجرا می‌کند.
-- `make up` ابتدا `make certs` و سپس `make migrate` را اجرا می‌کند و بعد `api`، `web`، `worker` و `nginx` را بالا می‌آورد و تا healthy شدن همه صبر می‌کند. سرویس `migrate` ابزار owner-side است: با `DIRECT_URL` (owner) ابتدا نقش runtime کم‌مجوز را bootstrap می‌کند (`apps/api/prisma/bootstrap-runtime-role.sql`، زنجیره‌شده در اول `prisma:migrate:deploy`)، بعد migration و seed را اجرا می‌کند؛ API فقط با `DATABASE_URL` نقش runtime بالا می‌آید و هرگز `DIRECT_URL` نمی‌گیرد. اجرای دوباره‌ی `make migrate` یا `make up` امن است؛ certهای موجود دست‌نخورده می‌مانند، migrationها فقط یک بار اعمال می‌شوند و seed با `ON CONFLICT DO UPDATE` دوباره‌نویسی می‌شود، پس duplicate نمی‌سازد.
+- `make up` ابتدا `make certs` و سپس `make migrate` را اجرا می‌کند و بعد `api`، `web`، `worker` و `nginx` را بالا می‌آورد و تا healthy شدن همه صبر می‌کند. سرویس `migrate` ابزار owner-side است: با `DIRECT_URL` (owner) ابتدا نقش runtime کم‌مجوز را bootstrap می‌کند (`apps/api/prisma/bootstrap-runtime-role.sql`، زنجیره‌شده در اول `prisma:migrate:deploy`)، بعد migration و seed را اجرا می‌کند؛ API فقط با `DATABASE_URL` نقش runtime بالا می‌آید و هرگز `DIRECT_URL` نمی‌گیرد. اجرای دوباره‌ی `make migrate` یا `make up` امن است؛ certهای معتبر موجود دست‌نخورده می‌مانند (cert منقضی یا نزدیک‌به‌انقضا خودکار بازسازی می‌شود)، migrationها فقط یک بار اعمال می‌شوند و seed با `ON CONFLICT DO UPDATE` دوباره‌نویسی می‌شود، پس duplicate نمی‌سازد.
 - `make up-data` فقط `postgres` و `redis` را بالا می‌آورد و برای توسعه‌ی host-side (اجرای API/web با hot reload روی میزبان) یا تست‌های DB است. `make up` کل stack را بالا می‌آورد و برای دمو/بررسی end-to-end استفاده می‌شود.
 
 اگر Docker daemon روی میزبان اجازه‌ی egress از bridge پیش‌فرض build را نمی‌دهد (مثلاً firewall سخت‌گیرانه)، build را با `COMPOSE_BUILD_NETWORK=host` و `DOCKER_BUILDKIT=0` اجرا کنید. این override فقط برای build است و روی شبکه‌ی runtime سرویس‌ها اثری ندارد. اگر `COMPOSE_BUILD_NETWORK=host` در `infra/.env` ثبت شده باشد، برای `make build`/`make migrate`/`make up` هم باید builder کلاسیک را صریح انتخاب کنید؛ مثلاً `DOCKER_BUILDKIT=0 make up`.
@@ -521,7 +521,7 @@ make certs
 
 - یک cert خودامضا با RSA 2048، اعتبار ۳۶۵ روز، `CN=localhost` و SAN شامل `DNS:localhost` و `IP:127.0.0.1` در `infra/certs/fullchain.pem` و `infra/certs/privkey.pem` می‌سازد.
 - `privkey.pem` با mode `600` و `fullchain.pem` با mode `644` ذخیره می‌شود؛ هیچ کلید یا secret چاپ نمی‌شود.
-- اگر هر دو فایل از قبل وجود داشته باشند، اسکریپت آن‌ها را overwrite نمی‌کند و با پیام امن خارج می‌شود. برای بازسازی آگاهانه از `FORCE=1 make certs` استفاده کنید.
+- اگر هر دو فایل از قبل وجود داشته باشند و cert حداقل ۳۰ روز دیگر اعتبار داشته باشد، اسکریپت آن‌ها را overwrite نمی‌کند و با پیام امن خارج می‌شود. اگر cert منقضی شده باشد یا کمتر از ۳۰ روز اعتبار داشته باشد (بررسی با `openssl x509 -checkend 2592000`)، با هشدار خودکار بازسازی می‌شود. برای بازسازی آگاهانه در هر زمان از `FORCE=1 make certs` استفاده کنید.
 - `infra/certs/` در `.gitignore` است و cert هرگز commit نمی‌شود.
 - `make up` خودش `make certs` را قبل از migrate اجرا می‌کند، پس روی checkout تازه نیازی به اجرای دستی آن نیست.
 

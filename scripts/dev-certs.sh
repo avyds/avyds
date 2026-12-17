@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Generate a local self-signed TLS certificate for nginx (T51).
-# Existing certificates are never overwritten unless FORCE=1 is set.
+# Existing certificates are kept unless FORCE=1 is set or they are expired /
+# expire within 30 days (issue #59).
 set -euo pipefail
 
 script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 repo_root="$(CDPATH= cd -- "$script_dir/.." && pwd)"
-cert_dir="$repo_root/infra/certs"
+# CERT_DIR is only an override for tests; the default stays infra/certs.
+cert_dir="${CERT_DIR:-$repo_root/infra/certs}"
 fullchain="$cert_dir/fullchain.pem"
 privkey="$cert_dir/privkey.pem"
 
@@ -15,9 +17,15 @@ if ! command -v openssl >/dev/null 2>&1; then
 fi
 
 if [ -f "$fullchain" ] && [ -f "$privkey" ] && [ "${FORCE:-0}" != "1" ]; then
-  echo "TLS certificate already exists in $cert_dir; leaving it untouched."
-  echo "Set FORCE=1 to overwrite it."
-  exit 0
+  # -checkend exits non-zero when the certificate is expired, expires within
+  # 30 days, or cannot be parsed; all of those mean "regenerate".
+  if openssl x509 -checkend 2592000 -noout -in "$fullchain" >/dev/null 2>&1; then
+    echo "TLS certificate already exists in $cert_dir; leaving it untouched."
+    echo "Set FORCE=1 to overwrite it."
+    exit 0
+  fi
+  echo "warning: TLS certificate in $cert_dir is expired or expires within 30 days; regenerating." >&2
+  echo "Set FORCE=1 to force regeneration at any time." >&2
 fi
 
 # Create files owner-only by default; the certificate is made world-readable
