@@ -19,7 +19,12 @@ import type {
 } from '../dto/admin-jobs.dto';
 import type { AdminJobDetail, AdminJobListItem } from '../types/admin.types';
 import { adminDateRange } from '../utils/admin-dates';
-import { adminNotFound, jobNotRetryable } from '../utils/admin-errors';
+import {
+  adminNotFound,
+  jobNotRetryable,
+  userDeletionRequested,
+  userDisabled,
+} from '../utils/admin-errors';
 import {
   adminCursorWhere,
   decodeAdminCursor,
@@ -147,10 +152,32 @@ export class AdminJobsService {
     }
 
     const job = await this.prisma.$transaction(async (tx) => {
-      // Serialize retries and quota reservations for the same user.
-      await tx.$queryRaw`
-        SELECT id FROM "users" WHERE id = ${existing.userId}::uuid FOR UPDATE
+      // Same user row lock as MeteringService.assertQuota: serializes retries,
+      // quota reservations and account state changes for the same user.
+      const locked = await tx.$queryRaw<
+        Array<{
+          id: string;
+          disabled_at: Date | null;
+          deletion_requested_at: Date | null;
+        }>
+      >`
+        SELECT id, disabled_at, deletion_requested_at
+        FROM "users"
+        WHERE id = ${existing.userId}::uuid
+        FOR UPDATE
       `;
+
+      if (locked.length === 0) {
+        throw adminNotFound('user not found');
+      }
+
+      if (locked[0]?.disabled_at) {
+        throw userDisabled();
+      }
+
+      if (locked[0]?.deletion_requested_at) {
+        throw userDeletionRequested();
+      }
 
       const updated = await tx.job.updateMany({
         where: {
@@ -174,19 +201,27 @@ export class AdminJobsService {
         throw jobNotRetryable();
       }
 
+      const request = normalizeForecastRequest(existing.paramsJson);
+
+      // Admin retry deliberately bypasses MeteringService.assertQuota. The
+      // override is recorded in the audit metadata below: enforcing quotas
+      // would block exactly the incident-recovery retries this endpoint
+      // exists for, and a job that still holds its ledger row would be
+      // rejected for usage the user already paid for. The subscription is
+      // still resolved under the user lock so a minted ledger row always
+      // carries real counts and a paid period.
+      const subscription =
+        await this.subscriptionsService.ensureActiveSubscriptionInTransaction(
+          tx,
+          existing.userId,
+        );
+
       const ledger = await tx.usageLedger.findUnique({
         where: { jobId },
         select: { id: true },
       });
 
       if (!ledger) {
-        const subscription =
-          await this.subscriptionsService.ensureActiveSubscriptionInTransaction(
-            tx,
-            existing.userId,
-          );
-        const request = normalizeForecastRequest(existing.paramsJson);
-
         await tx.usageLedger.create({
           data: {
             userId: existing.userId,
@@ -198,6 +233,12 @@ export class AdminJobsService {
         });
       }
 
+      const plan = subscription.plan;
+      const planExceeded =
+        request.candles > plan.maxCandles ||
+        request.analysis.some((item) => !plan.allowedAnalyses.includes(item)) ||
+        request.method.some((item) => !plan.allowedMethods.includes(item));
+
       await this.audit.record(
         {
           actor,
@@ -207,6 +248,26 @@ export class AdminJobsService {
           metadata: {
             reason: dto.reason,
             previousStatus: existing.status,
+            quotaOverride: true,
+            planSnapshot: {
+              planId: subscription.planId,
+              planName: plan.name,
+              dailyJobQuota: plan.dailyJobQuota,
+              monthlyJobQuota: plan.monthlyJobQuota,
+              maxCandles: plan.maxCandles,
+              maxConcurrentJobs: plan.maxConcurrentJobs,
+              allowedAnalyses: plan.allowedAnalyses,
+              allowedMethods: plan.allowedMethods,
+            },
+            subscriptionPeriodStart:
+              subscription.currentPeriodStart.toISOString(),
+            request: {
+              candles: request.candles,
+              analysis: request.analysis,
+              method: request.method,
+            },
+            planExceeded,
+            usageLedger: ledger ? 'retained' : 'minted',
           },
           requestId,
         },

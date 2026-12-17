@@ -43,6 +43,20 @@ export function jobNotRetryable(): ConflictException {
   return adminConflict('JOB_NOT_RETRYABLE', 'job is not retryable');
 }
 
+export function userDisabled(): ConflictException {
+  return adminConflict(
+    'USER_DISABLED',
+    'cannot retry jobs for a disabled user',
+  );
+}
+
+export function userDeletionRequested(): ConflictException {
+  return adminConflict(
+    'USER_DELETION_REQUESTED',
+    'cannot retry jobs for a user pending deletion',
+  );
+}
+
 export function emailNotConfigured(): ServiceUnavailableException {
   return new ServiceUnavailableException({
     code: 'EMAIL_NOT_CONFIGURED',

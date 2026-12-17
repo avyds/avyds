@@ -153,9 +153,20 @@ POST /api/admin/jobs/:jobId/retry   { reason }
 
 - retry فقط برای `FAILED` و `EXPIRED` و فقط داخل پنجره‌ی
   `FORECAST_RETENTION_DAYS` مجاز است؛ در غیر این صورت `409 JOB_NOT_RETRYABLE`.
+- retry برای کاربر `disabled` یا دارای درخواست حذف، زیر قفل ردیف کاربر، با
+  `409 USER_DISABLED` / `409 USER_DELETION_REQUESTED` رد می‌شود.
+- retry ادمین عمداً از `assertQuota` عبور نمی‌کند: اجرای quota دقیقاً وقتی
+  سهمیه تمام است retry را بی‌فایده می‌کند و jobی که رزرو ledger خود را هنوز
+  نگه داشته، برای مصرفی که قبلاً پرداخت شده رد می‌شد. به‌جای آن هر retry در
+  audit با `quotaOverride: true`، `planSnapshot` (پلن، سهمیه‌های روزانه/ماهانه،
+  `maxCandles`، `maxConcurrentJobs`، تحلیل‌ها و متدهای مجاز)، `request`،
+  `subscriptionPeriodStart`، `planExceeded` و `usageLedger`
+  (`minted`/`retained`) ثبت می‌شود.
 - `attempt` صفر، error/timestamps پاک و وضعیت `QUEUED` می‌شود.
 - اگر usage ledger قبلاً release شده باشد، دوباره ثبت می‌شود؛ اگر موجود باشد
-  دست نمی‌خورد (double-charge نمی‌شود).
+  دست نمی‌خورد (double-charge نمی‌شود). ثبت دوباره با `candles`/`costUnits`/
+  `periodStart` واقعی انجام می‌شود و اشتراک فعال (منبع `planSnapshot`) هم زیر
+  همان قفل ردیف کاربر resolve می‌شود.
 - انتشار بعد از commit انجام می‌شود؛ اگر Redis خطا داد، publisher sweeper
   jobهایی با `publishedAt=null` را دوباره می‌فرستد.
 

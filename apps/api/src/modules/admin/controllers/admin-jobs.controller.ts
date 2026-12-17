@@ -95,7 +95,7 @@ export class AdminJobsController {
   @ApiOperation({
     summary: 'Retry a failed job',
     description:
-      'Requeues a FAILED or EXPIRED job that is still within the retention window. The usage reservation is recreated only when it is missing, then the job is published.',
+      'Requeues a FAILED or EXPIRED job that is still within the retention window. The usage reservation is recreated only when it is missing, then the job is published. Quota and plan limits are deliberately bypassed; the override and a plan snapshot are recorded in the JOB_RETRIED audit metadata. Disabled users and users pending deletion are rejected with 409.',
   })
   @ApiParam(JOB_ID_PARAM)
   @ApiBody({ type: AdminRetryJobDto })
@@ -104,7 +104,7 @@ export class AdminJobsController {
     409,
     'JOB_NOT_RETRYABLE',
     'job is not retryable',
-    'Only FAILED or EXPIRED jobs inside the retention window can be retried.',
+    'Only FAILED or EXPIRED jobs inside the retention window can be retried. Retries for a disabled user or a user pending deletion return USER_DISABLED or USER_DELETION_REQUESTED.',
   )
   async retry(
     @CurrentUser() currentUser: AuthenticatedUser | undefined,
