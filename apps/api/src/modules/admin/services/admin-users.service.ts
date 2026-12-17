@@ -21,6 +21,7 @@ import type {
   AdminUpdateProfileDto,
   AdminUpdateRoleDto,
 } from '../dto/admin-users.dto';
+import type { AdminPageQueryDto } from '../dto/admin-page-query.dto';
 import type {
   AdminApiKeyView,
   AdminSubscriptionView,
@@ -381,14 +382,21 @@ export class AdminUsersService {
     return this.authService.listSessions(userId);
   }
 
-  async listApiKeys(userId: string): Promise<AdminApiKeyView[]> {
+  async listApiKeys(
+    userId: string,
+    query: AdminPageQueryDto,
+  ): Promise<AdminPage<AdminApiKeyView>> {
     await this.requireUser(userId);
 
-    return this.prisma.apiKey.findMany({
-      where: { userId },
+    const cursor = decodeAdminCursor(query.cursor);
+    const rows = await this.prisma.apiKey.findMany({
+      where: { userId, ...adminCursorWhere(cursor) },
       select: API_KEY_SELECT,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: query.limit + 1,
     });
+
+    return toAdminPage(rows, query.limit);
   }
 
   async revokeApiKeys(

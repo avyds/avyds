@@ -151,6 +151,9 @@ endpointهای موجود `GET/POST/DELETE /api/api-keys` هستند. پروفا
 
 - ساخت کلید، full secret را **فقط یک بار** برمی‌گرداند؛ DB فقط prefix و hash را
   نگه می‌دارد.
+- سقف هر کاربر ۱۰۰ کلید (شامل revoked) است؛ بعد از آن `409 API_KEY_LIMIT_REACHED`.
+- `GET /api/api-keys` صفحه‌بندی cursor دارد (`limit` پیش‌فرض ۵۰، حداکثر ۲۰۰) و
+  پاسخ `{apiKeys,nextCursor}` است.
 - کلید باطل‌شده دیگر authenticate نمی‌شود.
 - کاربر disabled حتی با کلید باطل‌نشده `401` می‌گیرد.
 

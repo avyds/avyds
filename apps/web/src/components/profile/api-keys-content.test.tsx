@@ -30,7 +30,7 @@ beforeEach(() => {
   mocks.listApiKeys.mockReset();
   mocks.createApiKey.mockReset();
   mocks.revokeApiKey.mockReset();
-  mocks.listApiKeys.mockResolvedValue({ apiKeys: [apiKey] });
+  mocks.listApiKeys.mockResolvedValue({ apiKeys: [apiKey], nextCursor: null });
   mocks.revokeApiKey.mockResolvedValue(undefined);
 });
 
@@ -129,5 +129,39 @@ describe("ApiKeysContent", () => {
       screen.getByText(profileMessages.apiKeyNameRequired),
     ).toBeInTheDocument();
     expect(nameInput).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("appends the next page when loading more", async () => {
+    const user = userEvent.setup();
+    const secondKey: ApiKeyRecord = {
+      ...apiKey,
+      id: "key-2",
+      name: "CI",
+    };
+
+    mocks.listApiKeys
+      .mockResolvedValueOnce({ apiKeys: [apiKey], nextCursor: "cursor-1" })
+      .mockResolvedValueOnce({ apiKeys: [secondKey], nextCursor: null });
+
+    render(<ApiKeysContent />);
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: profileMessages.apiKeysLoadMore,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(mocks.listApiKeys).toHaveBeenCalledTimes(2);
+    });
+    expect(mocks.listApiKeys).toHaveBeenLastCalledWith({
+      cursor: "cursor-1",
+    });
+    expect(await screen.findByText(secondKey.name)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: profileMessages.apiKeysLoadMore,
+      }),
+    ).not.toBeInTheDocument();
   });
 });

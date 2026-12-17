@@ -164,8 +164,26 @@ export function getPayment(paymentId: string, options: RequestOptions = {}) {
   );
 }
 
-export function listApiKeys(options: RequestOptions = {}) {
-  return apiFetch<ApiKeyListResponse>("/api-keys", options);
+export function listApiKeys(
+  params: { limit?: number; cursor?: string | null } = {},
+  options: RequestOptions = {},
+) {
+  const query = new URLSearchParams();
+
+  if (params.limit) {
+    query.set("limit", String(params.limit));
+  }
+
+  if (params.cursor) {
+    query.set("cursor", params.cursor);
+  }
+
+  const suffix = query.toString();
+
+  return apiFetch<ApiKeyListResponse>(
+    suffix ? `/api-keys?${suffix}` : "/api-keys",
+    options,
+  );
 }
 
 export function createApiKey(

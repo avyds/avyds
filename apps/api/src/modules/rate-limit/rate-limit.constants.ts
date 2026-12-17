@@ -5,6 +5,7 @@ export const RATE_LIMITS = {
   login: 5,
   register: 3,
   forecast: 10,
+  apiKeyCreate: 10,
   passwordChange: 5,
   passwordForgot: 3,
   passwordReset: 5,

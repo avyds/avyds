@@ -1,15 +1,24 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  decodeKeysetCursor,
+  keysetCursorWhere,
+  toKeysetPage,
+} from '../../common/pagination/keyset-pagination';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
+import type { ListApiKeysQueryDto } from './dto/list-api-keys-query.dto';
 import {
   API_KEY_CREATE_ATTEMPTS,
+  API_KEY_MAX_PER_USER,
   API_KEY_PATTERN,
   API_KEY_PREFIX_BYTES,
   API_KEY_SECRET_BYTES,
@@ -58,6 +67,11 @@ export class ApiKeysService {
    * Creates a key and returns the only copy of the full secret. The database
    * receives the public prefix and the SHA-256 hash of the secret, never the
    * raw key. A prefix collision is retried a bounded number of times.
+   *
+   * The per-user ceiling is enforced inside the same transaction that inserts
+   * the row. The user row is locked first (the same serialization the metering
+   * path uses) so two concurrent creates cannot both observe 99 keys and
+   * exceed the cap.
    */
   async create(userId: string, name: string): Promise<CreatedApiKey> {
     for (let attempt = 0; attempt < API_KEY_CREATE_ATTEMPTS; attempt += 1) {
@@ -65,14 +79,28 @@ export class ApiKeysService {
       const secret = randomBytes(API_KEY_SECRET_BYTES).toString('hex');
 
       try {
-        const record = await this.prisma.apiKey.create({
-          data: {
-            userId,
-            name,
-            prefix,
-            secretHash: hashSecret(secret),
-          },
-          select: API_KEY_SELECT,
+        const record = await this.prisma.$transaction(async (tx) => {
+          await this.lockUser(tx, userId);
+
+          const existing = await tx.apiKey.count({ where: { userId } });
+
+          if (existing >= API_KEY_MAX_PER_USER) {
+            throw new ConflictException({
+              code: 'API_KEY_LIMIT_REACHED',
+              message: 'api key limit reached',
+              details: { limit: API_KEY_MAX_PER_USER },
+            });
+          }
+
+          return tx.apiKey.create({
+            data: {
+              userId,
+              name,
+              prefix,
+              secretHash: hashSecret(secret),
+            },
+            select: API_KEY_SELECT,
+          });
         });
 
         return {
@@ -99,12 +127,20 @@ export class ApiKeysService {
     });
   }
 
-  list(userId: string): Promise<ApiKeyRecord[]> {
-    return this.prisma.apiKey.findMany({
-      where: { userId },
+  async list(
+    userId: string,
+    query: ListApiKeysQueryDto,
+  ): Promise<{ apiKeys: ApiKeyRecord[]; nextCursor: string | null }> {
+    const cursor = decodeKeysetCursor(query.cursor);
+    const rows = await this.prisma.apiKey.findMany({
+      where: { userId, ...keysetCursorWhere(cursor) },
       select: API_KEY_SELECT,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: query.limit + 1,
     });
+    const page = toKeysetPage(rows, query.limit);
+
+    return { apiKeys: page.items, nextCursor: page.nextCursor };
   }
 
   /**
@@ -196,5 +232,25 @@ export class ApiKeysService {
       id: record.user.id,
       email: record.user.email,
     };
+  }
+
+  /**
+   * Serializes key minting per user. Count-and-insert without this lock can
+   * let two concurrent requests both pass the ceiling check.
+   */
+  private async lockUser(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<void> {
+    const locked = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE
+    `;
+
+    if (locked.length === 0) {
+      throw new UnauthorizedException({
+        code: 'UNAUTHORIZED',
+        message: 'authentication required',
+      });
+    }
   }
 }

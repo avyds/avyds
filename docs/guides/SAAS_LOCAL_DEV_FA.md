@@ -703,7 +703,8 @@ sgk_<prefix>_<secret>
 - regex دقیق: `^sgk_([a-f0-9]{16})_([a-f0-9]{64})$`.
 - در جدول `api_keys` فقط `prefix` و `secretHash` (SHA-256 hex از secret) ذخیره می‌شود؛ خود key یا secret هرگز در دیتابیس نوشته نمی‌شود.
 - مقدار کامل `key` فقط یک‌بار در پاسخ `POST /api/api-keys` برمی‌گردد. اگر آن را از دست بدهید باید key جدید بسازید.
-- `GET /api/api-keys` هم keyهای فعال و هم revoked را برمی‌گرداند، اما هیچ‌وقت `key`، `secret` یا `secretHash` را نشان نمی‌دهد.
+- `GET /api/api-keys` هم keyهای فعال و هم revoked را برمی‌گرداند، اما هیچ‌وقت `key`، `secret` یا `secretHash` را نشان نمی‌دهد. پاسخ صفحه‌بندی‌شده است (`limit` پیش‌فرض ۵۰، حداکثر ۲۰۰) و `{ apiKeys, nextCursor }` برمی‌گرداند.
+- هر کاربر حداکثر ۱۰۰ کلید API (شامل revoked) می‌تواند داشته باشد؛ درخواست بعد از آن `409 API_KEY_LIMIT_REACHED` است.
 
 ### ساخت، فهرست و revoke
 

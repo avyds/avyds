@@ -88,6 +88,7 @@ export interface CreatedApiKey {
 
 export interface ApiKeyListResponse {
   apiKeys: ApiKeyRecord[];
+  nextCursor: string | null;
 }
 
 export interface CreateApiKeyResponse {
