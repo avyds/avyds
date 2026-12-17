@@ -1,4 +1,3 @@
-from pathlib import Path
 from signalo.runners.fasttest_final2 import model_weight, normalize_focus, strategy_weight
 
 

@@ -25,6 +25,30 @@ dependencies = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.ruff]
+# Baseline Python lint gate (issue #58). Only rules the current tree can
+# actually hold are enabled: pyflakes (F) plus syntax errors (E9). Stylistic
+# families (E501, I, UP, ...) stay off until the legacy tree is cleaned up.
+target-version = "py310"
+# 120 matches the convention of the maintained Python code (SaaS worker and
+# tests stay <= ~120); E501 is not enabled, so this only guides `ruff format`
+# and future rule additions.
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F", "E9"]
+
+[tool.ruff.lint.per-file-ignores]
+# Documented baseline for legacy/minified modules, NOT a free pass for new
+# code: violations were collected with `ruff check --select F,E9 .` on
+# 2026-12-17 (issue #58). Everything outside these entries is clean except
+# core/leverage.py below. Remove entries as modules are cleaned up.
+"src/signalo/strategies/**" = ["F401", "F841", "F811", "F541", "F601"]
+"src/signalo/runners/**" = ["F401", "F841"]
+"src/signalo/finance/**" = ["F401", "F841"]
+"src/signalo/api/**" = ["F401"]
+"src/signalo/core/leverage.py" = ["F841"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Fast feedback by default: integration needs Redis/Postgres, slow covers

@@ -3,3 +3,5 @@ pytest>=8
 httpx>=0.27
 jsonschema>=4
 redis>=5
+# Pinned lint gate (issue #58); config lives in [tool.ruff] in pyproject.toml.
+ruff==0.17.7

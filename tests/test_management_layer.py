@@ -1,4 +1,3 @@
-from pathlib import Path
 from signalo.finance.engine import analyze_finances
 def test_financial_pipeline():
  r=analyze_finances({"budget":500000000,"currency":"IRR","monthly_income":60000000,"monthly_expenses":30000000,"emergency_fund":0,"risk_tolerance":"medium","investment_horizon_months":36},"/tmp/management_test")

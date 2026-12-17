@@ -110,7 +110,7 @@ def test_ensure_upgrades_old_env_and_preserves_other_secrets(old_env_file):
     assert [l for l in new_unmanaged if l in old_unmanaged] == old_unmanaged
     assert f"POSTGRES_PASSWORD={OWNER_PASSWORD}" in new_lines
     assert f"JWT_ACCESS_SECRET={JWT_SECRET}" in new_lines
-    assert f"REDIS_URL=redis://:testonly-redis-pw@redis:6379/0" in new_lines
+    assert "REDIS_URL=redis://:testonly-redis-pw@redis:6379/0" in new_lines
 
 
 def test_ensure_is_idempotent(old_env_file):

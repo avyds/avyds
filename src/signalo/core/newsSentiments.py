@@ -1,7 +1,7 @@
 """Asset + cross-market news sentiment with graceful offline fallbacks."""
 from __future__ import annotations
 import re, xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import timezone
 from email.utils import parsedate_to_datetime
 import numpy as np, pandas as pd, requests
 

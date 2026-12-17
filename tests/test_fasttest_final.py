@@ -1,4 +1,3 @@
-from pathlib import Path
 import pandas as pd
 from signalo.core.cost_model import CostModel
 from signalo.core.market_discovery import discover_markets

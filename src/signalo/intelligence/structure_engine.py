@@ -1,4 +1,3 @@
-import numpy as np
 
 def analyze_structure(df, lookback=3):
     if len(df)<2*lookback+1: return {"trend":"UNKNOWN","events":[],"support":None,"resistance":None}

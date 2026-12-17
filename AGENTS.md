@@ -60,6 +60,7 @@ make up         # cert خودامضا + migrate/seed + کل استک؛ سپس ht
 
 # تست‌ها
 make test-all   # pytest پایتون + قراردادها + وب (شامل API/E2E نیست)
+ruff check .                                # لینت پایتون (ruff پین‌شده؛ baseline در pyproject.toml)
 pytest -q                                   # legacy+SaaS پایتون (fast)، بدون integration و slow
 pytest -m slow -q                           # تست‌های کند (آموزش مدل/smoke)؛ در CI یک step جدا دارد
 pytest src/signalo/strategies -q            # ۲۱۶ تست داخلی استراتژی‌ها

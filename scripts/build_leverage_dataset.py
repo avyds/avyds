@@ -1,5 +1,4 @@
 from __future__ import annotations
-import time
 from pathlib import Path
 import pandas as pd, requests
 from signalo.core.data_pipeline import _normalise_ohlcv

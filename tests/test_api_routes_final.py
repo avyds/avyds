@@ -1,4 +1,3 @@
-from pathlib import Path
 from fastapi.testclient import TestClient
 from signalo.app import app
 

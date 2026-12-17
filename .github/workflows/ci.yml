@@ -51,6 +51,9 @@ jobs:
           pip install -r requirements-dev.txt
           pip install -e .
 
+      - name: Lint Python (ruff)
+        run: ruff check .
+
       - name: Run legacy and SaaS pytest suite
         run: pytest -q
 
