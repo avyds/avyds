@@ -29,6 +29,10 @@ browser ──TLS──> host nginx (systemd, 80/443, certbot)
   پورتی ندارند.
 - routing و هدرهای vhost هاست (`infra/nginx/host/signalo.avyd.ir.conf`) عمداً کپیِ
   `infra/nginx/conf.d/default.conf` است؛ هر تغییر در یکی باید در دیگری هم اعمال شود.
+  این فایل یک template است: `scripts/host-nginx-conf.sh` پورت‌های loopback را از
+  همان `infra/.env` تزریق می‌کند (منبع واحد با `compose.staging.yml`) و TLS
+  (پروتکل‌ها، cipherها، خاموش‌بودن session ticket) صریح داخل خود فایل pin شده است،
+  نه پیش‌فرض‌های certbot/توزیع.
 - مخزن توسعه (`~/signalo`) دست‌نخورده می‌ماند؛ کدِ در حال اجرا در checkout جدا زندگی
   می‌کند: `/root/srv/signalo` (ساخته‌شده توسط setup یک‌باره؛ روی همین سرور یک کپی
   آماده در `~/srv/signalo` هم هست که setup از روی آن کپی می‌کند).
@@ -72,7 +76,7 @@ chmod 600 infra/.env
 | `LLM_ENABLED` | `true` | کلید فقط worker آن را می‌خواند |
 | `LLM_BASE_URL` / `LLM_MODEL` | از vault اپراتور | OpenAI-compatible؛ چندمدلی/سازگار با `/v1/models` |
 | `LLM_API_KEY` | از vault اپراتور | فقط در env سرور؛ هرگز در API/web |
-| `WEB_LOOPBACK_PORT` / `API_LOOPBACK_PORT` | `13000` / `13001` | با vhost هاست یکسان بمانند |
+| `WEB_LOOPBACK_PORT` / `API_LOOPBACK_PORT` | `13000` / `13001` | منبع واحد پورت‌ها؛ vhost هاست در setup/deploy از همین مقادیر رندر می‌شود (بخش ۵) |
 | `ENABLE_SWAGGER` | `false` | پیش‌فرض امن |
 | `RUNTIME_DB_PASSWORD` / `DIRECT_URL` | توسط `make env` یا upgrade خودکار (پایین) | از #21؛ دستی فقط با اسکریپت ensure دست‌کاری شوند |
 
@@ -132,10 +136,14 @@ origin را روی GitHub می‌گذارد؛ کلید deploy فقط‌خوان�
 `scripts/deploy-staging.sh` با sudo؛ بدون shell/pty/forwarding — جزئیات بخش ۶)
 و فعلاً خط legacy کلید CI در `/root/.ssh/authorized_keys` را هم نگه می‌دارد تا
 مسیر فعلی deploy تا زمان جابه‌جایی به کاربر محدود قطع نشود؛ vhost
-هاست را نصب می‌کند؛ با certbot گواهی رایگان Let's Encrypt می‌گیرد (تمدید با تایمر
-systemd خود certbot و reload خودکار nginx هاست انجام می‌شود — nginx داخلی compose
-در استیجینگ غیرفعال است، پس چیزی برای reload داخل docker نیست)؛ و در پایان
-`scripts/deploy-staging.sh` را برای اولین deploy اجرا می‌کند.
+هاست را از روی template و پورت‌های `infra/.env` رندر و نصب می‌کند (هر نصب با
+`nginx -t` گیت می‌شود و در صورت خطا نسخه قبلی برمی‌گردد)؛ در اولین بار با
+`certbot certonly --webroot -w /var/www/letsencrypt` گواهی رایگان Let's Encrypt
+می‌گیرد (certbot دیگر vhost را ویرایش نمی‌کند) و یک deploy hook در
+`/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` نصب می‌کند تا بعد از هر
+تمدید، nginx هاست reload شود (تمدید با تایمر systemd خود certbot انجام می‌شود و
+چون nginx داخلی compose در استیجینگ غیرفعال است چیزی برای reload داخل docker
+نیست)؛ و در پایان `scripts/deploy-staging.sh` را برای اولین deploy اجرا می‌کند.
 
 اگر `infra/.env` در `/root/srv/signalo` نباشد اسکریپت متوقف می‌شود: اول env را طبق
 بخش ۳ بسازید (یا checkout آماده‌ی `~/srv/signalo` را با env پرشده بسازید تا setup آن
@@ -178,6 +186,38 @@ curl -fsS https://signalo.avyd.ir/api/health/ready
 > backup/migrate طبق معمول بعد از آن می‌آیند. اگر سرویس‌ها با کانفیگ فعلی هم
 > healthy نشدند، deploy با پیام خطای صریح می‌ایستد — لاگ را ببینید
 > (`$COMPOSE logs postgres redis`)، volume را حذف نکنید.
+
+### vhost هاست: پورت‌های loopback، TLS و rollback
+
+- **منبع واحد پورت‌ها `infra/.env` است:** `WEB_LOOPBACK_PORT`/`API_LOOPBACK_PORT`
+  هم interpolation کامپوز (`infra/compose.staging.yml`) را می‌سازند و هم با
+  `scripts/host-nginx-conf.sh` داخل template vhost هاست جای
+  `@WEB_LOOPBACK_PORT@`/`@API_LOOPBACK_PORT@` می‌نشینند. مقدار نامعتبر (غیرعدد یا
+  خارج از ۱ تا ۶۵۵۳۵) در همان رندر با خطا متوقف می‌شود، نه با vhost خراب.
+- **assert قبل از up:** `scripts/deploy-staging.sh` قبل از هر `docker compose up`
+  vhost نصب‌شده را با نسخه رندرشده از env مقایسه می‌کند: یکسان ← no-op؛ متفاوت ←
+  فایل قبلی با نام `signalo.avyd.ir.bak.<UTC>` backup، فایل تازه نصب و فقط بعد از
+  `nginx -t` موفق reload می‌شود. اگر `nginx -t` شکست بخورد نسخه قبلی برمی‌گردد و
+  deploy **قبل از بالا آمدن استک** با خطا متوقف می‌شود. اگر اسکریپت به
+  `/etc/nginx/sites-available` دسترسی نوشتن نداشته باشد هم همان اتفاق می‌افتد
+  (پذیرش #66: پورت غیرپیش‌فرض یا vhost را به‌روز می‌کند یا deploy را pre-up متوقف می‌کند).
+- **TLS صریح در repo:** `ssl_protocols TLSv1.2 TLSv1.3`، `ssl_session_tickets off`،
+  `server_tokens off`، cipherهای ECDHE و هدرهای امنیتی همه در
+  `infra/nginx/host/signalo.avyd.ir.conf` آمده‌اند؛ `certbot certonly --webroot`
+  هیچ‌وقت این فایل را ویرایش نمی‌کند. چالش ACME روی HTTP از `/var/www/letsencrypt`
+  سرو می‌شود و بقیه درخواست‌های HTTP با 301 به HTTPS می‌روند.
+- **rollback دستی vhost:**
+  `sudo install -m 644 /etc/nginx/sites-available/signalo.avyd.ir.bak.<UTC> /etc/nginx/sites-available/signalo.avyd.ir && sudo nginx -t && sudo systemctl reload nginx`.
+  `nginx -t` گیت است: اگر نسخه برگشتی هم خطا داشت reload نکنید؛ nginx کانفیگ شکسته را
+  بار نمی‌کند و نسخه در حال اجرا سر جایش می‌ماند. برای خطاهای reload،
+  `/var/log/nginx/error.log` را ببینید.
+- **rollback گواهی:** `certbot certonly` در صورت شکست، گواهی فعلی را تغییر نمی‌دهد؛
+  `certbot certificates` وضعیت را نشان می‌دهد و `/etc/letsencrypt` تاریخچه archive را
+  نگه می‌دارد. اگر renewal از روش قدیمی `--nginx` مانده باشد، vhost فقط برای چالش
+  موقتاً دست می‌خورد؛ برای انتقال به webroot فایل
+  `/etc/letsencrypt/renewal/signalo.avyd.ir.conf` را backup کنید و `authenticator` را
+  `webroot` و `webroot_path` را `/var/www/letsencrypt` بگذارید، سپس
+  `sudo certbot renew --cert-name signalo.avyd.ir --dry-run` را چک کنید.
 
 ## ۶. اتصال به GitHub CI/CD
 
@@ -287,6 +327,7 @@ curl -fsS https://signalo.avyd.ir/api/health/ready
 curl -fsSI https://signalo.avyd.ir/login | head -n 20   # هدرهای امنیتی از nginx
 ss -ltnp | grep -E ':(80|443|13000|13001) '            # 13000/13001 فقط 127.0.0.1
 openssl x509 -in /etc/letsencrypt/live/signalo.avyd.ir/fullchain.pem -noout -dates
+sudo nginx -T | grep -E 'ssl_protocols|ssl_session_tickets|server_tokens'  # TLS pin‌شده
 docker compose --env-file infra/.env -f infra/compose.yml -f infra/compose.staging.yml ps
 gh run list --repo avyds/avyds --workflow CI --limit 3  # سمت GitHub
 ```

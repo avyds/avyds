@@ -169,6 +169,11 @@ test-backup:
 test-dev-certs:
 	bash scripts/test-dev-certs.sh
 
+# Offline shell tests for the staging host-nginx vhost render/assert (issue #66).
+# No nginx/root/systemd is touched (fake nginx + temp config tree).
+test-host-nginx:
+	bash scripts/test-host-nginx-conf.sh
+
 test-unit:
 	python3 -m pytest -q tests/saas/unit
 
