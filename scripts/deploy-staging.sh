@@ -21,6 +21,11 @@
 #   ALLOW_FETCH_FAIL=1  warn instead of failing when git fetch fails
 #                       (first run from a local copy before the server has a
 #                       working GitHub deploy key; never set this for CI)
+#   MIGRATION_SAFE_WINDOW=1
+#                       maintenance window for lock-risky migrations: stop
+#                       api/worker right before `migrate`; the following
+#                       `up --wait` brings them back with the new code.
+#                       Default 0 keeps the current CD behavior unchanged.
 #
 # The script never prints infra/.env contents or any other secret.
 set -euo pipefail
@@ -154,6 +159,20 @@ echo "==> building images (api, web, worker, migrate tools)"
 
 echo "==> starting data plane"
 "${compose_cmd[@]}" up -d --wait postgres redis
+
+# --- optional maintenance window (issue #56) ------------------------------
+# Lock-risky migrations (ALTER TABLE, SET NOT NULL, non-concurrent index on a
+# populated table) can queue behind in-flight API requests, and old code can
+# break while it keeps serving during the schema change. Default 0 keeps CD
+# behavior unchanged; MIGRATION_SAFE_WINDOW=1 stops the old code first. A
+# failed migration leaves api/worker stopped on purpose (fail-closed): read
+# the migrate log, forward-fix, rerun migrate, then `up -d --wait`.
+if [[ "${MIGRATION_SAFE_WINDOW:-0}" == "1" ]]; then
+  echo "==> MIGRATION_SAFE_WINDOW=1: stopping api/worker for the migration window"
+  "${compose_cmd[@]}" stop api worker
+else
+  echo "==> migrating with api/worker running (set MIGRATION_SAFE_WINDOW=1 to stop them first)"
+fi
 
 echo "==> applying migrations and idempotent seed"
 "${compose_cmd[@]}" --profile tools run --rm migrate

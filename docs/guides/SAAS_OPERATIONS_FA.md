@@ -275,6 +275,112 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c
   4. اگر داده خراب شده، restore آخرین backup و سپس migrate است؛ هشدار از دست رفتن داده را بپذیرید.
 - `prisma migrate reset` یا `make reset-test-db` فقط برای دیتابیس تست است و روی production ممنوع است.
 
+### چک‌لیست migrationهای پرخطر (issue #56)
+
+قبل از merge و قبل از هر deploy، برای migrationی که روی **جدول موجود و populated** کار می‌کند (index/constraint جدید، ستون جدید، تغییر نوع/نام/حذف ستون، `SET NOT NULL`) این چک‌لیست را کامل کنید:
+
+- [ ] SQL migration را خط‌به‌خط خوانده‌اید و عملیات قفل‌ساز (`CREATE INDEX` بدون `CONCURRENTLY`، `ALTER TABLE ... RENAME/DROP`، `SET NOT NULL` مستقیم) را علامت زده‌اید؟
+- [ ] index جدید روی جدول بزرگ/پرحجم با `CREATE INDEX CONCURRENTLY` و **بیرون از تراکنش Prisma** ساخته می‌شود (pre-step دستی + migration `IF NOT EXISTS`/no-op)؟
+- [ ] تغییر ستون به‌صورت expand → contract است و rename یا تغییر نوع در یک step انجام نمی‌شود؟
+- [ ] backup تازه دارید؟ (`deploy-staging.sh` قبل از migrate خودش backup می‌گیرد؛ برای migrate دستی `make backup`.)
+- [ ] برای migration قفل‌ساز، پنجره‌ی maintenance (توقف api/worker) برنامه‌ریزی و اعلام شده است؟
+- [ ] بعد از deploy: health check، لاگ `migrate` و وضعیت `_prisma_migrations` بررسی شده است؟
+- [ ] rollback یا forward-fix مشخص است؟ (restore آخرین راه است، نه اولین اقدام.)
+
+### index جدید روی جدول populated: `CONCURRENTLY` بیرون از تراکنش Prisma
+
+`prisma migrate deploy` هر migration را داخل یک تراکنش اجرا می‌کند. `CREATE INDEX CONCURRENTLY` داخل تراکنش مجاز نیست (خطای `CREATE INDEX CONCURRENTLY cannot run inside a transaction block`، SQLSTATE 25001). از طرف دیگر `CREATE INDEX` معمولی یک `ShareLock` می‌گیرد که تا پایان ساخت index همه‌ی `INSERT/UPDATE/DELETE` روی جدول را معطل می‌کند. پس برای جدول‌های populated:
+
+1. **قبل از deploy** index را دستی و به‌صورت concurrent روی دیتابیس واقعی بسازید. روی استیجینگ از کانتینر postgres (نقش owner) و با heredoc تا quoting پیچیده نشود:
+
+   ```bash
+   COMPOSE="docker compose --env-file infra/.env -f infra/compose.yml -f infra/compose.staging.yml"
+   $COMPOSE exec -T postgres sh -c '
+     PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d signalo -v ON_ERROR_STOP=1
+   ' <<'SQL'
+   CREATE INDEX CONCURRENTLY IF NOT EXISTS "jobs_retention_created_at_idx"
+     ON "jobs" ("created_at")
+     WHERE "status" IN ('DONE', 'FAILED', 'EXPIRED');
+   SQL
+   ```
+
+   - هر statement را جداگانه اجرا کنید؛ `CONCURRENTLY` فقط در autocommit (بیرون از `BEGIN`) کار می‌کند.
+   - این مرحله می‌تواند طولانی باشد ولی نوشتن روی جدول را قفل نمی‌کند؛ می‌تواند پشت تراکنش‌های باز طولانی بماند، پس همان زمان تراکنش باز طولانی نگه ندارید.
+
+2. **اعتبار index را چک کنید.** اگر `CONCURRENTLY` خطا بخورد یا cancel شود، index به‌صورت `INVALID` باقی می‌ماند و `IF NOT EXISTS` بعدی آن را skip می‌کند:
+
+   ```sql
+   SELECT indexrelid::regclass AS index, indisvalid
+   FROM pg_index
+   WHERE indrelid = 'jobs'::regclass;
+   ```
+
+   اگر `indisvalid = false` بود: `DROP INDEX CONCURRENTLY IF EXISTS "jobs_retention_created_at_idx";` و دوباره بسازید.
+
+3. **migration در Prisma** باید روی محیط populated عملاً no-op باشد. دو الگوی مجاز:
+
+   - **ترجیحی: `IF NOT EXISTS`.** index در pre-step ساخته شده و migration فقط روی دیتابیس تازه/خالی (تست، `make up` اولیه) آن را می‌سازد که چون جدول خالی است قفل قابل‌توجهی ندارد:
+
+     ```sql
+     -- Pre-step (ops runbook, issue #56): this index is created CONCURRENTLY on
+     -- populated databases before migrate. On a fresh database the table is
+     -- empty and this plain build is instant.
+     CREATE INDEX IF NOT EXISTS "jobs_retention_created_at_idx"
+       ON "jobs" ("created_at")
+       WHERE "status" IN ('DONE', 'FAILED', 'EXPIRED');
+     ```
+
+   - **no-op marker** اگر index عمداً بیرون از Prisma مدیریت می‌شود: migration فقط یک کامنت است تا `_prisma_migrations` آن را ثبت کند و ساخت index برای دیتابیس تازه هم در pre-step/bootstrap مستند شود (وگرنه دیتابیس تست هم index را ندارد).
+
+   در هر دو الگو `@@index` در `schema.prisma` را هم‌راستا نگه دارید و قبل از merge خروجی `prisma migrate diff` را چک کنید تا migration بعدی index را دوباره نسازد یا حذف نکند.
+
+4. **تأیید بعد از deploy:** با `EXPLAIN (COSTS OFF)` روی query واقعی (مثلاً retention) ببینید planner از index استفاده می‌کند و `indisvalid` برابر `true` است.
+
+### تغییر ستون: expand → contract (هرگز rename در یک step)
+
+rename یا تغییر نوع ستون در یک migration، کد قدیمی را که هنوز سرویس می‌دهد می‌شکند: `deploy-staging.sh` اول migration را اجرا می‌کند و api/worker قدیمی تا `up -d --wait` بعدی زنده‌اند.
+
+**پیشینه‌ی ضدالگو (فقط برای ارجاع؛ migration تاریخی را دست نزنید):** در `apps/api/prisma/migrations/20261117180000_add_payments_and_toman_prices/migration.sql` دستور `ALTER TABLE "plans" RENAME COLUMN "price_cents" TO "price_toman";` در یک step انجام شده است. در همان بازه api قدیمی هنوز `price_cents` را query می‌کند و تا بالا آمدن کد جدید خطا می‌دهد.
+
+**الگوی صحیح:**
+
+1. **Expand:** migration فقط ستون جدید **nullable** را اضافه می‌کند (`ADD COLUMN "price_toman" INTEGER`). کد جدیدی deploy کنید که هر دو را می‌خواند و هر دو را می‌نویسد؛ اگر فقط نام کد عوض می‌شود از `@map` استفاده کنید تا Prisma rename مخرب نسازد.
+2. **Backfill:** داده را در batchهای کوچک پر کنید (مثلاً ۱۰k ردیف با commit بین batchها) تا lock طولانی و WAL انفجاری نگیرید.
+3. **NOT NULL:** روی جدول بزرگ `SET NOT NULL` مستقیم نزنید (full scan با `ACCESS EXCLUSIVE`). الگوی امن:
+
+   ```sql
+   ALTER TABLE "plans" ADD CONSTRAINT "plans_price_toman_not_null"
+     CHECK ("price_toman" IS NOT NULL) NOT VALID;
+   ALTER TABLE "plans" VALIDATE CONSTRAINT "plans_price_toman_not_null"; -- فقط SHARE UPDATE EXCLUSIVE
+   ALTER TABLE "plans" ALTER COLUMN "price_toman" SET NOT NULL;           -- سریع؛ از CHECK معتبر استفاده می‌کند
+   ALTER TABLE "plans" DROP CONSTRAINT "plans_price_toman_not_null";
+   ```
+
+4. **Contract:** فقط بعد از اینکه کد قدیمی دیگر deploy نمی‌شود (حداقل یک release بعد)، ستون قدیمی را در migration جدا حذف کنید (`DROP COLUMN`).
+
+**پیشینه‌ی الگوی امن:** `20261119001059_add_admin_profile_and_auth/migration.sql` برای `refresh_tokens.session_id`: `ADD COLUMN` nullable → `UPDATE` backfill → `SET NOT NULL`. روی جدول بزرگ مرحله‌ی `SET NOT NULL` را مطابق بالا بشکنید.
+
+### پنجره‌ی maintenance: توقف api/worker قبل از migrate
+
+پیش‌فرض CD بدون پنجره است (api/worker قدیمی هنگام migrate زنده‌اند). برای migration قفل‌ساز یا طولانی، `scripts/deploy-staging.sh` یک flag اختیاری دارد: `MIGRATION_SAFE_WINDOW=1` درست قبل از `migrate` سرویس‌های `api` و `worker` را متوقف می‌کند و `up -d --wait` بعدی همه را با کد جدید برمی‌گرداند. پیش‌فرض `0` است و رفتار فعلی CD را تغییر نمی‌دهد.
+
+```bash
+MIGRATION_SAFE_WINDOW=1 ./scripts/deploy-staging.sh
+```
+
+معادل دستی (فقط وقتی CD هم‌زمان در حال اجرا نیست؛ `deploy-staging.sh` قفل flock دارد و دستور دستی ندارد):
+
+```bash
+COMPOSE="docker compose --env-file infra/.env -f infra/compose.yml -f infra/compose.staging.yml"
+$COMPOSE stop api worker
+$COMPOSE --profile tools run --rm migrate
+$COMPOSE up -d --wait
+```
+
+- پنجره را از قبل اعلام کنید؛ backup قبل از migrate توسط deploy انجام می‌شود.
+- اگر migration در پنجره شکست بخورد، `api`/`worker` عمداً متوقف می‌مانند (fail-closed). لاگ `migrate` و `_prisma_migrations` را بررسی کنید، با migration جدید forward-fix کنید، دوباره `migrate` بزنید و بعد `$COMPOSE up -d --wait`.
+- index طولانی را ترجیحاً همان pre-step concurrent بیرون از پنجره بسازید؛ پنجره برای قفل‌های کوتاه ولی غیرقابل‌اجتناب (مثل `ALTER TABLE`) است.
+
 ## ۷. بررسی صف
 
 صف‌ها Redis Streams هستند: `forecast:jobs` (API → worker) و `forecast:results` (worker → API). برای دستورهای زیر از داخل container استفاده کنید تا password روی host command line نیاید:
