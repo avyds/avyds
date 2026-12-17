@@ -60,6 +60,40 @@ test.describe("marketing and blog", () => {
     }
   });
 
+  test("360px pricing comparison table scrolls with the keyboard", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/pricing");
+
+    const region = page.getByRole("region", {
+      name: messages.pricingComparisonTableLabel,
+    });
+
+    await expect(region).toBeVisible();
+    await expect(region).toHaveAttribute("tabindex", "0");
+
+    // The table is wider than the viewport, so the region must overflow.
+    expect(
+      await region.evaluate(
+        (element) => element.scrollWidth > element.clientWidth,
+      ),
+    ).toBe(true);
+
+    await region.focus();
+    await expect(region).toBeFocused();
+
+    const before = await region.evaluate((element) => element.scrollLeft);
+
+    for (let index = 0; index < 4; index += 1) {
+      await page.keyboard.press("ArrowLeft");
+    }
+
+    expect(await region.evaluate((element) => element.scrollLeft)).not.toBe(
+      before,
+    );
+  });
+
   test("all marketing pages load with header and footer", async ({ page }) => {
     for (const path of [
       "/",

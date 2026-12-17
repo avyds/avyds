@@ -173,7 +173,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="min-w-0 flex-1">
           <nav
             aria-label={adminMessages.navLabel}
-            className="mb-5 flex items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-paper p-1.5 shadow-card lg:hidden"
+            tabIndex={0}
+            className="mb-5 flex items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-paper p-1.5 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
           >
             {navigation.map((item) => {
               const isActive = item.isActive(pathname);

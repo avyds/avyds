@@ -63,6 +63,7 @@ export const adminMessages = {
   pageNumber: (page: string): string => `صفحه ${page}`,
   resultsCount: (count: string): string => `${count} مورد`,
   tableLoading: "در حال دریافت داده‌ها...",
+  tableLabel: "جدول داده‌ها",
   tableEmpty: "موردی برای نمایش وجود ندارد.",
   tableError: "دریافت داده‌ها ممکن نشد.",
   operationInProgress: "در حال انجام...",

@@ -209,7 +209,12 @@ export function SubscriptionContent() {
                 {profileMessages.subscriptionHistoryEmpty}
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card">
+              <div
+                className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card focus-visible:outline-2 focus-visible:outline-offset-2"
+                role="region"
+                aria-label={profileMessages.subscriptionHistoryTableLabel}
+                tabIndex={0}
+              >
                 <table className="w-full min-w-[36rem] border-collapse text-sm">
                   <caption className="sr-only">
                     {profileMessages.subscriptionHistoryTitle}

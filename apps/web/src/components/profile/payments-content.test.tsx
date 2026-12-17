@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { statusBadgeClasses } from "@/components/ui/status-badge";
 import type {
@@ -58,6 +58,17 @@ beforeEach(() => {
 });
 
 describe("PaymentsContent status badges", () => {
+  it("exposes the payments table as a named keyboard-scrollable region", async () => {
+    render(<PaymentsContent />);
+
+    const region = await screen.findByRole("region", {
+      name: profileMessages.paymentsTableLabel,
+    });
+
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
   it.each([
     ["PENDING", profileMessages.paymentStatusPending, "warning"],
     ["REFUNDED", profileMessages.paymentStatusRefunded, "info"],

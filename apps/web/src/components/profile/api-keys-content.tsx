@@ -340,7 +340,10 @@ export function ApiKeysContent() {
             <div className="mt-3 flex flex-col gap-3 rounded-xl border border-warning-300 bg-white/80 p-3 sm:flex-row sm:items-center">
               <code
                 dir="ltr"
-                className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-mint-200"
+                role="region"
+                aria-label={profileMessages.apiKeyCreatedCodeLabel}
+                tabIndex={0}
+                className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-mint-200 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {createdKey.key}
               </code>
@@ -423,7 +426,12 @@ export function ApiKeysContent() {
         ) : null}
 
         {!isLoading && !loadError && apiKeys.length > 0 ? (
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-line">
+          <div
+            className="mt-4 overflow-x-auto rounded-2xl border border-line focus-visible:outline-2 focus-visible:outline-offset-2"
+            role="region"
+            aria-label={profileMessages.apiKeysTableLabel}
+            tabIndex={0}
+          >
             <table className="w-full min-w-[42rem] border-collapse text-sm">
               <caption className="sr-only">{profileMessages.apiKeysTitle}</caption>
               <thead>

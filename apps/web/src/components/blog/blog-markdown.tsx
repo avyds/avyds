@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { blogMessages } from "@/lib/blog-messages";
 import { remarkBlogHeadingIds } from "@/lib/blog-remark-heading-ids";
 
 interface BlogMarkdownProps {
@@ -68,7 +69,10 @@ function Pre(props: ComponentPropsWithoutRef<"pre">) {
     <pre
       {...props}
       dir="ltr"
-      className="overflow-x-auto rounded-xl border border-line bg-ink p-4 text-start text-body leading-7 text-paper [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit"
+      role="region"
+      aria-label={blogMessages.blogCodeBlockLabel}
+      tabIndex={0}
+      className="overflow-x-auto rounded-xl border border-line bg-ink p-4 text-start text-body leading-7 text-paper focus-visible:outline-2 focus-visible:outline-offset-2 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit"
     />
   );
 }
@@ -84,7 +88,12 @@ function Code(props: ComponentPropsWithoutRef<"code">) {
 
 function Table(props: ComponentPropsWithoutRef<"table">) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
+    <div
+      className="overflow-x-auto rounded-xl border border-line focus-visible:outline-2 focus-visible:outline-offset-2"
+      role="region"
+      aria-label={blogMessages.blogTableLabel}
+      tabIndex={0}
+    >
       <table {...props} className="w-full text-sm" />
     </div>
   );

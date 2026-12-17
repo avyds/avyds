@@ -54,7 +54,12 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
   return (
     <>
     <div className="hidden overflow-hidden rounded-3xl border border-line bg-paper shadow-card sm:block">
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
+        role="region"
+        aria-label={messages.recentJobsTableLabel}
+        tabIndex={0}
+      >
         <table className="min-w-full">
           <caption className="sr-only">{messages.recentJobsCaption}</caption>
           <thead>

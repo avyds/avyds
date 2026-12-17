@@ -75,7 +75,12 @@ export function DataTable<T>({
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-paper shadow-card">
-      <div className="overflow-x-auto">
+      <div
+        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"
+        role="region"
+        aria-label={caption ?? adminMessages.tableLabel}
+        tabIndex={0}
+      >
         <table className={`min-w-full ${minWidthClassName}`}>
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead>

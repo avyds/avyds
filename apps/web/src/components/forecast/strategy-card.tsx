@@ -132,7 +132,12 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
               {messages.forecastStrategyNoOrders}
             </p>
           ) : (
-            <div className="mt-2 overflow-x-auto rounded-xl border border-line">
+            <div
+              className="mt-2 overflow-x-auto rounded-xl border border-line focus-visible:outline-2 focus-visible:outline-offset-2"
+              role="region"
+              aria-label={messages.forecastStrategyOrdersTableLabel}
+              tabIndex={0}
+            >
               <table className="min-w-full text-sm">
                 <thead className="bg-canvas/70 text-xs text-muted">
                   <tr>

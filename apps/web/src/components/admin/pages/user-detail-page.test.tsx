@@ -140,6 +140,12 @@ describe("AdminUserDetailPage tabs", () => {
     const tabs = await screen.findAllByRole("tab");
     expect(tabs).toHaveLength(7);
 
+    const tablist = screen.getByRole("tablist", {
+      name: adminMessages.userTabsLabel,
+    });
+
+    expect(tablist).toHaveAttribute("tabindex", "0");
+
     const profileTab = screen.getByRole("tab", {
       name: adminMessages.userTabProfile,
     });

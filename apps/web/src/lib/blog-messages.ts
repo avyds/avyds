@@ -15,4 +15,6 @@ export const blogMessages = {
   blogTocTitle: "فهرست این مطلب",
   blogLoading: "در حال بارگذاری مقالات...",
   rssTitle: "بلاگ سیگنالو",
+  blogCodeBlockLabel: "بلوک کد",
+  blogTableLabel: "جدول مطلب",
 } as const;
