@@ -5,12 +5,15 @@ import Link from "next/link";
 import { Loading } from "@/components/ui/loading";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { SubscriptionStatusBadge } from "@/components/profile/status-badges";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 import { getCurrentUser } from "@/lib/profile-api";
 import type { SubscriptionSummary } from "@/lib/contracts";
-import { profileMessages } from "@/lib/profile-messages";
+import {
+  getSubscriptionStatusLabel,
+  profileMessages,
+} from "@/lib/profile-messages";
 
 export function ProfilePlanSummary() {
   const [subscription, setSubscription] =
@@ -141,7 +144,10 @@ export function ProfilePlanSummary() {
             <p className="text-xl font-black tracking-tight text-ink">
               {subscription.planName || subscription.plan.name}
             </p>
-            <SubscriptionStatusBadge status={subscription.status} />
+            <StatusBadge
+              status={subscription.status}
+              label={getSubscriptionStatusLabel(subscription.status)}
+            />
           </div>
           <dl className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
             <div>

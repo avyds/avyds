@@ -60,6 +60,18 @@ export function formatDurationMs(value: number): string {
   return `${formatNumber(minutes)} ${messages.forecastMinutesAndSeconds} ${formatNumber(remainingSeconds)} ${messages.forecastSeconds}`;
 }
 
+export function getCurrencyLabel(currency: string): string {
+  if (currency === "IRT") {
+    return messages.plansCurrencyToman;
+  }
+
+  if (currency === "IRR") {
+    return messages.plansCurrencyRial;
+  }
+
+  return currency;
+}
+
 export function getPlanLabel(planId: string): string {
   if (planId === "free") {
     return messages.planFree;

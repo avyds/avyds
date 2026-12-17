@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loading } from "@/components/ui/loading";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
@@ -449,21 +450,14 @@ export function ApiKeysContent() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-caption font-bold ${
+                        <StatusBadge
+                          status={isRevoked ? "REVOKED" : "ACTIVE"}
+                          label={
                             isRevoked
-                              ? "bg-canvas text-muted"
-                              : "bg-mint-100 text-mint-900"
-                          }`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-current"
-                          />
-                          {isRevoked
-                            ? profileMessages.apiKeyRevoked
-                            : profileMessages.apiKeyActive}
-                        </span>
+                              ? profileMessages.apiKeyRevoked
+                              : profileMessages.apiKeyActive
+                          }
+                        />
                       </td>
                       <td className="px-4 py-3">
                         {isRevoked ? null : (

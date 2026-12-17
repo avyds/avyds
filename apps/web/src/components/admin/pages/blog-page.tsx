@@ -13,6 +13,7 @@ import { DataTable } from "@/components/admin/data-table";
 import { FilterBar, FilterField } from "@/components/admin/filter-bar";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Pagination } from "@/components/admin/pagination";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
 import {
@@ -37,33 +38,6 @@ const STATUS_OPTIONS: AdminBlogPostStatus[] = [
   "PUBLISHED",
   "ARCHIVED",
 ];
-
-function BlogStatusBadge({ status }: { status: AdminBlogPostStatus }) {
-  const toneClass =
-    status === "PUBLISHED"
-      ? "border-mint-200 bg-mint-100 text-mint-900"
-      : status === "ARCHIVED"
-        ? "border-warning-200 bg-warning-50 text-warning-900"
-        : "border-line bg-canvas text-ink-soft";
-  const dotClass =
-    status === "PUBLISHED"
-      ? "bg-mint-500"
-      : status === "ARCHIVED"
-        ? "bg-warning-500"
-        : "bg-muted";
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-caption font-semibold ${toneClass}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${dotClass}`}
-      />
-      {getBlogStatusLabel(status)}
-    </span>
-  );
-}
 
 function FormField({
   label,
@@ -681,7 +655,12 @@ export function AdminBlogPage() {
           {
             id: "status",
             header: adminMessages.blogColumnStatus,
-            render: (post) => <BlogStatusBadge status={post.status} />,
+            render: (post) => (
+              <StatusBadge
+                status={post.status}
+                label={getBlogStatusLabel(post.status)}
+              />
+            ),
           },
           {
             id: "author",

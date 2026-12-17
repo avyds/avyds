@@ -2,19 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  PaymentStatusBadge,
-  getCurrencyLabel,
-} from "@/components/profile/status-badges";
 import { Loading } from "@/components/ui/loading";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ApiError } from "@/lib/api-client";
 import type { PaymentSummary } from "@/lib/contracts";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import {
+  formatDateTime,
+  formatNumber,
+  getCurrencyLabel,
+} from "@/lib/format";
 import { messages } from "@/lib/messages";
 import { getPayment } from "@/lib/profile-api";
-import { profileMessages } from "@/lib/profile-messages";
+import {
+  getPaymentStatusLabel,
+  profileMessages,
+} from "@/lib/profile-messages";
 
 export function PaymentReceipt({ paymentId }: { paymentId: string }) {
   const [payment, setPayment] = useState<PaymentSummary | null>(null);
@@ -131,7 +135,10 @@ export function PaymentReceipt({ paymentId }: { paymentId: string }) {
                   {payment.planName || payment.plan.name}
                 </p>
               </div>
-              <PaymentStatusBadge status={payment.status} />
+              <StatusBadge
+                status={payment.status}
+                label={getPaymentStatusLabel(payment.status)}
+              />
             </div>
 
             <dl className="grid gap-x-8 gap-y-5 text-sm sm:grid-cols-2">

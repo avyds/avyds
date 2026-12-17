@@ -13,7 +13,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable } from "@/components/admin/data-table";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
-import { AdminStatusBadge } from "@/components/admin/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAdminCursorList } from "@/components/admin/use-admin-cursor";
 import { UsageMeter } from "@/components/dashboard/usage-meter";
 import { Alert } from "@/components/ui/alert";
@@ -42,7 +42,11 @@ import {
   adminMessages,
   getAuditActionLabel,
   getAuditTargetLabel,
+  getJobStatusLabel,
+  getPaymentStatusLabel,
   getRoleLabel,
+  getSubscriptionStatusLabel,
+  getUserStatusLabel,
 } from "@/lib/admin-messages";
 import type { UsageSummary, UserRole } from "@/lib/contracts";
 import { formatNumber } from "@/lib/format";
@@ -785,9 +789,9 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <AdminStatusBadge
+                <StatusBadge
                   status={getUserStatus(detail.user)}
-                  kind="user"
+                  label={getUserStatusLabel(getUserStatus(detail.user))}
                 />
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-caption font-semibold ${
@@ -1058,9 +1062,11 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       id: "status",
                       header: adminMessages.subscriptionsColumnStatus,
                       render: (subscription) => (
-                        <AdminStatusBadge
+                        <StatusBadge
                           status={subscription.status}
-                          kind="subscription"
+                          label={getSubscriptionStatusLabel(
+                            subscription.status,
+                          )}
                         />
                       ),
                     },
@@ -1266,9 +1272,9 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       id: "status",
                       header: adminMessages.paymentsColumnStatus,
                       render: (payment) => (
-                        <AdminStatusBadge
+                        <StatusBadge
                           status={payment.status}
-                          kind="payment"
+                          label={getPaymentStatusLabel(payment.status)}
                         />
                       ),
                     },
@@ -1386,7 +1392,10 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                       id: "status",
                       header: adminMessages.jobsColumnStatus,
                       render: (job) => (
-                        <AdminStatusBadge status={job.status} kind="job" />
+                        <StatusBadge
+                          status={job.status}
+                          label={getJobStatusLabel(job.status)}
+                        />
                       ),
                     },
                     {

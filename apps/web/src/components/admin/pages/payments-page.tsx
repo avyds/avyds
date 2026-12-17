@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Pagination } from "@/components/admin/pagination";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
-import { AdminStatusBadge } from "@/components/admin/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAdminCursorPage } from "@/components/admin/use-admin-cursor";
 import { Loading } from "@/components/ui/loading";
 import {
@@ -23,7 +23,7 @@ import type {
   AdminPlan,
 } from "@/lib/admin-contracts";
 import { formatDate, formatMoney } from "@/lib/admin-format";
-import { adminMessages } from "@/lib/admin-messages";
+import { adminMessages, getPaymentStatusLabel } from "@/lib/admin-messages";
 import type { PaymentStatus } from "@/lib/contracts";
 
 function DetailRow({
@@ -363,7 +363,10 @@ export function AdminPaymentsPage() {
             id: "status",
             header: adminMessages.paymentsColumnStatus,
             render: (payment) => (
-              <AdminStatusBadge status={payment.status} kind="payment" />
+              <StatusBadge
+                status={payment.status}
+                label={getPaymentStatusLabel(payment.status)}
+              />
             ),
           },
           {
@@ -485,9 +488,9 @@ export function AdminPaymentsPage() {
               )}
             </DetailRow>
             <DetailRow label={adminMessages.paymentDetailStatus}>
-              <AdminStatusBadge
+              <StatusBadge
                 status={paymentDetail.status}
-                kind="payment"
+                label={getPaymentStatusLabel(paymentDetail.status)}
               />
             </DetailRow>
             <DetailRow label={adminMessages.paymentDetailProvider}>

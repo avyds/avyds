@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Pagination } from "@/components/admin/pagination";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
-import { AdminStatusBadge } from "@/components/admin/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAdminCursorPage } from "@/components/admin/use-admin-cursor";
 import { Loading } from "@/components/ui/loading";
 import {
@@ -22,7 +22,7 @@ import type {
   AdminJobListFilters,
 } from "@/lib/admin-contracts";
 import { formatDate } from "@/lib/admin-format";
-import { adminMessages } from "@/lib/admin-messages";
+import { adminMessages, getJobStatusLabel } from "@/lib/admin-messages";
 import type {
   ForecastAnalysis,
   ForecastMethod,
@@ -314,7 +314,10 @@ export function AdminJobsPage() {
             id: "status",
             header: adminMessages.jobsColumnStatus,
             render: (job) => (
-              <AdminStatusBadge status={job.status} kind="job" />
+              <StatusBadge
+                status={job.status}
+                label={getJobStatusLabel(job.status)}
+              />
             ),
           },
           {
@@ -416,9 +419,9 @@ export function AdminJobsPage() {
               </span>
             </DetailRow>
             <DetailRow label={adminMessages.jobsColumnStatus}>
-              <AdminStatusBadge
+              <StatusBadge
                 status={jobDetail.status}
-                kind="job"
+                label={getJobStatusLabel(jobDetail.status)}
               />
             </DetailRow>
             <DetailRow label={adminMessages.jobsColumnSymbol}>

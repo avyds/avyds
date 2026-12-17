@@ -11,7 +11,7 @@ import { DataTable } from "@/components/admin/data-table";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
-import { AdminStatusBadge } from "@/components/admin/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Loading } from "@/components/ui/loading";
 import {
   adminApi,
@@ -576,9 +576,13 @@ export function AdminPlansPage() {
             id: "status",
             header: adminMessages.plansColumnStatus,
             render: (plan) => (
-              <AdminStatusBadge
+              <StatusBadge
                 status={plan.isActive ? "ACTIVE" : "DISABLED"}
-                kind="user"
+                label={
+                  plan.isActive
+                    ? adminMessages.plansActive
+                    : adminMessages.plansInactive
+                }
               />
             ),
           },
