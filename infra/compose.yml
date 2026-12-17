@@ -440,7 +440,7 @@ services:
     logging: *default-logging
 
   # Optional local SMTP inbox. Start it with:
-  #   docker compose --profile mail up -d mailpit
+  #   docker compose --profile mail up -d --wait mailpit
   # then set MAIL_MODE=smtp, SMTP_HOST=mailpit, SMTP_PORT=1025 in infra/.env.
   # The web UI is bound to loopback only; SMTP stays on the backend network.
   mailpit:
@@ -466,6 +466,15 @@ services:
     profiles: ["mail"]
     ports:
       - "127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025"
+    healthcheck:
+      # The image is Alpine-based and ships BusyBox wget (no curl). /readyz is
+      # Mailpit's HTTP readiness endpoint on the UI port; wget exits non-zero
+      # on a non-2xx response or when the port is not accepting yet (#65).
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8025/readyz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
     networks:
       - backend-net
     restart: unless-stopped
