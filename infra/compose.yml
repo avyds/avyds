@@ -154,29 +154,36 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    # #28: bounded memory with noeviction KEPT: at maxmemory, writes are
+    # rejected with an OOM error instead of silently evicting queued jobs.
+    # REDIS_MAXMEMORY is a sizing value interpolated into this command only
+    # (never injected as container env; #13 allowlists unaffected).
+    # #71: the password is expanded inside the container by the shell from
+    # REDIS_PASSWORD (already injected below for the auth checks) instead of
+    # being interpolated into the command by Compose. `docker inspect` /
+    # `docker ps --no-trunc` therefore show only the variable reference, and
+    # /proc/1/cmdline is further scrubbed by redis' own setproctitle.
+    # The shell execs the image entrypoint with `redis-server` as $1 so the
+    # entrypoint still chowns /data and drops privileges to the redis user
+    # (plain `exec redis-server` would skip that drop and run redis as root).
     command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --appendfsync
-      - everysec
-      # Bounded memory with noeviction KEPT (#28): at maxmemory, writes are
-      # rejected with an OOM error instead of silently evicting queued jobs.
-      # REDIS_MAXMEMORY is a sizing value interpolated into this command
-      # only — it is not a secret and is never injected into any container's
-      # environment (see the #13 note at the top of this file).
-      - --maxmemory
-      - ${REDIS_MAXMEMORY:-512mb}
-      - --maxmemory-policy
-      - noeviction
-      - --requirepass
-      - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      - sh
+      - -c
+      - >-
+        exec docker-entrypoint.sh redis-server
+        --appendonly yes
+        --appendfsync everysec
+        --maxmemory "${REDIS_MAXMEMORY:-512mb}"
+        --maxmemory-policy noeviction
+        --requirepass "$$REDIS_PASSWORD"
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      # #71: redis-cli reads REDISCLI_AUTH from the environment, so the
+      # password is never an argv element (not even transiently).
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 10

@@ -396,31 +396,31 @@ $COMPOSE up -d --wait
 صف‌ها Redis Streams هستند: `forecast:jobs` (API → worker) و `forecast:results` (worker → API). برای دستورهای زیر از داخل container استفاده کنید تا password روی host command line نیاید:
 
 ```bash
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:jobs'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO STREAM forecast:jobs'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO GROUPS forecast:jobs'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:jobs forecast-workers'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO CONSUMERS forecast:jobs forecast-workers'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XLEN forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XINFO STREAM forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XINFO GROUPS forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XPENDING forecast:jobs forecast-workers'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XINFO CONSUMERS forecast:jobs forecast-workers'
 ```
 
 برای stream نتیجه، نام group پیش‌فرض `forecast-api` است:
 
 ```bash
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:results'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO GROUPS forecast:results'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:results forecast-api'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XLEN forecast:results'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XINFO GROUPS forecast:results'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XPENDING forecast:results forecast-api'
 ```
 
 خواندن جزئیات pending:
 
 ```bash
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:jobs forecast-workers - + 10'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XPENDING forecast:jobs forecast-workers - + 10'
 ```
 
 `XAUTOCLAIM` یک عملیات **نوشتنی** است: ownership پیام pending را به consumer دیگری منتقل می‌کند و idle time را reset می‌کند. فقط وقتی واقعاً می‌خواهید پیام را بازیابی کنید:
 
 ```bash
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XAUTOCLAIM forecast:jobs forecast-workers ops-inspect 600000 0-0 COUNT 10'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XAUTOCLAIM forecast:jobs forecast-workers ops-inspect 600000 0-0 COUNT 10'
 ```
 
 هشدارها:
@@ -436,9 +436,9 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'r
 پیام‌های خراب یا نسخه‌ناشناخته در `forecast:dlq` نوشته می‌شوند. ابتدا اندازه و نمونه را ببینید:
 
 ```bash
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:dlq'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XINFO STREAM forecast:dlq'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XRANGE forecast:dlq - + COUNT 5'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XLEN forecast:dlq'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XINFO STREAM forecast:dlq'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XRANGE forecast:dlq - + COUNT 5'
 ```
 
 `XRANGE` می‌تواند payload خام job را نشان دهد؛ آن را در ticket/chat عمومی نچسبانید.
@@ -576,6 +576,8 @@ docker compose --env-file infra/.env -f infra/compose.yml logs --since=30m --no-
    ```
 
 3. داده‌ی AOF و streamها با تغییر password از بین نمی‌روند. rate-limit counters هم در Redis می‌مانند.
+
+> از #71 پسورد Redis در argv کانتینر نیست: `command` و `healthcheck` در `infra/compose.yml` مقدار `$REDIS_PASSWORD` را داخل کانتینر با shell باز می‌کنند (نه در زمان render توسط Compose)، و entrypoint تصویر با `redis-server` اجرا می‌شود تا افتادن به کاربر `redis` حفظ شود. پس `docker inspect`/`docker ps --no-trunc` فقط ارجاع متغیر را نشان می‌دهند. برای دستورهای دستی `redis-cli` هم به‌جای `-a "$REDIS_PASSWORD"` از `REDISCLI_AUTH="$REDIS_PASSWORD"` استفاده کنید تا پسورد در argv پروسه‌ی `redis-cli` قرار نگیرد (نمونه‌ها در همین راهنما به‌روز شده‌اند).
 
 ### TLS certificate
 
@@ -849,7 +851,7 @@ for svc in postgres redis api web worker nginx; do
   docker inspect "signalo-$svc-1" --format '{{.Name}} mem={{.HostConfig.Memory}} nano_cpus={{.HostConfig.NanoCpus}} pids={{.HostConfig.PidsLimit}} capdrop={{json .HostConfig.CapDrop}} capadd={{json .HostConfig.CapAdd}}'
 done
 # سقف حافظه‌ی Redis باید عددی > 0 باشد (پیش‌فرض 512mb = 536870912)
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" INFO memory' | grep -E '^maxmemory:|^maxmemory_policy:'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli INFO memory' | grep -E '^maxmemory:|^maxmemory_policy:'
 docker inspect signalo-worker-1 --format 'read_only={{.HostConfig.ReadonlyRootfs}} tmpfs={{json .HostConfig.Tmpfs}} security={{json .HostConfig.SecurityOpt}}'
 
 # headerهای بیرونی و CORS بسته
@@ -1068,7 +1070,7 @@ make admin-revoke EMAIL=admin@example.com
 چک سریع سقف و مصرف:
 
 ```bash
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" INFO memory' | grep -E 'used_memory_human|maxmemory'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli INFO memory' | grep -E 'used_memory_human|maxmemory'
 ```
 
 ### overlayها و tuning
@@ -1289,9 +1291,9 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c
 ### بررسی وضعیت
 
 ```bash
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:jobs'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XPENDING forecast:jobs forecast-workers'
-docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'redis-cli --no-auth-warning -a "$REDIS_PASSWORD" XLEN forecast:dlq'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XLEN forecast:jobs'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XPENDING forecast:jobs forecast-workers'
+docker compose --env-file infra/.env -f infra/compose.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli XLEN forecast:dlq'
 ```
 
 - `XLEN forecast:jobs` باید حدود تعداد entryهای پردازش‌نشده/pending بماند، نه تعداد کل jobهای تاریخی.
