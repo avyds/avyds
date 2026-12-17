@@ -11,6 +11,7 @@ import { API_KEY_PATTERN } from '../src/modules/api-keys/api-keys.types';
 import { hashAuthToken } from '../src/modules/auth/services/auth-token.service';
 import { MailService } from '../src/modules/mail/mail.service';
 import type { MailMessage } from '../src/modules/mail/mail.types';
+import { waitForMail } from './mail-outbox';
 
 const TEST_EMAIL_PREFIX = 't60-';
 const PASSWORD = 'CorrectHorse123!';
@@ -79,20 +80,23 @@ describe('API keys (e2e, real Postgres)', () => {
     }),
   };
 
-  function findMailToken(to: string, pathFragment: string): string {
-    for (let index = sent.length - 1; index >= 0; index -= 1) {
-      const message = sent[index];
+  async function findMailToken(
+    to: string,
+    pathFragment: string,
+  ): Promise<string> {
+    const message = await waitForMail(
+      sent,
+      (candidate) =>
+        candidate.to === to && candidate.text.includes(pathFragment),
+      { description: `mail to ${to} containing ${pathFragment}` },
+    );
+    const match = /token=([A-Za-z0-9_-]+)/.exec(message.text);
 
-      if (message?.to === to && message.text.includes(pathFragment)) {
-        const match = /token=([A-Za-z0-9_-]+)/.exec(message.text);
-
-        if (match?.[1]) {
-          return match[1];
-        }
-      }
+    if (match?.[1]) {
+      return match[1];
     }
 
-    throw new Error(`mail to ${to} containing ${pathFragment} was not sent`);
+    throw new Error(`mail to ${to} does not contain a token`);
   }
 
   const emailA = uniqueEmail('a');
@@ -540,7 +544,7 @@ describe('API keys (e2e, real Postgres)', () => {
 
     expect(forgot.status).toBe(202);
 
-    const token = findMailToken(userB.email, 'reset-password');
+    const token = await findMailToken(userB.email, 'reset-password');
 
     // A concurrent forgot request can leave a second live reset row; the
     // reset transaction must burn it too.

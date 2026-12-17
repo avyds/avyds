@@ -18,6 +18,7 @@ import { hashAuthToken } from '../src/modules/auth/services/auth-token.service';
 import { hashRefreshToken } from '../src/modules/auth/utils/refresh-token';
 import { MailService } from '../src/modules/mail/mail.service';
 import type { MailMessage } from '../src/modules/mail/mail.types';
+import { waitForMail } from './mail-outbox';
 
 const TEST_EMAIL_PREFIX = 'profile-e2e-';
 const PASSWORD = 'CorrectHorse123!';
@@ -150,24 +151,22 @@ describe('Profile and account security (e2e, real Postgres)', () => {
   const rawEmailTokens: string[] = [];
   const rawRefreshTokens: string[] = [];
 
-  function findMailTo(to: string, pathFragment: string): MailMessage {
-    for (let index = sent.length - 1; index >= 0; index -= 1) {
-      const message = sent[index];
-
-      if (
-        message !== undefined &&
-        message.to === to &&
-        message.text.includes(pathFragment)
-      ) {
-        return message;
-      }
-    }
-
-    throw new Error(`mail to ${to} containing ${pathFragment} was not sent`);
+  async function findMailTo(
+    to: string,
+    pathFragment: string,
+  ): Promise<MailMessage> {
+    return waitForMail(
+      sent,
+      (message) => message.to === to && message.text.includes(pathFragment),
+      { description: `mail to ${to} containing ${pathFragment}` },
+    );
   }
 
-  function findMailToken(to: string, pathFragment: string): string {
-    const token = extractToken(findMailTo(to, pathFragment));
+  async function findMailToken(
+    to: string,
+    pathFragment: string,
+  ): Promise<string> {
+    const token = extractToken(await findMailTo(to, pathFragment));
     rawEmailTokens.push(token);
     return token;
   }
@@ -277,7 +276,7 @@ describe('Profile and account security (e2e, real Postgres)', () => {
   describe('registration, free subscription, and email verification', () => {
     it('creates a free subscription and queues a verification email without storing raw tokens', async () => {
       const user = await registerUser('register');
-      const verifyMail = findMailTo(user.email, 'verify-email');
+      const verifyMail = await findMailTo(user.email, 'verify-email');
       const token = extractToken(verifyMail);
       rawEmailTokens.push(token);
 
@@ -349,7 +348,7 @@ describe('Profile and account security (e2e, real Postgres)', () => {
 
     it('consumes a verification token once and marks emailVerifiedAt', async () => {
       const user = await registerUser('verify');
-      const token = findMailToken(user.email, 'verify-email');
+      const token = await findMailToken(user.email, 'verify-email');
 
       const first = await request(app.getHttpServer())
         .post('/api/auth/email/verify')
@@ -393,7 +392,7 @@ describe('Profile and account security (e2e, real Postgres)', () => {
 
     it('resend invalidates the previous verification token', async () => {
       const user = await registerUser('resend');
-      const firstToken = findMailToken(user.email, 'verify-email');
+      const firstToken = await findMailToken(user.email, 'verify-email');
 
       const beforeResend = sent.filter(
         (message) =>
@@ -409,7 +408,7 @@ describe('Profile and account security (e2e, real Postgres)', () => {
       expect(resend.status).toBe(202);
       expect(resend.body).toEqual({ status: 'accepted' });
 
-      const secondToken = findMailToken(user.email, 'verify-email');
+      const secondToken = await findMailToken(user.email, 'verify-email');
       expect(secondToken).not.toBe(firstToken);
 
       const afterResend = sent.filter(
@@ -637,7 +636,7 @@ describe('Profile and account security (e2e, real Postgres)', () => {
 
       responseBodies.push(emailChangeRequest.body);
       expect(emailChangeRequest.status).toBe(202);
-      const pendingEmailToken = findMailToken(
+      const pendingEmailToken = await findMailToken(
         pendingEmail,
         'confirm-email-change',
       );
@@ -665,9 +664,11 @@ describe('Profile and account security (e2e, real Postgres)', () => {
 
       expect(forgot.status).toBe(202);
       expect(forgot.body).toEqual({ status: 'accepted' });
-      expect(sent.length).toBe(before + 1);
 
-      const token = findMailToken(user.email, 'reset-password');
+      // Delivery is detached from the response (issue #70): wait for the
+      // reset mail before counting it.
+      const token = await findMailToken(user.email, 'reset-password');
+      expect(sent.length).toBe(before + 1);
 
       const stored = await prisma.authToken.findUnique({
         where: { tokenHash: hashAuthToken(token) },
@@ -1033,7 +1034,7 @@ describe('Profile and account security (e2e, real Postgres)', () => {
       expect(requestChange.status).toBe(202);
       expect(requestChange.body).toEqual({ status: 'accepted' });
 
-      const token = findMailToken(newEmail, 'confirm-email-change');
+      const token = await findMailToken(newEmail, 'confirm-email-change');
 
       const unchanged = await prisma.user.findUniqueOrThrow({
         where: { id: user.id },
@@ -1558,7 +1559,7 @@ describe('Profile and account security (e2e, real Postgres)', () => {
 
     it('disables the account, revokes sessions, and blocks login with 403 ACCOUNT_DISABLED', async () => {
       const user = await registerUser('deletion');
-      const verificationToken = findMailToken(user.email, 'verify-email');
+      const verificationToken = await findMailToken(user.email, 'verify-email');
 
       const response = await request(app.getHttpServer())
         .post('/api/me/deletion-request')

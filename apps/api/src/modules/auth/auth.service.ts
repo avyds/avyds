@@ -179,6 +179,10 @@ export class AuthService {
     const user = await this.usersService.findAuthByEmail(email);
 
     if (!user) {
+      // Pay the same Argon2id cost as the wrong-password path below:
+      // skipping it made unknown emails answer in ~1ms instead of ~30ms,
+      // which leaks whether an address is registered (issue #70).
+      await this.passwordHasher.verifyDummy(dto.password);
       throw invalidCredentials();
     }
 
@@ -422,27 +426,22 @@ export class AuthService {
     const email = emailInput.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
 
-    // Never reveal whether the account exists.
+    // Never reveal whether the account exists. Token issuance and mail
+    // delivery are fire-and-forget for the same reason: they only run for a
+    // known address, so awaiting them would make the 202 measurably slower
+    // and turn the endpoint into an enumeration oracle (issue #70).
     if (!user || user.disabledAt !== null) {
       return;
     }
 
-    try {
-      const token = await this.authTokenService.issue(
-        user.id,
-        AuthTokenPurpose.PASSWORD_RESET,
-      );
-      await this.mailService.send(
-        passwordResetEmail(this.webPublicUrl, user.email, token),
-      );
-    } catch (error) {
+    void this.deliverPasswordResetEmail(user).catch((error: unknown) => {
       // The endpoint still returns 202 to prevent enumeration.
       this.logger.warn(
         `password_reset_mail_failed userId=${user.id} errorName=${
           error instanceof Error ? error.name : 'UnknownError'
         }`,
       );
-    }
+    });
   }
 
   async resetPassword(rawToken: string, newPassword: string): Promise<void> {
@@ -774,6 +773,24 @@ export class AuthService {
 
   canDeliverEmail(): boolean {
     return this.mailService.configured;
+  }
+
+  /**
+   * Issues the reset token and sends the mail. Runs detached from the
+   * request (see requestPasswordReset): failures are logged by the caller.
+   */
+  private async deliverPasswordResetEmail(user: {
+    id: string;
+    email: string;
+  }): Promise<void> {
+    const token = await this.authTokenService.issue(
+      user.id,
+      AuthTokenPurpose.PASSWORD_RESET,
+    );
+
+    await this.mailService.send(
+      passwordResetEmail(this.webPublicUrl, user.email, token),
+    );
   }
 
   /**

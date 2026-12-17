@@ -690,6 +690,7 @@ function makeCredentialHarness(options: CredentialHarnessOptions = {}) {
         .fn()
         .mockResolvedValueOnce(true) // current password matches
         .mockResolvedValueOnce(false), // new password differs
+      verifyDummy: jest.fn(),
     },
     { signAsync: jest.fn() } as never,
     { configured: false, send } as never,
@@ -802,5 +803,172 @@ describe('AuthService credential-change revocation', () => {
     });
     expect(harness.apiKeyUpdateMany).not.toHaveBeenCalled();
     expect(harness.invalidateForUser).toHaveBeenCalledTimes(2);
+  });
+});
+
+const TIMING_CONFIG: Record<string, unknown> = {
+  REFRESH_TOKEN_TTL_DAYS: 30,
+  REFRESH_TOKEN_REUSE_GRACE_SECONDS: 10,
+  WEB_PUBLIC_URL: 'https://example.test',
+  REQUIRE_VERIFIED_EMAIL: false,
+};
+
+const TIMING_USER = {
+  id: 'user-1',
+  email: 'user@example.com',
+  displayName: null,
+  role: 'USER',
+  emailVerifiedAt: null,
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  passwordHash: 'stored-hash',
+  disabledAt: null,
+  deletionRequestedAt: null,
+};
+
+function flushAsyncWork(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+function makeLoginService(user: typeof TIMING_USER | null) {
+  const verify = jest.fn().mockResolvedValue(false);
+  const verifyDummy = jest.fn().mockResolvedValue(undefined);
+
+  const service = new AuthService(
+    {
+      user: { update: jest.fn().mockResolvedValue({}) },
+      refreshToken: { create: jest.fn().mockResolvedValue({}) },
+    } as never,
+    {
+      findAuthByEmail: jest.fn().mockResolvedValue(user),
+      toPublicUser: (record: unknown) => record,
+    } as never,
+    {} as never,
+    { verify, verifyDummy } as never,
+    { signAsync: jest.fn().mockResolvedValue('access-token') } as never,
+    { configured: false } as never,
+    {} as never,
+    { getOrThrow: (key: string) => TIMING_CONFIG[key] } as never,
+  );
+
+  return { service, verify, verifyDummy };
+}
+
+describe('AuthService login timing', () => {
+  it('verifies a dummy hash when the email is unknown', async () => {
+    const { service, verifyDummy } = makeLoginService(null);
+
+    const error = (await service
+      .login({ email: 'missing@example.com', password: 'secret-password' })
+      .catch((caught: unknown) => caught)) as UnauthorizedException;
+
+    expect(error).toBeInstanceOf(UnauthorizedException);
+    expect(error.getResponse()).toEqual({
+      code: 'UNAUTHORIZED',
+      message: 'invalid email or password',
+    });
+    expect(verifyDummy).toHaveBeenCalledWith('secret-password');
+  });
+
+  it('returns the same 401 body for a wrong password on a known email', async () => {
+    const { service, verify, verifyDummy } = makeLoginService(TIMING_USER);
+
+    const error = (await service
+      .login({ email: 'user@example.com', password: 'wrong-password' })
+      .catch((caught: unknown) => caught)) as UnauthorizedException;
+
+    expect(error).toBeInstanceOf(UnauthorizedException);
+    expect(error.getResponse()).toEqual({
+      code: 'UNAUTHORIZED',
+      message: 'invalid email or password',
+    });
+    expect(verify).toHaveBeenCalledWith('stored-hash', 'wrong-password');
+    expect(verifyDummy).not.toHaveBeenCalled();
+  });
+});
+
+function makeForgotPasswordService(options: {
+  user: { id: string; email: string; disabledAt: Date | null } | null;
+  send: jest.Mock;
+  issue?: jest.Mock;
+}) {
+  const issue = options.issue ?? jest.fn().mockResolvedValue('reset-token');
+  const findUnique = jest.fn().mockResolvedValue(options.user);
+
+  const service = new AuthService(
+    { user: { findUnique }, refreshToken: { create: jest.fn() } } as never,
+    {} as never,
+    {} as never,
+    { verify: jest.fn(), verifyDummy: jest.fn() } as never,
+    {} as never,
+    { configured: true, send: options.send } as never,
+    { issue } as never,
+    { getOrThrow: (key: string) => TIMING_CONFIG[key] } as never,
+  );
+
+  return { service, issue, findUnique };
+}
+
+describe('AuthService password reset request timing', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('does not wait for token issuance or mail delivery', async () => {
+    // Never resolves: awaiting it would hang the request path.
+    const pendingMail = new Promise<void>(() => undefined);
+    const send = jest.fn().mockReturnValue(pendingMail);
+    const { service, issue } = makeForgotPasswordService({
+      user: { id: 'user-1', email: 'user@example.com', disabledAt: null },
+      send,
+    });
+
+    await expect(
+      service.requestPasswordReset(' User@Example.com '),
+    ).resolves.toBeUndefined();
+
+    await flushAsyncWork();
+
+    expect(issue).toHaveBeenCalledWith(
+      'user-1',
+      AuthTokenPurpose.PASSWORD_RESET,
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs a warning when the detached mail fails', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const send = jest.fn().mockRejectedValue(new Error('smtp down'));
+    const { service } = makeForgotPasswordService({
+      user: { id: 'user-1', email: 'user@example.com', disabledAt: null },
+      send,
+    });
+
+    await service.requestPasswordReset('user@example.com');
+    await flushAsyncWork();
+
+    const messages = warn.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(messages).toContain('password_reset_mail_failed');
+    expect(messages).toContain('userId=user-1');
+    expect(messages).toContain('errorName=Error');
+  });
+
+  it('does nothing for an unknown or disabled account', async () => {
+    const users = [
+      null,
+      { id: 'user-1', email: 'user@example.com', disabledAt: new Date() },
+    ];
+
+    for (const user of users) {
+      const send = jest.fn();
+      const { service, issue } = makeForgotPasswordService({ user, send });
+
+      await service.requestPasswordReset('user@example.com');
+      await flushAsyncWork();
+
+      expect(issue).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+    }
   });
 });
