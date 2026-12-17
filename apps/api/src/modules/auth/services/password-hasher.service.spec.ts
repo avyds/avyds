@@ -23,4 +23,8 @@ describe('PasswordHasher', () => {
       false,
     );
   });
+
+  it('consumes the dummy verify used for unknown accounts', async () => {
+    await expect(hasher.verifyDummy('anything')).resolves.toBeUndefined();
+  });
 });
