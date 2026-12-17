@@ -16,8 +16,7 @@
       "universe": {"source": "fixed", "limit": 150},
       "target_signals": 10,
       "analysis_candles": 500,
-      "chart_candles": 70,
-      "output_dir": "runs"
+      "chart_candles": 70
     },
     {
       "name": "major_pairs_watchlist",
@@ -30,8 +29,7 @@
       ],
       "target_signals": 0,
       "analysis_candles": 300,
-      "chart_candles": 70,
-      "output_dir": "runs"
+      "chart_candles": 70
     }
   ]
 }
