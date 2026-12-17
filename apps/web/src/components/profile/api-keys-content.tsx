@@ -46,10 +46,14 @@ export function ApiKeysContent() {
   const [revokeTarget, setRevokeTarget] = useState<ApiKeyRecord | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const retrying = useRef(false);
   const creating = useRef(false);
   const revoking = useRef(false);
+  const loadingMore = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
   const statusRef = useRef<HTMLParagraphElement | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -57,13 +61,15 @@ export function ApiKeysContent() {
 
   const load = useCallback(async (signal: AbortSignal) => {
     try {
-      const response = await listApiKeys({ signal });
+      const response = await listApiKeys({}, { signal });
 
       if (signal.aborted) {
         return;
       }
 
       setApiKeys(response.apiKeys);
+      setNextCursor(response.nextCursor);
+      setLoadMoreError(null);
       setLoadError(null);
     } catch (error) {
       if (signal.aborted) {
@@ -129,6 +135,30 @@ export function ApiKeysContent() {
       if (!controller.signal.aborted) {
         setIsRetrying(false);
       }
+    }
+  }
+
+  async function handleLoadMore() {
+    if (!nextCursor || loadingMore.current) {
+      return;
+    }
+
+    loadingMore.current = true;
+    setIsLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const response = await listApiKeys({ cursor: nextCursor });
+
+      setApiKeys((current) => [...current, ...response.apiKeys]);
+      setNextCursor(response.nextCursor);
+    } catch (error) {
+      setLoadMoreError(
+        getRequestErrorMessage(error, profileMessages.apiKeysLoadError),
+      );
+    } finally {
+      loadingMore.current = false;
+      setIsLoadingMore(false);
     }
   }
 
@@ -479,6 +509,25 @@ export function ApiKeysContent() {
                 })}
               </tbody>
             </table>
+          </div>
+        ) : null}
+
+        {nextCursor ? (
+          <div className="mt-4 flex flex-col items-start gap-2">
+            {loadMoreError ? <Alert>{loadMoreError}</Alert> : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                void handleLoadMore();
+              }}
+              disabled={isLoadingMore}
+              aria-busy={isLoadingMore}
+            >
+              {isLoadingMore
+                ? profileMessages.apiKeysLoadingMore
+                : profileMessages.apiKeysLoadMore}
+            </Button>
           </div>
         ) : null}
 

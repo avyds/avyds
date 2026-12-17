@@ -346,6 +346,7 @@ export interface AdminSessionsResponse {
 
 export interface AdminApiKeysResponse {
   apiKeys: AdminApiKey[];
+  nextCursor: string | null;
 }
 
 export interface AdminPaymentResponse {

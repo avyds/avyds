@@ -1,12 +1,21 @@
 import { createHash } from 'node:crypto';
 import {
+  BadRequestException,
+  ConflictException,
   InternalServerErrorException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  decodeKeysetCursor,
+  encodeKeysetCursor,
+} from '../../common/pagination/keyset-pagination';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { ApiKeysService } from './api-keys.service';
+import { ListApiKeysQueryDto } from './dto/list-api-keys-query.dto';
 import {
+  API_KEY_MAX_PER_USER,
   API_KEY_PATTERN,
   type ApiKeyRecord,
   type CreatedApiKey,
@@ -32,12 +41,15 @@ interface CreateArgs {
 interface PrismaMock {
   apiKey: {
     create: jest.Mock;
+    count: jest.Mock;
     findMany: jest.Mock;
     findFirst: jest.Mock;
     findUnique: jest.Mock;
     update: jest.Mock;
     updateMany: jest.Mock;
   };
+  $queryRaw: jest.Mock;
+  $transaction: jest.Mock;
 }
 
 function sha256(value: string): string {
@@ -45,20 +57,35 @@ function sha256(value: string): string {
 }
 
 function createPrismaMock(): PrismaMock {
-  return {
+  const prisma: PrismaMock = {
     apiKey: {
       create: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
       findMany: jest.fn(),
       findFirst: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    $queryRaw: jest.fn().mockResolvedValue([{ id: USER_ID }]),
+    $transaction: jest.fn(),
   };
+
+  prisma.$transaction.mockImplementation(
+    (callback: (tx: PrismaMock) => Promise<unknown>) => callback(prisma),
+  );
+
+  return prisma;
 }
 
 function createService(prisma: PrismaMock): ApiKeysService {
   return new ApiKeysService(prisma as unknown as PrismaService);
+}
+
+function listQuery(
+  overrides: Partial<ListApiKeysQueryDto> = {},
+): ListApiKeysQueryDto {
+  return { limit: 50, ...overrides };
 }
 
 function uniqueConstraintError(): Prisma.PrismaClientKnownRequestError {
@@ -205,6 +232,85 @@ describe('ApiKeysService', () => {
       'database unavailable',
     );
     expect(prisma.apiKey.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects the create that would exceed the per-user ceiling', async () => {
+    const prisma = createPrismaMock();
+    prisma.apiKey.count.mockResolvedValue(API_KEY_MAX_PER_USER);
+    const service = createService(prisma);
+
+    let caught: unknown;
+
+    try {
+      await service.create(USER_ID, 'cli');
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ConflictException);
+    expect((caught as ConflictException).getResponse()).toMatchObject({
+      code: 'API_KEY_LIMIT_REACHED',
+      details: { limit: API_KEY_MAX_PER_USER },
+    });
+    expect(prisma.apiKey.create).not.toHaveBeenCalled();
+  });
+
+  it('allows the last slot below the ceiling', async () => {
+    const prisma = createPrismaMock();
+    prisma.apiKey.count.mockResolvedValue(API_KEY_MAX_PER_USER - 1);
+    mockCreateFromArgs(prisma);
+    const service = createService(prisma);
+
+    await expect(service.create(USER_ID, 'cli')).resolves.toEqual(
+      expect.objectContaining({ key: expect.stringMatching(API_KEY_PATTERN) }),
+    );
+    expect(prisma.apiKey.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts every key row including revoked ones', async () => {
+    const prisma = createPrismaMock();
+    mockCreateFromArgs(prisma);
+    const service = createService(prisma);
+
+    await service.create(USER_ID, 'cli');
+
+    expect(prisma.apiKey.count).toHaveBeenCalledWith({
+      where: { userId: USER_ID },
+    });
+  });
+
+  it('locks the user row before counting so concurrent creates serialize', async () => {
+    const prisma = createPrismaMock();
+    mockCreateFromArgs(prisma);
+    const service = createService(prisma);
+
+    await service.create(USER_ID, 'cli');
+
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    const [strings, ...values] = prisma.$queryRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      ...unknown[],
+    ];
+    expect(strings.join('')).toContain('FOR UPDATE');
+    expect(values).toEqual([USER_ID]);
+
+    const lockOrder = prisma.$queryRaw.mock.invocationCallOrder[0];
+    const countOrder = prisma.apiKey.count.mock.invocationCallOrder[0];
+    expect(lockOrder).toBeDefined();
+    expect(countOrder).toBeDefined();
+    expect(lockOrder).toBeLessThan(countOrder);
+  });
+
+  it('rejects when the locked user no longer exists', async () => {
+    const prisma = createPrismaMock();
+    prisma.$queryRaw.mockResolvedValue([]);
+    const service = createService(prisma);
+
+    await expect(service.create(USER_ID, 'cli')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(prisma.apiKey.count).not.toHaveBeenCalled();
+    expect(prisma.apiKey.create).not.toHaveBeenCalled();
   });
 
   it('authenticates a valid key and updates lastUsedAt', async () => {
@@ -368,15 +474,15 @@ describe('ApiKeysService', () => {
     });
   });
 
-  it('lists only safe fields for the owner, newest first', async () => {
+  it('lists only safe fields for the owner, newest first, with a bounded default page', async () => {
     const prisma = createPrismaMock();
     const record = makeRecord();
     prisma.apiKey.findMany.mockResolvedValue([record]);
     const service = createService(prisma);
 
-    const result = await service.list(USER_ID);
+    const result = await service.list(USER_ID, listQuery());
 
-    expect(result).toEqual([record]);
+    expect(result).toEqual({ apiKeys: [record], nextCursor: null });
     expect(prisma.apiKey.findMany).toHaveBeenCalledWith({
       where: { userId: USER_ID },
       select: {
@@ -387,7 +493,8 @@ describe('ApiKeysService', () => {
         revokedAt: true,
         createdAt: true,
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 51,
     });
 
     const select = prisma.apiKey.findMany.mock.calls[0]?.[0].select as Record<
@@ -397,6 +504,67 @@ describe('ApiKeysService', () => {
     expect(select).not.toHaveProperty('secretHash');
     expect(JSON.stringify(result)).not.toContain('secretHash');
     expect(JSON.stringify(result)).not.toContain('sgk_');
+  });
+
+  it('caps the page at the requested limit and returns a cursor when history is longer', async () => {
+    const prisma = createPrismaMock();
+    const rows = Array.from({ length: 51 }, (_, index) =>
+      makeRecord({
+        id: `key-${String(index).padStart(2, '0')}`,
+        createdAt: new Date(CREATED_AT.getTime() - index * 1000),
+      }),
+    );
+    prisma.apiKey.findMany.mockResolvedValue(rows);
+    const service = createService(prisma);
+
+    const result = await service.list(USER_ID, listQuery({ limit: 50 }));
+
+    expect(result.apiKeys).toHaveLength(50);
+    expect(result.nextCursor).not.toBeNull();
+    expect(decodeKeysetCursor(result.nextCursor ?? undefined)).toEqual({
+      createdAt: rows[49].createdAt,
+      id: rows[49].id,
+    });
+  });
+
+  it('continues after the cursor using the (createdAt, id) keyset', async () => {
+    const prisma = createPrismaMock();
+    prisma.apiKey.findMany.mockResolvedValue([]);
+    const service = createService(prisma);
+    const cursor = encodeKeysetCursor({ createdAt: CREATED_AT, id: 'key-9' });
+
+    const result = await service.list(USER_ID, listQuery({ limit: 2, cursor }));
+
+    expect(result).toEqual({ apiKeys: [], nextCursor: null });
+    expect(prisma.apiKey.findMany).toHaveBeenCalledWith({
+      where: {
+        userId: USER_ID,
+        OR: [
+          { createdAt: { lt: CREATED_AT } },
+          { createdAt: CREATED_AT, id: { lt: 'key-9' } },
+        ],
+      },
+      select: {
+        id: true,
+        name: true,
+        prefix: true,
+        lastUsedAt: true,
+        revokedAt: true,
+        createdAt: true,
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 3,
+    });
+  });
+
+  it('rejects a malformed cursor without querying', async () => {
+    const prisma = createPrismaMock();
+    const service = createService(prisma);
+
+    await expect(
+      service.list(USER_ID, listQuery({ cursor: 'not-a-cursor' })),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.apiKey.findMany).not.toHaveBeenCalled();
   });
 
   it('revokes an active key owned by the user', async () => {

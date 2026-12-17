@@ -70,6 +70,10 @@ curl -k -X POST https://localhost/api/api-keys \
 
 پاسخ `key` را فقط یک بار برمی‌گرداند. بعد از آن فقط `prefix`، `lastUsedAt`، `revokedAt` و `createdAt` در list دیده می‌شود؛ secret و hash هرگز برنمی‌گردند. کلید را در محیط امن نگه دارید و در docs/issue/log قرار ندهید.
 
+- سقف هر کاربر **۱۰۰ کلید API** است و کلیدهای revoked هم شمرده می‌شوند؛ سقف روی تاریخچه و ساخت اعتبارنامه است، نه فقط کلیدهای فعال. درخواست بعد از سقف با `409` و کد `API_KEY_LIMIT_REACHED` (همراه `details.limit`) رد می‌شود. شمارش و درج در یک تراکنش و پشت قفل ردیف کاربر انجام می‌شود تا دو درخواست هم‌زمان از سقف عبور نکنند.
+- `GET /api/api-keys?limit=&cursor=`: ‏`limit` پیش‌فرض ۵۰ و حداکثر ۲۰۰ است؛ پاسخ `{apiKeys,nextCursor}` است و برای صفحه‌ی بعد همان `nextCursor` را در `cursor` بفرستید. فهرست هم کلیدهای فعال و هم revoked را برمی‌گرداند.
+- `POST /api/api-keys` یک throttle سخت‌گیرانه‌تر از پیش‌فرض global دارد: ۱۰ درخواست در دقیقه به ازای هر کاربر (pre-auth/global پیش‌فرض ۱۲۰ در دقیقه است).
+
 - `POST /api/auth/password/reset` همه‌ی refresh sessionها و همه‌ی API keyهای فعال را در همان تراکنش باطل می‌کند؛ `POST /api/auth/password/change`، `POST /api/auth/email/change/confirm` و `POST /api/auth/logout-all` نشست‌ها و لینک‌های اعتبارنامه‌ی در انتظار را باطل می‌کنند اما کلیدهای API را نه. جزئیات و دلیل هر ردیف در [`SAAS_PROFILE_FA.md`](SAAS_PROFILE_FA.md).
 
 ## ۴. ثبت‌نام، ورود و refresh
@@ -266,7 +270,7 @@ curl -k -H "Authorization: Bearer $ACCESS_TOKEN" \
 
 - `requestId` با header `X-Request-Id` هم برمی‌گردد و برای همبستگی log استفاده می‌شود.
 - `details` اختیاری است و برای خطاهای 4xx می‌تواند شامل `validation` یا جزئیات سهمیه باشد. برای 5xx هرگز stack، query یا جزئیات داخلی برنمی‌گردد.
-- کدهای رایج: `INVALID_REQUEST` (400/422)، `UNAUTHORIZED` (401)، `FORBIDDEN` (403)، `NOT_FOUND` (404)، `CONFLICT` (409)، `PLAN_LIMIT`/`PLAN_NOT_PAYABLE` (422)، `QUOTA_EXCEEDED`/`CONCURRENCY_LIMIT`/`RATE_LIMITED` (429)، `INTERNAL` (500)، `PAYMENT_PROVIDER_ERROR` (502) و `SERVICE_UNAVAILABLE` (503). `PAYMENT_PROVIDER_NOT_CONFIGURED` (501) وقتی `BILLING_MODE` درگاه را فعال نکرده باشد.
+- کدهای رایج: `INVALID_REQUEST` (400/422)، `UNAUTHORIZED` (401)، `FORBIDDEN` (403)، `NOT_FOUND` (404)، `CONFLICT`/`API_KEY_LIMIT_REACHED` (409)، `PLAN_LIMIT`/`PLAN_NOT_PAYABLE` (422)، `QUOTA_EXCEEDED`/`CONCURRENCY_LIMIT`/`RATE_LIMITED` (429)، `INTERNAL` (500)، `PAYMENT_PROVIDER_ERROR` (502) و `SERVICE_UNAVAILABLE` (503). `PAYMENT_PROVIDER_NOT_CONFIGURED` (501) وقتی `BILLING_MODE` درگاه را فعال نکرده باشد.
 - `/api/health/ready` در حالت ناسالم `503` با `{ "status": "not_ready", "checks": ... }` می‌دهد، نه envelope خطا.
 
 مثال خطای اعتبارسنجی:
@@ -327,7 +331,7 @@ curl -k -fsS https://localhost/api/docs | head
 - `GET /api/me` اکنون `displayName`، `role`، `emailVerifiedAt` را هم برمی‌گرداند. `PATCH /api/me` فقط `displayName` را عوض می‌کند و JWT-only است.
 - مسیرهای self-service امنیت حساب: `POST /api/auth/password/change|forgot|reset`، `POST /api/auth/email/verify|verify/resend|change|change/confirm`، `GET/DELETE /api/auth/sessions[/:id]` و `POST /api/auth/logout-all`. جزئیات در [`SAAS_PROFILE_FA.md`](SAAS_PROFILE_FA.md).
 - تاریخچه کاربر: `GET /api/subscriptions` و `GET /api/payments?limit=&cursor=` (پاسخ `{payments,nextCursor}`). `PaymentSummary` شامل `planName` و `subscriptionId` است.
-- همه‌ی مسیرهای `/api/admin/*` فقط Bearer JWT با نقش `ADMIN` را می‌پذیرند؛ `X-API-Key` با `403 FORBIDDEN` رد می‌شود. لیست‌ها `{items,nextCursor}` و `limit=1..100` دارند. فهرست کامل endpointها و invariantها در [`SAAS_ADMIN_FA.md`](SAAS_ADMIN_FA.md).
+- همه‌ی مسیرهای `/api/admin/*` فقط Bearer JWT با نقش `ADMIN` را می‌پذیرند؛ `X-API-Key` با `403 FORBIDDEN` رد می‌شود. لیست‌ها `{items,nextCursor}` و `limit=1..100` دارند. `GET /api/admin/users/:userId/api-keys` هم با همان پارامترها `{apiKeys,nextCursor}` برمی‌گرداند (پیش‌فرض ۲۵). فهرست کامل endpointها و invariantها در [`SAAS_ADMIN_FA.md`](SAAS_ADMIN_FA.md).
 - خطاها همان envelope v1 هستند. کدهای ادمین شامل `CANNOT_MODIFY_SELF`، `LAST_ADMIN`، `PLAN_HAS_ACTIVE_SUBSCRIPTIONS`، `PAYMENT_NOT_REFUNDABLE` و `JOB_NOT_RETRYABLE` است.
 
 ## ۱۱. بلاگ

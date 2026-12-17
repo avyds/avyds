@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
@@ -19,6 +20,7 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtOnly } from '../auth/decorators/jwt-only.decorator';
@@ -27,9 +29,15 @@ import {
   ApiErrorResponse,
   ApiStandardErrors,
 } from '../../common/swagger/api-errors.decorator';
+import {
+  RATE_LIMIT_BLOCK_DURATION_MS,
+  RATE_LIMIT_WINDOW_MS,
+  RATE_LIMITS,
+} from '../rate-limit/rate-limit.constants';
 import { ApiKeysService } from './api-keys.service';
 import type { ApiKeyRecord } from './api-keys.types';
 import { CreateApiKeyDto } from './dto/create-api-key.dto';
+import { ListApiKeysQueryDto } from './dto/list-api-keys-query.dto';
 
 const CREATED_API_KEY_EXAMPLE = {
   apiKey: {
@@ -52,6 +60,7 @@ const API_KEYS_EXAMPLE = {
       createdAt: '2026-11-17T10:00:00.000Z',
     },
   ],
+  nextCursor: null,
 };
 
 @ApiTags('api-keys')
@@ -62,10 +71,17 @@ export class ApiKeysController {
   constructor(private readonly apiKeysService: ApiKeysService) {}
 
   @Post()
+  @Throttle({
+    default: {
+      limit: RATE_LIMITS.apiKeyCreate,
+      ttl: RATE_LIMIT_WINDOW_MS,
+      blockDuration: RATE_LIMIT_BLOCK_DURATION_MS,
+    },
+  })
   @ApiOperation({
     summary: 'Create an API key',
     description:
-      'Creates a long-lived machine credential. The full key is returned only once in this response; only its prefix and SHA-256 hash are stored. Requires a Bearer JWT, not an API key.',
+      'Creates a long-lived machine credential. The full key is returned only once in this response; only its prefix and SHA-256 hash are stored. Each user may hold at most 100 key rows in total, including revoked keys; beyond that the request is rejected with 409 API_KEY_LIMIT_REACHED. Requires a Bearer JWT, not an API key.',
   })
   @ApiBody({ type: CreateApiKeyDto })
   @ApiCreatedResponse({
@@ -73,6 +89,12 @@ export class ApiKeysController {
     schema: { example: CREATED_API_KEY_EXAMPLE },
   })
   @ApiStandardErrors()
+  @ApiErrorResponse(
+    409,
+    'API_KEY_LIMIT_REACHED',
+    'api key limit reached',
+    'The user already has the maximum number of API key rows (100, revoked keys included).',
+  )
   @ApiErrorResponse(
     403,
     'FORBIDDEN',
@@ -109,21 +131,20 @@ export class ApiKeysController {
   @ApiOperation({
     summary: 'List API keys',
     description:
-      'Lists key metadata for the current user. Neither the secret nor its hash is ever returned.',
+      'Lists key metadata for the current user, newest first. Never returns the secret or its hash. Bounded by `limit` (default 50, max 200); pass `cursor` from `nextCursor` to fetch the next page.',
   })
   @ApiOkResponse({
-    description: 'API key metadata (no secret, no hash).',
+    description: 'API key metadata page (no secret, no hash).',
     schema: { example: API_KEYS_EXAMPLE },
   })
   @ApiStandardErrors()
   async list(
     @CurrentUser() currentUser: AuthenticatedUser | undefined,
-  ): Promise<{ apiKeys: ApiKeyRecord[] }> {
+    @Query() query: ListApiKeysQueryDto,
+  ): Promise<{ apiKeys: ApiKeyRecord[]; nextCursor: string | null }> {
     const user = this.requireUser(currentUser);
 
-    return {
-      apiKeys: await this.apiKeysService.list(user.id),
-    };
+    return this.apiKeysService.list(user.id, query);
   }
 
   @Delete(':id')

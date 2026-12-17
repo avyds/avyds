@@ -38,6 +38,7 @@ import {
   AdminUpdateProfileDto,
   AdminUpdateRoleDto,
 } from '../dto/admin-users.dto';
+import { AdminPageQueryDto } from '../dto/admin-page-query.dto';
 import { AdminUsersService } from '../services/admin-users.service';
 import type { UsageSummary } from '../../metering/metering.types';
 import type { SessionSummary } from '../../auth/auth.types';
@@ -248,14 +249,17 @@ export class AdminUsersController {
   @ApiOperation({
     summary: 'List user API keys',
     description:
-      'Returns key metadata only: id, name, prefix, lastUsedAt, revokedAt and createdAt.',
+      'Returns key metadata only (id, name, prefix, lastUsedAt, revokedAt, createdAt), newest first. Bounded by `limit` (default 25, max 100); pass `cursor` from `nextCursor` for the next page.',
   })
   @ApiParam(USER_ID_PARAM)
-  @ApiOkResponse({ description: 'API key metadata.' })
+  @ApiOkResponse({ description: 'API key metadata page.' })
   async listApiKeys(
     @Param('userId', new ParseUUIDPipe()) userId: string,
-  ): Promise<{ apiKeys: AdminApiKeyView[] }> {
-    return { apiKeys: await this.usersService.listApiKeys(userId) };
+    @Query() query: AdminPageQueryDto,
+  ): Promise<{ apiKeys: AdminApiKeyView[]; nextCursor: string | null }> {
+    const page = await this.usersService.listApiKeys(userId, query);
+
+    return { apiKeys: page.items, nextCursor: page.nextCursor };
   }
 
   @Post(':userId/api-keys/revoke')

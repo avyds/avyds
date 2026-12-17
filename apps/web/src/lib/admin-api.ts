@@ -212,11 +212,27 @@ export const adminApi = {
 
   listUserApiKeys(
     userId: string,
+    params: { limit?: number; cursor?: string } = {},
     options: AdminRequestOptions = {},
   ): Promise<AdminApiKeysResponse> {
-    return request(userIdPath(userId, "/api-keys"), {
-      signal: options.signal,
-    });
+    const query = new URLSearchParams();
+
+    if (params.limit) {
+      query.set("limit", String(params.limit));
+    }
+
+    if (params.cursor) {
+      query.set("cursor", params.cursor);
+    }
+
+    const suffix = query.toString();
+
+    return request(
+      `${userIdPath(userId, "/api-keys")}${suffix ? `?${suffix}` : ""}`,
+      {
+        signal: options.signal,
+      },
+    );
   },
 
   revokeUserApiKeys(userId: string): Promise<void> {

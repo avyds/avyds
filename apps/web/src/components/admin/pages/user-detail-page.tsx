@@ -185,7 +185,6 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState(false);
   const [sessions, setSessions] = useState<AdminUserSession[]>([]);
-  const [apiKeys, setApiKeys] = useState<AdminApiKey[]>([]);
   const [securityLoading, setSecurityLoading] = useState(false);
   const [securityError, setSecurityError] = useState(false);
 
@@ -230,6 +229,20 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
         { cursor: cursor ?? undefined, limit: 20 },
         { signal },
       ),
+    refreshNonce,
+  );
+
+  const apiKeysList = useAdminCursorList<AdminApiKey>(
+    detail !== null && tab === "security",
+    async (cursor, signal) => {
+      const response = await adminApi.listUserApiKeys(
+        userId,
+        { cursor: cursor ?? undefined, limit: 20 },
+        { signal },
+      );
+
+      return { items: response.apiKeys, nextCursor: response.nextCursor };
+    },
     refreshNonce,
   );
 
@@ -394,17 +407,15 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
       setSecurityError(false);
 
       try {
-        const [sessionsResponse, apiKeysResponse] = await Promise.all([
-          adminApi.listUserSessions(userId, { signal: controller.signal }),
-          adminApi.listUserApiKeys(userId, { signal: controller.signal }),
-        ]);
+        const sessionsResponse = await adminApi.listUserSessions(userId, {
+          signal: controller.signal,
+        });
 
         if (!active) {
           return;
         }
 
         setSessions(sessionsResponse.sessions);
-        setApiKeys(apiKeysResponse.apiKeys);
       } catch (requestError: unknown) {
         if (!active) {
           return;
@@ -1435,9 +1446,9 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
 
             {tab === "security" ? (
               <div className="space-y-4">
-                {securityLoading ? <Loading /> : null}
+                {securityLoading || apiKeysList.loading ? <Loading /> : null}
 
-                {securityError ? (
+                {securityError || apiKeysList.error ? (
                   <Alert
                     size="xs"
                     action={
@@ -1454,7 +1465,10 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                   </Alert>
                 ) : null}
 
-                {!securityLoading && !securityError ? (
+                {!securityLoading &&
+                !securityError &&
+                !apiKeysList.loading &&
+                !apiKeysList.error ? (
                   <>
                     <DataTable
                       caption={adminMessages.userSessionsTitle}
@@ -1515,7 +1529,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
 
                     <DataTable
                       caption={adminMessages.userApiKeysTitle}
-                      rows={apiKeys}
+                      rows={apiKeysList.items}
                       getRowKey={(apiKey) => apiKey.id}
                       emptyMessage={adminMessages.userApiKeysEmpty}
                       minWidthClassName="min-w-[48rem]"
@@ -1576,6 +1590,17 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                         },
                       ]}
                     />
+
+                    {apiKeysList.hasMore ? (
+                      <button
+                        type="button"
+                        onClick={apiKeysList.loadMore}
+                        disabled={apiKeysList.loadingMore}
+                        className="btn-secondary px-4 py-2 text-xs"
+                      >
+                        {adminMessages.userLoadMore}
+                      </button>
+                    ) : null}
                   </>
                 ) : null}
               </div>

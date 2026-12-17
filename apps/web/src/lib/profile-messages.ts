@@ -176,6 +176,8 @@ export const profileMessages = {
   apiKeyDismiss: "ذخیره کردم",
   apiKeysEmpty: "کلیدی برای نمایش نیست.",
   apiKeysLoadError: "دریافت کلیدهای API ممکن نشد. دوباره تلاش کنید.",
+  apiKeysLoadMore: "نمایش کلیدهای بیشتر",
+  apiKeysLoadingMore: "در حال دریافت...",
   apiKeyPrefix: "پیشوند",
   apiKeyCreatedAt: "زمان ساخت",
   apiKeyLastUsedAt: "آخرین استفاده",

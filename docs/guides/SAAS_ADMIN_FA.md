@@ -78,6 +78,10 @@ GET    /api/admin/users/:userId/usage
 `GET /api/admin/users/:id` شامل `user`، `subscription`، `counts` و
 `recentPayments`/`recentJobs` است. `passwordHash` هرگز انتخاب نمی‌شود.
 
+`GET /api/admin/users/:userId/api-keys` برخلاف لیست‌های بالا پاسخ
+`{ apiKeys, nextCursor }` دارد (کلیدهای فعال و revoked، مرتب `createdAt desc, id desc`)
+و همان `limit=1..100` (پیش‌فرض ۲۵) و cursor مبهم را می‌پذیرد.
+
 قواعد:
 
 - ادمین نمی‌تواند نقش یا وضعیت خودش را تغییر دهد (`CANNOT_MODIFY_SELF`).
