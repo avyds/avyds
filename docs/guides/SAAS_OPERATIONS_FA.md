@@ -64,7 +64,7 @@ curl -k -fsS https://localhost/healthz
 انتظار:
 
 - `docker compose ps` همه‌ی سرویس‌ها را `healthy`/`running` نشان دهد؛ `migrate` یک‌بارمصرف است و نباید بالا بماند.
-- `/api/health/ready` سبز باشد (DB و Redis).
+- `/api/health/ready` سبز باشد (کاوش داخلی DB و Redis). پاسخ عمداً فقط وضعیت کلی `{ "status": "ready" | "not_ready" }` است؛ اگر ناسالم بود، برای تشخیص وابستگی از `make health-data` و وضعیت containerهای `postgres`/`redis` استفاده کنید. نتیجه تا `HEALTH_READY_CACHE_TTL_MS` (پیش‌فرض ۵ ثانیه) cache می‌شود، پس بعد از رفع مشکل ممکن است probe بعدی کمی دیرتر سبز شود؛ healthcheck ‏Compose هر ۱۰ ثانیه با retries اجرا می‌شود.
 - `worker` healthy باشد (heartbeat در Redis).
 - فقط nginx پورت منتشرشده داشته باشد:
 

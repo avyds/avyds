@@ -151,7 +151,7 @@ describe('Rate limiting (e2e, real Postgres and Redis)', () => {
     };
   });
 
-  it('rate limits login per IP and skips health endpoints', async () => {
+  it('rate limits login per IP and keeps a dedicated health policy', async () => {
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       const response = await login(emailA, WRONG_PASSWORD, IP.loginBurst);
 
@@ -194,7 +194,13 @@ describe('Rate limiting (e2e, real Postgres and Redis)', () => {
       .set('X-Forwarded-For', IP.loginBurst);
 
     expect([200, 503]).toContain(readiness.status);
-    expect(readiness.headers['x-ratelimit-limit']).toBeUndefined();
+    // Readiness keeps its own generous limit (#68) instead of being skipped,
+    // so a login burst on the same IP does not consume or block it.
+    expect(readiness.headers['x-ratelimit-limit']).toBe('60');
+    expect(
+      Number(readiness.headers['x-ratelimit-remaining']),
+    ).toBeGreaterThanOrEqual(0);
+    expect(readiness.headers['retry-after']).toBeUndefined();
   });
 
   it('returns standard rate-limit headers on an allowed login', async () => {

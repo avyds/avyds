@@ -103,10 +103,7 @@ describe('Signalo API (e2e)', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      status: 'ready',
-      checks: { database: 'ok', redis: 'ok' },
-    });
+    expect(response.body).toEqual({ status: 'ready' });
     expect(prisma.$queryRaw).toHaveBeenCalled();
     expect(redis.ping).toHaveBeenCalled();
   });
@@ -119,10 +116,7 @@ describe('Signalo API (e2e)', () => {
     );
 
     expect(response.status).toBe(503);
-    expect(response.body).toEqual({
-      status: 'not_ready',
-      checks: { database: 'ok', redis: 'down' },
-    });
+    expect(response.body).toEqual({ status: 'not_ready' });
     expect(JSON.stringify(response.body)).not.toContain('secret');
   });
 
