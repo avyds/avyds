@@ -174,7 +174,7 @@ export default function PricingPage() {
       <section aria-labelledby="pricing-table" className="mt-10 space-y-4">
         <h2 id="pricing-table" className="section-heading text-2xl">مقایسه دقیق پلن‌ها</h2>
         <div className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card">
-          <table className="w-full min-w-[42rem] border-collapse text-right text-body">
+          <table className="w-full min-w-[42rem] border-collapse text-start text-body">
             <caption className="sr-only">جدول مقایسه پلن رایگان و حرفه‌ای</caption>
             <thead>
               <tr className="border-b border-line bg-canvas/60">

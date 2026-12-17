@@ -9,7 +9,7 @@ import type {
 } from "@/lib/contracts";
 
 const headerCellClasses =
-  "whitespace-nowrap px-3 py-3.5 text-right text-caption font-bold text-muted";
+  "whitespace-nowrap px-3 py-3.5 text-start text-caption font-bold text-muted";
 const bodyCellClasses = "px-3 py-3.5 align-top text-sm text-ink-soft";
 
 function getKindLabel(kind: ModelKind): string {

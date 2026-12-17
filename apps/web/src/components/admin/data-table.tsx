@@ -26,7 +26,7 @@ export interface DataTableProps<T> {
 }
 
 const headerCellClasses =
-  "whitespace-nowrap px-3 py-2.5 text-right text-caption font-bold tracking-wide text-muted";
+  "whitespace-nowrap px-3 py-2.5 text-start text-caption font-bold tracking-wide text-muted";
 const bodyCellClasses = "px-3 py-2.5 text-xs text-ink-soft";
 
 export function DataTable<T>({

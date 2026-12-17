@@ -82,7 +82,7 @@ export function RiskCard({ result }: { result: ForecastResult }) {
           </dt>
           <dd
             dir="ltr"
-            className="mt-1.5 text-left font-semibold tabular-nums text-ink-soft"
+            className="mt-1.5 text-start font-semibold tabular-nums text-ink-soft"
           >
             {formatNumber(result.risk.riskPerUnit)}
           </dd>

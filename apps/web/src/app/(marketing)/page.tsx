@@ -174,6 +174,7 @@ export default function LandingPage() {
         aria-labelledby="landing-hero"
         className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-12"
       >
+        {/* Decorative ornament: physical left/right offsets are intentional (visual composition, not layout). */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 hidden w-1/2 lg:block"
@@ -367,7 +368,7 @@ export default function LandingPage() {
                 <TrendUpIcon className="h-5 w-5 text-mint-700" />
                 <h3 className="text-base font-black text-ink">{m.title}</h3>
               </div>
-              <p dir="ltr" className="mt-2 text-left text-caption font-bold tracking-wide text-muted">{m.sample}</p>
+              <p dir="ltr" className="mt-2 text-start text-caption font-bold tracking-wide text-muted">{m.sample}</p>
               <p className="mt-2 text-body leading-7 text-muted">{m.body}</p>
             </article>
           ))}

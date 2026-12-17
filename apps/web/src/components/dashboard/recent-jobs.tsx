@@ -13,7 +13,7 @@ const createdAtFormatter = new Intl.DateTimeFormat("fa-IR", {
 });
 
 const headerCellClasses =
-  "whitespace-nowrap px-4 py-3.5 text-right text-caption font-bold tracking-wide text-muted";
+  "whitespace-nowrap px-4 py-3.5 text-start text-caption font-bold tracking-wide text-muted";
 const bodyCellClasses =
   "whitespace-nowrap px-4 py-4 text-sm text-ink-soft";
 
@@ -21,12 +21,13 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
   if (jobs.length === 0) {
     return (
       <div className="relative overflow-hidden rounded-3xl border border-dashed border-line-strong bg-paper px-6 py-10 text-center shadow-card">
+        {/* Decorative ornament: physical left/right offsets are intentional (visual composition, not layout). */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
         >
-          <div className="absolute left-1/2 top-4 h-36 w-36 -translate-x-1/2 rounded-full bg-mint-100/70" />
-          <div className="absolute left-1/2 top-4 h-36 w-36 -translate-x-1/2 rounded-full border border-mint-200" />
+          <div className="absolute inset-x-0 top-4 mx-auto h-36 w-36 rounded-full bg-mint-100/70" />
+          <div className="absolute inset-x-0 top-4 mx-auto h-36 w-36 rounded-full border border-mint-200" />
           <div className="absolute bottom-5 left-8 h-14 w-px bg-mint-500/40" />
           <div className="absolute right-10 top-8 h-16 w-16 rounded-full border border-line" />
         </div>
@@ -84,12 +85,12 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
                 key={job.id}
                 className="group transition-colors duration-200 hover:bg-mint-50/60"
               >
-                <td dir="ltr" className={`${bodyCellClasses} text-left`}>
+                <td dir="ltr" className={`${bodyCellClasses} text-start`}>
                   <span className="inline-flex rounded-lg bg-canvas px-2 py-1 font-mono text-xs font-bold text-ink">
                     {job.symbol ?? messages.notAvailable}
                   </span>
                 </td>
-                <td dir="ltr" className={`${bodyCellClasses} text-left`}>
+                <td dir="ltr" className={`${bodyCellClasses} text-start`}>
                   <span className="text-xs font-semibold text-muted">
                     {job.timeframe ?? messages.notAvailable}
                   </span>

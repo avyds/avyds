@@ -136,13 +136,13 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
               <table className="min-w-full text-sm">
                 <thead className="bg-canvas/70 text-xs text-muted">
                   <tr>
-                    <th scope="col" className="px-3 py-2 text-right">
+                    <th scope="col" className="px-3 py-2 text-start">
                       {messages.forecastStrategyOrderPrice}
                     </th>
-                    <th scope="col" className="px-3 py-2 text-right">
+                    <th scope="col" className="px-3 py-2 text-start">
                       {messages.forecastStrategyOrderType}
                     </th>
-                    <th scope="col" className="px-3 py-2 text-right">
+                    <th scope="col" className="px-3 py-2 text-start">
                       {messages.forecastStrategyOrderStatus}
                     </th>
                   </tr>
@@ -152,7 +152,7 @@ export function StrategyCard({ result }: { result: ForecastResult }) {
                     <tr key={`${order.price}-${index}`}>
                       <td
                         dir="ltr"
-                        className="px-3 py-2 text-left font-mono text-xs tabular-nums"
+                        className="px-3 py-2 text-start font-mono text-xs tabular-nums"
                       >
                         {formatNumber(order.price)}
                       </td>

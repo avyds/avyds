@@ -52,7 +52,7 @@ export function PriceCard({ result }: { result: ForecastResult }) {
             </dt>
             <dd
               dir="ltr"
-              className="mt-1.5 text-left text-2xl font-black tracking-tight tabular-nums text-paper"
+              className="mt-1.5 text-start text-2xl font-black tracking-tight tabular-nums text-paper"
             >
               {formatNumber(price.current)}
             </dd>
@@ -63,7 +63,7 @@ export function PriceCard({ result }: { result: ForecastResult }) {
             </dt>
             <dd
               dir="ltr"
-              className="mt-1.5 text-left text-2xl font-black tracking-tight tabular-nums text-paper"
+              className="mt-1.5 text-start text-2xl font-black tracking-tight tabular-nums text-paper"
             >
               {formatNumber(price.target)}
             </dd>
@@ -74,7 +74,7 @@ export function PriceCard({ result }: { result: ForecastResult }) {
             </dt>
             <dd
               dir="ltr"
-              className={`mt-1.5 text-left text-2xl font-black tracking-tight tabular-nums ${changeClasses}`}
+              className={`mt-1.5 text-start text-2xl font-black tracking-tight tabular-nums ${changeClasses}`}
             >
               {formatSignedPercent(price.changePct)}
             </dd>

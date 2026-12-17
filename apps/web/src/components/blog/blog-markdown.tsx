@@ -68,7 +68,7 @@ function Pre(props: ComponentPropsWithoutRef<"pre">) {
     <pre
       {...props}
       dir="ltr"
-      className="overflow-x-auto rounded-xl border border-line bg-ink p-4 text-left text-body leading-7 text-paper [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit"
+      className="overflow-x-auto rounded-xl border border-line bg-ink p-4 text-start text-body leading-7 text-paper [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit"
     />
   );
 }

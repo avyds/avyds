@@ -46,7 +46,7 @@ export function LevelsCard({ result }: { result: ForecastResult }) {
           </dt>
           <dd
             dir="ltr"
-            className="mt-1.5 text-left font-bold tabular-nums text-ink"
+            className="mt-1.5 text-start font-bold tabular-nums text-ink"
           >
             {formatNumber(result.levels.pivot)}
           </dd>
