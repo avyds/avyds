@@ -241,7 +241,10 @@ export function AdminAuditPage() {
         metadataEntry?.metadata !== undefined ? (
           <pre
             dir="ltr"
-            className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 text-start font-mono text-caption leading-6 text-ink-soft"
+            role="region"
+            aria-label={adminMessages.auditMetadataTitle}
+            tabIndex={0}
+            className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 text-start font-mono text-caption leading-6 text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {JSON.stringify(metadataEntry.metadata, null, 2)}
           </pre>

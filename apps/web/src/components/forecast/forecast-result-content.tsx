@@ -218,7 +218,10 @@ export function ForecastResultContent({ jobId }: { jobId: string }) {
                   </summary>
                   <pre
                     dir="ltr"
-                    className="mt-4 max-h-96 overflow-auto rounded-xl bg-ink p-4 text-start text-xs leading-6 text-mint-100/90"
+                    role="region"
+                    aria-label={messages.forecastResultRawJson}
+                    tabIndex={0}
+                    className="mt-4 max-h-96 overflow-auto rounded-xl bg-ink p-4 text-start text-xs leading-6 text-mint-100/90 focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     {JSON.stringify(result, null, 2)}
                   </pre>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { messages } from "@/lib/messages";
 import { ArrowLeftIcon, CheckIcon, ShieldCheckIcon } from "@/components/ui/icons";
 
 export const metadata: Metadata = {
@@ -173,7 +174,12 @@ export default function PricingPage() {
       {/* TABLE */}
       <section aria-labelledby="pricing-table" className="mt-10 space-y-4">
         <h2 id="pricing-table" className="section-heading text-2xl">مقایسه دقیق پلن‌ها</h2>
-        <div className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card">
+        <div
+          className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card focus-visible:outline-2 focus-visible:outline-offset-2"
+          role="region"
+          aria-label={messages.pricingComparisonTableLabel}
+          tabIndex={0}
+        >
           <table className="w-full min-w-[42rem] border-collapse text-start text-body">
             <caption className="sr-only">جدول مقایسه پلن رایگان و حرفه‌ای</caption>
             <thead>

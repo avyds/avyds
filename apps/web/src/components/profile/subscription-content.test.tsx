@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { statusBadgeClasses } from "@/components/ui/status-badge";
 import type {
@@ -92,6 +92,17 @@ beforeEach(() => {
 });
 
 describe("SubscriptionContent status badges", () => {
+  it("exposes the subscription history table as a named keyboard-scrollable region", async () => {
+    render(<SubscriptionContent />);
+
+    const region = await screen.findByRole("region", {
+      name: profileMessages.subscriptionHistoryTableLabel,
+    });
+
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
   it.each([
     ["EXPIRED", profileMessages.subscriptionStatusExpired, "error"],
     ["PENDING", profileMessages.subscriptionStatusPending, "warning"],

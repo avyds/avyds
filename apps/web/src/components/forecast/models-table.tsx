@@ -114,7 +114,12 @@ export function ModelsTable({ result }: { result: ForecastResult }) {
         </p>
       </div>
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-line">
+      <div
+        className="mt-4 overflow-x-auto rounded-2xl border border-line focus-visible:outline-2 focus-visible:outline-offset-2"
+        role="region"
+        aria-label={messages.forecastModelsTableLabel}
+        tabIndex={0}
+      >
         <table className="min-w-[760px]">
           <caption className="sr-only">{messages.forecastModelsCaption}</caption>
           <thead>

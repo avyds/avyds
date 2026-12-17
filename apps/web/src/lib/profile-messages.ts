@@ -114,6 +114,7 @@ export const profileMessages = {
   subscriptionCurrentTitle: "اشتراک فعلی",
   subscriptionCurrentEmpty: "اشتراک فعالی برای نمایش نیست.",
   subscriptionHistoryTitle: "تاریخچه اشتراک",
+  subscriptionHistoryTableLabel: "جدول تاریخچه اشتراک",
   subscriptionHistoryEmpty: "تاریخچه‌ای برای نمایش نیست.",
   subscriptionHistoryLoadError: "دریافت تاریخچه اشتراک ممکن نشد.",
   subscriptionLoadError: "دریافت اطلاعات اشتراک ممکن نشد. دوباره تلاش کنید.",
@@ -129,6 +130,7 @@ export const profileMessages = {
   paymentsTitle: "پرداخت‌ها",
   paymentsLead: "سابقه پرداخت‌ها و رسید هر تراکنش را ببینید.",
   paymentsTableCaption: "فهرست پرداخت‌های حساب",
+  paymentsTableLabel: "جدول پرداخت‌ها",
   paymentsEmpty: "پرداختی برای نمایش نیست.",
   paymentsLoadError: "دریافت پرداخت‌ها ممکن نشد. دوباره تلاش کنید.",
   paymentsLoadMoreError: "دریافت صفحه بعد پرداخت‌ها ممکن نشد.",
@@ -158,6 +160,8 @@ export const profileMessages = {
   receiptPaymentId: "شناسه پرداخت",
 
   apiKeysTitle: "کلیدهای API",
+  apiKeysTableLabel: "جدول کلیدهای API",
+  apiKeyCreatedCodeLabel: "کلید API ساخته‌شده",
   apiKeysLead:
     "برای اتصال ابزارهای خط فرمان یا سرویس‌ها، کلید API بسازید. کلید کامل فقط یک بار نمایش داده می‌شود.",
   apiKeyName: "نام کلید",

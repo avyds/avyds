@@ -943,7 +943,8 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
           <div
             role="tablist"
             aria-label={adminMessages.userTabsLabel}
-            className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-paper p-1.5 shadow-card"
+            tabIndex={0}
+            className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-paper p-1.5 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {tabs.map((item, index) => (
               <button

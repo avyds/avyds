@@ -172,12 +172,24 @@ describe("ForecastResultContent", () => {
     expect(
       screen.getByRole("table", { name: messages.forecastModelsCaption }),
     ).toBeInTheDocument();
+
+    const modelsRegion = screen.getByRole("region", {
+      name: messages.forecastModelsTableLabel,
+    });
+
+    expect(modelsRegion).toHaveAttribute("tabindex", "0");
     expect(
       screen.getByText(messages.forecastWarningDataSourceUnknown),
     ).toBeInTheDocument();
     expect(
       screen.getByText(messages.forecastResultRawJson),
     ).toBeInTheDocument();
+
+    const rawRegion = screen.getByRole("region", {
+      name: messages.forecastResultRawJson,
+    });
+
+    expect(rawRegion).toHaveAttribute("tabindex", "0");
 
     await advance(20_000);
 

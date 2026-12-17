@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ForecastResult, ForecastStrategyInfo } from "@/lib/contracts";
 import { formatNumber } from "@/lib/format";
@@ -66,6 +66,13 @@ describe("StrategyCard", () => {
     expect(
       screen.getByText(messages.forecastStrategyOrderStatusPending),
     ).toBeInTheDocument();
+
+    const ordersRegion = screen.getByRole("region", {
+      name: messages.forecastStrategyOrdersTableLabel,
+    });
+
+    expect(ordersRegion).toHaveAttribute("tabindex", "0");
+    expect(within(ordersRegion).getByRole("table")).toBeInTheDocument();
   });
 
   it("falls back to the raw value for unknown enums", () => {

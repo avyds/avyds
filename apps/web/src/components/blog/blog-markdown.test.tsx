@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { blogMessages } from "@/lib/blog-messages";
 import { BlogMarkdown } from "./blog-markdown";
 
 describe("BlogMarkdown", () => {
@@ -52,6 +53,28 @@ describe("BlogMarkdown", () => {
       "href",
       "https://example.com",
     );
+  });
+
+  it("exposes code blocks and tables as named keyboard-scrollable regions", () => {
+    render(
+      <BlogMarkdown
+        content={"```js\nconst x = 1;\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"}
+        headingIds={[]}
+      />,
+    );
+
+    const codeRegion = screen.getByRole("region", {
+      name: blogMessages.blogCodeBlockLabel,
+    });
+
+    expect(codeRegion).toHaveAttribute("tabindex", "0");
+
+    const tableRegion = screen.getByRole("region", {
+      name: blogMessages.blogTableLabel,
+    });
+
+    expect(tableRegion).toHaveAttribute("tabindex", "0");
+    expect(within(tableRegion).getByRole("table")).toBeInTheDocument();
   });
 
   it("neutralizes javascript: links", () => {

@@ -165,7 +165,12 @@ export function PaymentsContent() {
       ) : null}
 
       {!loadError && payments.length > 0 ? (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card">
+        <div
+          className="overflow-x-auto rounded-2xl border border-line bg-paper shadow-card focus-visible:outline-2 focus-visible:outline-offset-2"
+          role="region"
+          aria-label={profileMessages.paymentsTableLabel}
+          tabIndex={0}
+        >
           <table className="w-full min-w-[46rem] border-collapse text-sm">
             <caption className="sr-only">
               {profileMessages.paymentsTableCaption}

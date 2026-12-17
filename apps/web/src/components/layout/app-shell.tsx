@@ -205,7 +205,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <nav
               aria-label={messages.mainNavigation}
-              className="order-4 flex w-full items-center gap-1 overflow-x-auto pb-1 md:order-none md:w-auto md:overflow-visible md:pb-0"
+              tabIndex={0}
+              className="order-4 flex w-full items-center gap-1 overflow-x-auto rounded-xl pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 md:order-none md:w-auto md:overflow-visible md:pb-0"
             >
               {navigation.map((item) => {
                 const isActive = item.isActive(pathname);

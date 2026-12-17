@@ -96,6 +96,12 @@ describe("AppShell", () => {
       screen.getByRole("link", { name: messages.dashboard }),
     ).toHaveAttribute("aria-current", "page");
 
+    const navigation = screen.getByRole("navigation", {
+      name: messages.mainNavigation,
+    });
+
+    expect(navigation).toHaveAttribute("tabindex", "0");
+
     // 44px touch targets (issue #46) for the account trigger and nav pills.
     expect(
       screen.getByRole("button", { name: profileMessages.accountMenu }),

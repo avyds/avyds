@@ -59,6 +59,48 @@ async function openRevokeDialog() {
 }
 
 describe("ApiKeysContent", () => {
+  it("exposes the API keys table as a named keyboard-scrollable region", async () => {
+    render(<ApiKeysContent />);
+
+    const region = await screen.findByRole("region", {
+      name: profileMessages.apiKeysTableLabel,
+    });
+
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
+  it("exposes the newly created key as a named keyboard-scrollable region", async () => {
+    const user = userEvent.setup();
+
+    mocks.createApiKey.mockResolvedValue({
+      apiKey: {
+        id: "key-new",
+        name: "CLI",
+        prefix: "abcd1234",
+        key: "sgk_test_key_value",
+        createdAt: "2026-12-01T10:00:00.000Z",
+      },
+    });
+
+    render(<ApiKeysContent />);
+
+    await user.type(
+      await screen.findByLabelText(profileMessages.apiKeyName),
+      "CLI",
+    );
+    await user.click(
+      screen.getByRole("button", { name: profileMessages.apiKeyCreate }),
+    );
+
+    const region = await screen.findByRole("region", {
+      name: profileMessages.apiKeyCreatedCodeLabel,
+    });
+
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toHaveTextContent("sgk_test_key_value");
+  });
+
   it("opens a dialog that announces the consequence and focuses the confirm control", async () => {
     const { dialog, confirm } = await openRevokeDialog();
 

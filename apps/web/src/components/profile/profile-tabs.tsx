@@ -37,7 +37,11 @@ export function ProfileTabs() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label={profileMessages.profileTitle} className="-mx-1 overflow-x-auto pb-1">
+    <nav
+      aria-label={profileMessages.profileTitle}
+      tabIndex={0}
+      className="-mx-1 overflow-x-auto rounded-xl pb-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
       <ul className="flex min-w-max items-center gap-1">
         {tabs.map((tab) => {
           const isActive = tab.isActive(pathname);

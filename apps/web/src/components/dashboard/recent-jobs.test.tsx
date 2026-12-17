@@ -34,6 +34,13 @@ describe("RecentJobs", () => {
     });
 
     expect(table).toBeInTheDocument();
+
+    const region = screen.getByRole("region", {
+      name: messages.recentJobsTableLabel,
+    });
+
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toContainElement(table);
     expect(
       screen.getByRole("columnheader", { name: messages.jobSymbol }),
     ).toBeInTheDocument();
