@@ -94,6 +94,69 @@ test.describe("marketing and blog", () => {
     );
   });
 
+  test("reduced motion neutralises transitions and keeps focus visible", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const blogLink = page
+      .getByRole("navigation")
+      .getByRole("link", { name: "بلاگ" })
+      .first();
+
+    // Baseline: header links animate their colors by default (200ms).
+    expect(
+      await blogLink.evaluate(
+        (element) => getComputedStyle(element).transitionDuration,
+      ),
+    ).toBe("0.2s");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    // Universal rule: no element keeps a transition/animation/delay longer
+    // than the imperceptible 0.01ms frame (hover lifts, 500ms usage bars, …).
+    const longest = await page.evaluate(() => {
+      let longest = 0;
+      for (const element of document.querySelectorAll("*")) {
+        const style = getComputedStyle(element);
+        for (const value of [
+          style.transitionDuration,
+          style.animationDuration,
+          style.transitionDelay,
+          style.animationDelay,
+        ]) {
+          for (const part of value.split(",")) {
+            longest = Math.max(longest, Number.parseFloat(part) || 0);
+          }
+        }
+      }
+      return longest;
+    });
+    expect(longest).toBeLessThanOrEqual(0.001);
+
+    // Focus rings are outlines, not transitions, so they stay fully visible.
+    await page.keyboard.press("Tab");
+    const focus = () =>
+      page.evaluate(() => {
+        const element = document.activeElement;
+        if (!(element instanceof HTMLElement)) return null;
+        const style = getComputedStyle(element);
+        return {
+          focusVisible: element.matches(":focus-visible"),
+          outlineStyle: style.outlineStyle,
+          outlineWidth: style.outlineWidth,
+        };
+      });
+
+    // The universal 0.01ms transition settles within a frame; poll instead of
+    // sampling the transient interpolation right after the key press.
+    await expect.poll(async () => (await focus())?.outlineWidth).toBe("2px");
+    const focused = await focus();
+    expect(focused).not.toBeNull();
+    expect(focused!.focusVisible).toBe(true);
+    expect(focused!.outlineStyle).toBe("solid");
+  });
+
   test("all marketing pages load with header and footer", async ({ page }) => {
     for (const path of [
       "/",
