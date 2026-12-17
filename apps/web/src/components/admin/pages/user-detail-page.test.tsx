@@ -1,9 +1,16 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { statusBadgeClasses } from "@/components/ui/status-badge";
 import { adminApi } from "@/lib/admin-api";
-import type { AdminUserDetailResponse } from "@/lib/admin-contracts";
+import type {
+  AdminJob,
+  AdminPayment,
+  AdminSubscription,
+  AdminUserDetailResponse,
+} from "@/lib/admin-contracts";
 import { adminMessages } from "@/lib/admin-messages";
+import type { PaymentStatus, SubscriptionStatus } from "@/lib/contracts";
 import { AdminUserDetailPage } from "./user-detail-page";
 
 vi.mock("@/lib/admin-api", async (importOriginal) => {
@@ -15,6 +22,8 @@ vi.mock("@/lib/admin-api", async (importOriginal) => {
       listPlans: vi.fn(),
       listUserSubscriptions: vi.fn(),
       listUserAudit: vi.fn(),
+      listUserPayments: vi.fn(),
+      listUserJobs: vi.fn(),
     },
   };
 });
@@ -23,6 +32,56 @@ const getUserMock = vi.mocked(adminApi.getUser);
 const listPlansMock = vi.mocked(adminApi.listPlans);
 const listUserSubscriptionsMock = vi.mocked(adminApi.listUserSubscriptions);
 const listUserAuditMock = vi.mocked(adminApi.listUserAudit);
+const listUserPaymentsMock = vi.mocked(adminApi.listUserPayments);
+const listUserJobsMock = vi.mocked(adminApi.listUserJobs);
+
+function makePayment(
+  id: string,
+  status: PaymentStatus,
+): AdminPayment {
+  return {
+    id,
+    userId: "user-1",
+    planId: "pro",
+    planName: "Pro",
+    subscriptionId: null,
+    provider: "zarinpal",
+    refId: null,
+    amountToman: 100000,
+    currency: "IRT",
+    status,
+    paidAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  };
+}
+
+function makeJob(id: string, status: AdminJob["status"]): AdminJob {
+  return {
+    id,
+    userId: "user-1",
+    status,
+    symbol: "BTCUSDT",
+    timeframe: "4h",
+    errorCode: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    finishedAt: null,
+  };
+}
+
+function makeSubscription(
+  id: string,
+  status: SubscriptionStatus,
+): AdminSubscription {
+  return {
+    id,
+    userId: "user-1",
+    planId: "pro",
+    planName: "Pro",
+    status,
+    currentPeriodStart: "2026-01-01T00:00:00.000Z",
+    currentPeriodEnd: "2026-02-01T00:00:00.000Z",
+  };
+}
 
 function makeUserDetail(): AdminUserDetailResponse {
   return {
@@ -54,8 +113,21 @@ describe("AdminUserDetailPage tabs", () => {
     document.documentElement.dir = "rtl";
     getUserMock.mockResolvedValue(makeUserDetail());
     listPlansMock.mockResolvedValue({ plans: [] });
-    listUserSubscriptionsMock.mockResolvedValue({ subscriptions: [] });
+    listUserSubscriptionsMock.mockResolvedValue({
+      subscriptions: [
+        makeSubscription("sub-1", "EXPIRED"),
+        makeSubscription("sub-2", "PENDING"),
+      ],
+    });
     listUserAuditMock.mockResolvedValue({ items: [], nextCursor: null });
+    listUserPaymentsMock.mockResolvedValue({
+      items: [makePayment("payment-1", "PENDING"), makePayment("payment-2", "REFUNDED")],
+      nextCursor: null,
+    });
+    listUserJobsMock.mockResolvedValue({
+      items: [makeJob("job-1", "EXPIRED")],
+      nextCursor: null,
+    });
   });
 
   afterEach(() => {
@@ -185,4 +257,53 @@ describe("AdminUserDetailPage tabs", () => {
     expect(profileTab).toHaveFocus();
     expect(profileTab).toHaveAttribute("aria-selected", "true");
   });
+  it.each([
+    [
+      adminMessages.userTabPayments,
+      adminMessages.paymentStatusPending,
+      "PENDING",
+      "warning",
+    ],
+    [
+      adminMessages.userTabPayments,
+      adminMessages.paymentStatusRefunded,
+      "REFUNDED",
+      "info",
+    ],
+    [
+      adminMessages.userTabSubscription,
+      adminMessages.subscriptionStatusExpired,
+      "EXPIRED",
+      "error",
+    ],
+    [
+      adminMessages.userTabSubscription,
+      adminMessages.subscriptionStatusPending,
+      "PENDING",
+      "warning",
+    ],
+    [
+      adminMessages.userTabJobs,
+      adminMessages.jobStatusExpired,
+      "EXPIRED",
+      "error",
+    ],
+  ] as const)(
+    "renders %s badges with the shared status tone map",
+    async (tabLabel, statusLabel, status, tone) => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByRole("tab", { name: adminMessages.userTabProfile });
+
+      await user.click(screen.getByRole("tab", { name: tabLabel }));
+
+      const badge = (await screen.findAllByText(statusLabel))
+        .map((element) => element.closest("[data-tone]"))
+        .find((element): element is Element => element !== null);
+
+      expect(badge).toBeDefined();
+      expect(badge).toHaveAttribute("data-tone", tone);
+      expect(badge?.className).toBe(statusBadgeClasses(status));
+    },
+  );
 });

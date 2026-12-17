@@ -6,7 +6,7 @@ import { DataTable } from "@/components/admin/data-table";
 import { FilterBar, FilterField } from "@/components/admin/filter-bar";
 import { Pagination } from "@/components/admin/pagination";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
-import { AdminStatusBadge } from "@/components/admin/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAdminCursorPage } from "@/components/admin/use-admin-cursor";
 import { adminApi } from "@/lib/admin-api";
 import type {
@@ -15,7 +15,7 @@ import type {
   AdminSubscriptionListFilters,
 } from "@/lib/admin-contracts";
 import { formatDate } from "@/lib/admin-format";
-import { adminMessages } from "@/lib/admin-messages";
+import { adminMessages, getSubscriptionStatusLabel } from "@/lib/admin-messages";
 import type { SubscriptionStatus } from "@/lib/contracts";
 
 export function AdminSubscriptionsPage() {
@@ -168,9 +168,9 @@ export function AdminSubscriptionsPage() {
             id: "status",
             header: adminMessages.subscriptionsColumnStatus,
             render: (subscription) => (
-              <AdminStatusBadge
+              <StatusBadge
                 status={subscription.status}
-                kind="subscription"
+                label={getSubscriptionStatusLabel(subscription.status)}
               />
             ),
           },

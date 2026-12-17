@@ -82,6 +82,31 @@
   (در موبایل زیر متن و از `sm` به بعد کنار آن می‌نشیند).
 - نقطه ابتدای هشدار تزئینی است (`aria-hidden`)؛ متن پیام باید خودش گویا باشد.
 
+### `StatusBadge` (`status-badge.tsx`)
+
+- **یک نقشه، یک اندازه (issue #47):** همه وضعیت‌ها (Job، Subscription،
+  Payment، کاربر ادمین، بلاگ و کلید API) فقط از `STATUS_TONES` در
+  `apps/web/src/components/ui/status-badge.tsx` رنگ می‌گیرند. هیچ‌جا روی
+  وضعیت به‌صورت محلی branch نکنید و هیچ Badge محلی نسازید.
+- اندازه واحد: `rounded-full border px-2.5 py-1 text-caption font-semibold`
+  با نقطه تزئینی `aria-hidden` و `data-tone` برای تست/بازرسی.
+- برچسب فارسی همچنان از `messages` / `*-messages.ts` هر ناحیه می‌آید
+  (primitive متن ثابت ندارد).
+
+**قاعده:** یک کلمه وضعیت = یک tone در همه ناحیه‌ها (داشبورد، پروفایل، ادمین).
+
+| وضعیت | tone | مقیاس رنگی | معنی |
+|---|---|---|---|
+| `ACTIVE`، `PAID`، `DONE`، `PUBLISHED` | `success` | mint | موفق / فعال / منتشرشده |
+| `RUNNING`، `REFUNDED` | `info` | sky | در جریان / بازپرداخت‌شده |
+| `PENDING` | `warning` | amber | در انتظار اقدام |
+| `FAILED`، `EXPIRED`، `DELETION_REQUESTED` | `error` | red | خطا / پایان ناموفق / حذف |
+| `QUEUED`، `CANCELED`، `DISABLED`، `REVOKED`، `DRAFT`، `ARCHIVED` | `neutral` | خاکستری (line/canvas/muted) | غیرفعال / در صف / بایگانی |
+
+نکته‌ها: `EXPIRED` برای Job و Subscription هر دو قرمز است؛ `PENDING` برای
+Payment و Subscription هر دو amber؛ `REFUNDED` (به‌جای indigo) sky است؛
+`CANCELED` خنثی است. وضعیت ناشناخته در زمان اجرا به `neutral` برمی‌گردد.
+
 ### `Dialog` (`modal.tsx` و `confirm-dialog.tsx`)
 
 - `Modal` پوسته دیالوگ مشترک است (focus trap، Escape، قفل اسکرول، بازگرداندن focus).
@@ -119,5 +144,6 @@ grep -rnE '#[0-9a-fA-F]{6}' apps/web/src
 grep -rnE '(text|rounded|shadow)-\[[^]]+\]' apps/web/src
 grep -rnE '\b(bg|text|border|ring|fill|stroke)-(red|amber|sky|indigo)-' apps/web/src
 grep -rn "bg-danger-700" apps/web/src --include=*.tsx   # فقط Button (و آیکون تزئینی)
+grep -rnE "function .*StatusBadge|const .*StatusBadge" apps/web/src  # فقط ui/status-badge.tsx
 npm --prefix apps/web run verify
 ```

@@ -1,3 +1,5 @@
+import type { JobStatus } from "./contracts";
+
 export const messages = {
   appTitle: "سیگنالو",
   appDescription: "پیش‌بینی بازار با تحلیل تکنیکال و مدل‌های یادگیری ماشین",
@@ -395,3 +397,20 @@ export const messages = {
   plansRenewPaid: "تمدید ۳۰ روزه",
   plansRedirecting: "در حال انتقال به درگاه...",
 };
+
+export function getJobStatusLabel(status: JobStatus): string {
+  switch (status) {
+    case "QUEUED":
+      return messages.jobStatusQueued;
+    case "RUNNING":
+      return messages.jobStatusRunning;
+    case "DONE":
+      return messages.jobStatusDone;
+    case "FAILED":
+      return messages.jobStatusFailed;
+    case "EXPIRED":
+      return messages.jobStatusExpired;
+    default:
+      return messages.jobStatusUnknown;
+  }
+}

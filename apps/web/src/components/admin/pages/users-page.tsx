@@ -7,7 +7,7 @@ import { DataTable } from "@/components/admin/data-table";
 import { FilterBar, FilterField } from "@/components/admin/filter-bar";
 import { Pagination } from "@/components/admin/pagination";
 import { AdminAccessDenied } from "@/components/admin/require-admin";
-import { AdminStatusBadge } from "@/components/admin/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAdminCursorPage } from "@/components/admin/use-admin-cursor";
 import { adminApi } from "@/lib/admin-api";
 import type {
@@ -17,7 +17,11 @@ import type {
   AdminUserStatus,
 } from "@/lib/admin-contracts";
 import { formatDate } from "@/lib/admin-format";
-import { adminMessages, getRoleLabel } from "@/lib/admin-messages";
+import {
+  adminMessages,
+  getRoleLabel,
+  getUserStatusLabel,
+} from "@/lib/admin-messages";
 import type { UserRole } from "@/lib/contracts";
 
 function getUserStatus(user: AdminUserListItem): AdminUserStatus {
@@ -205,7 +209,10 @@ export function AdminUsersPage() {
             id: "status",
             header: adminMessages.usersColumnStatus,
             render: (user) => (
-              <AdminStatusBadge status={getUserStatus(user)} kind="user" />
+              <StatusBadge
+                status={getUserStatus(user)}
+                label={getUserStatusLabel(getUserStatus(user))}
+              />
             ),
           },
           {

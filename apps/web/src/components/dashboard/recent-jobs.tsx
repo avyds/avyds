@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { StatusBadge } from "@/components/dashboard/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ArrowLeftIcon, ChartIcon, PlusIcon } from "@/components/ui/icons";
 import type { JobListItem } from "@/lib/contracts";
-import { messages } from "@/lib/messages";
+import { getJobStatusLabel, messages } from "@/lib/messages";
 
 const createdAtFormatter = new Intl.DateTimeFormat("fa-IR", {
   year: "numeric",
@@ -100,7 +100,10 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
                   </span>
                 </td>
                 <td className={bodyCellClasses}>
-                  <StatusBadge status={job.status} />
+                  <StatusBadge
+                    status={job.status}
+                    label={getJobStatusLabel(job.status)}
+                  />
                 </td>
                 <td className={bodyCellClasses}>
                   <time dateTime={job.createdAt}>
@@ -135,7 +138,10 @@ export function RecentJobs({ jobs }: { jobs: JobListItem[] }) {
             >
               {job.symbol ?? messages.notAvailable}
             </span>
-            <StatusBadge status={job.status} />
+            <StatusBadge
+              status={job.status}
+              label={getJobStatusLabel(job.status)}
+            />
           </div>
           <dl className="mt-3 space-y-1.5 text-xs">
             <div className="flex items-center justify-between gap-2">

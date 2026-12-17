@@ -1,3 +1,5 @@
+import type { PaymentStatus, SubscriptionStatus } from "./contracts";
+
 export const profileMessages = {
   profileTitle: "حساب کاربری",
   profileEyebrow: "پروفایل و امنیت",
@@ -252,3 +254,37 @@ export const profileMessages = {
     "لینک تأیید تغییر ایمیل ناقص است. از بخش امنیت درخواست جدید بدهید.",
   confirmEmailChangeError: "تأیید تغییر ایمیل ممکن نشد. دوباره تلاش کنید.",
 };
+
+export function getPaymentStatusLabel(status: PaymentStatus): string {
+  switch (status) {
+    case "PENDING":
+      return profileMessages.paymentStatusPending;
+    case "PAID":
+      return profileMessages.paymentStatusPaid;
+    case "FAILED":
+      return profileMessages.paymentStatusFailed;
+    case "CANCELED":
+      return profileMessages.paymentStatusCanceled;
+    case "REFUNDED":
+      return profileMessages.paymentStatusRefunded;
+    default:
+      return status;
+  }
+}
+
+export function getSubscriptionStatusLabel(
+  status: SubscriptionStatus,
+): string {
+  switch (status) {
+    case "ACTIVE":
+      return profileMessages.subscriptionStatusActive;
+    case "PENDING":
+      return profileMessages.subscriptionStatusPending;
+    case "CANCELED":
+      return profileMessages.subscriptionStatusCanceled;
+    case "EXPIRED":
+      return profileMessages.subscriptionStatusExpired;
+    default:
+      return status;
+  }
+}

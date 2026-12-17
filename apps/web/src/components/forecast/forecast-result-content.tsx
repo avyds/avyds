@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { StatusBadge } from "@/components/dashboard/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ForecastResultView } from "@/components/forecast/forecast-result-view";
 import { JobProgress } from "@/components/forecast/job-progress";
 import { Alert } from "@/components/ui/alert";
@@ -10,7 +10,7 @@ import { Loading } from "@/components/ui/loading";
 import { PlusIcon } from "@/components/ui/icons";
 import { useJobResult } from "@/hooks/use-job-result";
 import { formatDateTime } from "@/lib/format";
-import { messages } from "@/lib/messages";
+import { getJobStatusLabel, messages } from "@/lib/messages";
 
 interface RetryAlertProps {
   message: string;
@@ -141,7 +141,10 @@ export function ForecastResultContent({ jobId }: { jobId: string }) {
                     {timeframe}
                   </span>
                 ) : null}
-                <StatusBadge status={job.status} />
+                <StatusBadge
+                  status={job.status}
+                  label={getJobStatusLabel(job.status)}
+                />
                 <span className="inline-flex items-center gap-1.5 text-xs">
                   <span className="text-muted">
                     {messages.forecastResultCreatedAt}:

@@ -2,19 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  PaymentStatusBadge,
-  getCurrencyLabel,
-} from "@/components/profile/status-badges";
 import { Loading } from "@/components/ui/loading";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import type { PaymentSummary } from "@/lib/contracts";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import {
+  formatDateTime,
+  formatNumber,
+  getCurrencyLabel,
+} from "@/lib/format";
 import { messages } from "@/lib/messages";
 import { listPayments } from "@/lib/profile-api";
 import { getRequestErrorMessage } from "@/lib/profile-errors";
-import { profileMessages } from "@/lib/profile-messages";
+import {
+  getPaymentStatusLabel,
+  profileMessages,
+} from "@/lib/profile-messages";
 
 const PAGE_SIZE = 20;
 
@@ -204,7 +208,10 @@ export function PaymentsContent() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <PaymentStatusBadge status={payment.status} />
+                    <StatusBadge
+                      status={payment.status}
+                      label={getPaymentStatusLabel(payment.status)}
+                    />
                   </td>
                   <td className="px-4 py-3 text-muted">
                     <time dir="ltr" dateTime={payment.createdAt}>

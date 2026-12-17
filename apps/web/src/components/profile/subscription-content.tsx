@@ -3,16 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { UsageMeter } from "@/components/dashboard/usage-meter";
-import { SubscriptionStatusBadge } from "@/components/profile/status-badges";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { apiFetch } from "@/lib/api-client";
 import type { UsageSummary } from "@/lib/contracts";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 import { getCurrentUser, listSubscriptions } from "@/lib/profile-api";
-import { profileMessages } from "@/lib/profile-messages";
+import {
+  getSubscriptionStatusLabel,
+  profileMessages,
+} from "@/lib/profile-messages";
 import type { SubscriptionSummary } from "@/lib/contracts";
 
 export function SubscriptionContent() {
@@ -152,7 +155,12 @@ export function SubscriptionContent() {
                   <p className="text-xl font-black tracking-tight text-ink">
                     {subscription.planName || subscription.plan.name}
                   </p>
-                  <SubscriptionStatusBadge status={subscription.status} />
+                  <StatusBadge
+                    status={subscription.status}
+                    label={getSubscriptionStatusLabel(
+                      subscription.status,
+                    )}
+                  />
                 </div>
                 <p className="flex flex-wrap items-center gap-1 text-sm text-muted">
                   <span>{profileMessages.subscriptionPeriod}:</span>
@@ -229,7 +237,10 @@ export function SubscriptionContent() {
                           {item.planName || item.plan.name}
                         </td>
                         <td className="px-4 py-3">
-                          <SubscriptionStatusBadge status={item.status} />
+                          <StatusBadge
+                            status={item.status}
+                            label={getSubscriptionStatusLabel(item.status)}
+                          />
                         </td>
                         <td className="px-4 py-3 text-muted">
                           <span className="flex flex-wrap items-center gap-1">
