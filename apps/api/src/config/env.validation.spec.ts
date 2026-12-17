@@ -984,6 +984,36 @@ describe('validateEnv', () => {
     ).toBe(false);
   });
 
+  it('rejects THROTTLE_ENABLED=false in production', () => {
+    expect(() =>
+      validateEnv({
+        ...VALID_ENV,
+        NODE_ENV: 'production',
+        THROTTLE_ENABLED: 'false',
+      }),
+    ).toThrow('THROTTLE_ENABLED must not be false when NODE_ENV=production');
+  });
+
+  it('allows THROTTLE_ENABLED=true in production', () => {
+    const result = validateEnv({
+      ...VALID_ENV,
+      NODE_ENV: 'production',
+      THROTTLE_ENABLED: 'true',
+    });
+
+    expect(result.THROTTLE_ENABLED).toBe(true);
+  });
+
+  it('allows THROTTLE_ENABLED=false outside production', () => {
+    const result = validateEnv({
+      ...VALID_ENV,
+      NODE_ENV: 'development',
+      THROTTLE_ENABLED: 'false',
+    });
+
+    expect(result.THROTTLE_ENABLED).toBe(false);
+  });
+
   it.each(['yes', '1', 'TRUE', 'enabled', 'off'])(
     'fails for invalid THROTTLE_ENABLED: %s',
     (value) => {

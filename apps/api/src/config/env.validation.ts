@@ -605,6 +605,10 @@ export function validateEnv(config: Record<string, unknown>): EnvConfig {
     errors,
   );
 
+  if (nodeEnv === 'production' && !throttleEnabled) {
+    errors.push('THROTTLE_ENABLED must not be false when NODE_ENV=production');
+  }
+
   const enableSwagger = readStrictBoolean(
     config,
     'ENABLE_SWAGGER',

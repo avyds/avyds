@@ -835,7 +835,8 @@ storage از همان کلاینت مشترک `RedisService` استفاده می
 ### `THROTTLE_ENABLED`
 
 - پیش‌فرض `true` است و در `infra/.env.example` هم مستند شده است.
-- فقط برای تست‌ها و E2E خاموش می‌شود: `apps/api/test/setup-env.ts` و `setup-auth-env.ts` مقدار `false` می‌گذارند و overlay `infra/compose.e2e.yml` برای سرویس API `THROTTLE_ENABLED=false` دارد.
+- در `NODE_ENV=production` مقدار `false` در startup رد می‌شود: `validateEnv` خطای `THROTTLE_ENABLED must not be false when NODE_ENV=production` می‌دهد (هم‌راستا با guardهای `BILLING_MODE=manual` و `MAIL_MODE=log`). سرویس api در Compose با `NODE_ENV=production` اجرا می‌شود و `THROTTLE_ENABLED` را از `infra/.env` می‌گیرد (پیش‌فرض `true` وقتی تنظیم نشده باشد)، بنابراین خاموش‌کردن throttle فقط در تست‌ها/E2E که `NODE_ENV` تست است مجاز است.
+- فقط برای تست‌ها و E2E خاموش می‌شود: `apps/api/test/setup-env.ts` و `setup-auth-env.ts` مقدار `false` می‌گذارند و overlay `infra/compose.e2e.yml` برای سرویس API `THROTTLE_ENABLED=false` همراه `NODE_ENV=test` دارد.
 - spec اختصاصی `apps/api/test/rate-limit.e2e-spec.ts` قبل از ساخت app مقدار را `true` می‌کند و burst/header/health را روی Postgres و Redis واقعی می‌سنجد.
 - برای تست دستی با stack اصلی، مقدار `THROTTLE_ENABLED=true` را در `infra/.env` نگه دارید و API را restart کنید.
 
