@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { FormField } from "@/components/auth/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { ApiError } from "@/lib/api-client";
+import { revalidateField, setFieldError } from "@/lib/form-errors";
 import { messages } from "@/lib/messages";
 import { requestAccountDeletion } from "@/lib/profile-api";
 import { getRequestErrorMessage } from "@/lib/profile-errors";
@@ -26,21 +28,55 @@ export function DeleteAccountCard() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
 
   function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
-    setPassword(event.target.value);
+    const value = event.target.value;
+
+    setPassword(value);
     setFieldErrors((current) =>
-      current.password ? { ...current, password: undefined } : current,
+      revalidateField(current, "password", () =>
+        value ? undefined : messages.passwordRequired,
+      ),
     );
     setFormError(null);
   }
 
-  function handleConfirmationChange(event: ChangeEvent<HTMLInputElement>) {
-    setConfirmation(event.target.value);
+  function handlePasswordBlur() {
     setFieldErrors((current) =>
-      current.confirmation ? { ...current, confirmation: undefined } : current,
+      setFieldError(
+        current,
+        "password",
+        password ? undefined : messages.passwordRequired,
+      ),
+    );
+  }
+
+  function handleConfirmationChange(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+
+    setConfirmation(value);
+    setFieldErrors((current) =>
+      revalidateField(current, "confirmation", () =>
+        value.trim() === CONFIRMATION_PHRASE
+          ? undefined
+          : profileMessages.deleteConfirmationError,
+      ),
     );
     setFormError(null);
+  }
+
+  function handleConfirmationBlur() {
+    setFieldErrors((current) =>
+      setFieldError(
+        current,
+        "confirmation",
+        confirmation.trim() === CONFIRMATION_PHRASE
+          ? undefined
+          : profileMessages.deleteConfirmationError,
+      ),
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -64,6 +100,7 @@ export function DeleteAccountCard() {
 
     if (nextErrors.password || nextErrors.confirmation) {
       setFieldErrors(nextErrors);
+      focusFirstError();
       return;
     }
 
@@ -109,7 +146,12 @@ export function DeleteAccountCard() {
         {profileMessages.deleteAccountLead}
       </p>
 
-      <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={handleSubmit}
+        className="mt-5 space-y-4"
+      >
         {formError ? (
           <Alert>{formError}</Alert>
         ) : null}
@@ -123,6 +165,7 @@ export function DeleteAccountCard() {
           required
           value={password}
           onChange={handlePasswordChange}
+          onBlur={handlePasswordBlur}
           error={fieldErrors.password}
         />
 
@@ -135,6 +178,7 @@ export function DeleteAccountCard() {
           required
           value={confirmation}
           onChange={handleConfirmationChange}
+          onBlur={handleConfirmationBlur}
           hint={profileMessages.deleteConfirmationHint}
           error={fieldErrors.confirmation}
         />

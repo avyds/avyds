@@ -842,4 +842,147 @@ describe("ForecastForm", () => {
     ).not.toBeDisabled();
     expectNoDanglingDescribedBy();
   });
+
+  it("focuses the symbol field when it is the first invalid control on submit", async () => {
+    const user = await renderLoadedForm();
+    const symbolInput = screen.getByLabelText(messages.forecastSymbol);
+
+    await user.clear(symbolInput);
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    expect(
+      screen.getByText(messages.forecastSymbolRequired),
+    ).toBeInTheDocument();
+    expect(symbolInput).toHaveFocus();
+  });
+
+  it("focuses the candles field when it is the first invalid control on submit", async () => {
+    const user = await renderLoadedForm();
+    const candlesInput = screen.getByLabelText(messages.forecastCandles);
+
+    await user.clear(candlesInput);
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    expect(
+      screen.getByText(messages.forecastCandlesRequired),
+    ).toBeInTheDocument();
+    expect(candlesInput).toHaveFocus();
+  });
+
+  it("focuses the first analysis checkbox when the group is invalid", async () => {
+    const user = await renderLoadedForm();
+    const technical = screen.getByRole("checkbox", {
+      name: messages.forecastAnalysisTechnical,
+    });
+    const indicator = screen.getByRole("checkbox", {
+      name: messages.forecastAnalysisIndicator,
+    });
+
+    await user.click(technical);
+    await user.click(indicator);
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    expect(
+      screen.getByText(messages.forecastAnalysisRequired),
+    ).toBeInTheDocument();
+    expect(technical).toHaveFocus();
+  });
+
+  it("validates the analysis group on blur and clears the error only after a valid change", async () => {
+    const user = await renderLoadedForm();
+    const technical = screen.getByRole("checkbox", {
+      name: messages.forecastAnalysisTechnical,
+    });
+    const indicator = screen.getByRole("checkbox", {
+      name: messages.forecastAnalysisIndicator,
+    });
+
+    await user.click(technical);
+    await user.click(indicator);
+    await user.click(screen.getByLabelText(messages.forecastSymbol));
+
+    expect(
+      screen.getByText(messages.forecastAnalysisRequired),
+    ).toBeInTheDocument();
+
+    await user.click(technical);
+
+    expect(
+      screen.queryByText(messages.forecastAnalysisRequired),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the symbol error while editing an invalid value and clears it after revalidation", async () => {
+    const user = await renderLoadedForm();
+    const symbolInput = screen.getByLabelText(messages.forecastSymbol);
+
+    await user.clear(symbolInput);
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    await user.type(symbolInput, "$");
+
+    expect(
+      screen.getByText(messages.forecastSymbolInvalid),
+    ).toBeInTheDocument();
+    expect(symbolInput).toHaveAttribute("aria-invalid", "true");
+
+    await user.clear(symbolInput);
+    await user.type(symbolInput, "ETHUSDT");
+
+    expect(
+      screen.queryByText(messages.forecastSymbolInvalid),
+    ).not.toBeInTheDocument();
+    expect(symbolInput).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("keeps the candles error while editing an invalid value", async () => {
+    const user = await renderLoadedForm();
+    const candlesInput = screen.getByLabelText(messages.forecastCandles);
+
+    await user.clear(candlesInput);
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    await user.type(candlesInput, "5");
+
+    expect(screen.getByText(messages.forecastCandlesMin)).toBeInTheDocument();
+    expect(candlesInput).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("treats selects like text inputs for blur, revalidation, and focus", async () => {
+    const user = await renderLoadedForm();
+    const marketSelect = screen.getByLabelText(messages.forecastMarket);
+
+    fireEvent.change(marketSelect, { target: { value: "bogus" } });
+    fireEvent.blur(marketSelect);
+
+    expect(
+      screen.getByText(messages.forecastOptionInvalid),
+    ).toBeInTheDocument();
+    expect(marketSelect).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(marketSelect, { target: { value: "forex" } });
+
+    expect(
+      screen.queryByText(messages.forecastOptionInvalid),
+    ).not.toBeInTheDocument();
+    expect(marketSelect).not.toHaveAttribute("aria-invalid");
+
+    fireEvent.change(marketSelect, { target: { value: "bogus" } });
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    expect(marketSelect).toHaveAttribute("aria-invalid", "true");
+    expect(marketSelect).toHaveFocus();
+  });
 });

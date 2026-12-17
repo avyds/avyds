@@ -4,12 +4,31 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { FormField } from "@/components/auth/form-field";
 import { Alert } from "@/components/ui/alert";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { messages } from "@/lib/messages";
 import { forgotPassword } from "@/lib/profile-api";
 import { profileMessages } from "@/lib/profile-messages";
 
 const EMAIL_MAX_LENGTH = 320;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateEmail(value: string): string | undefined {
+  const email = value.trim();
+
+  if (!email) {
+    return messages.emailRequired;
+  }
+
+  if (email.length > EMAIL_MAX_LENGTH) {
+    return messages.emailTooLong;
+  }
+
+  if (!EMAIL_PATTERN.test(email)) {
+    return messages.emailInvalid;
+  }
+
+  return undefined;
+}
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -18,12 +37,20 @@ export function ForgotPasswordForm() {
   const [accepted, setAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
 
   function handleEmailChange(event: ChangeEvent<HTMLInputElement>) {
-    setEmail(event.target.value);
-    setFieldError(undefined);
+    const value = event.target.value;
+
+    setEmail(value);
+    setFieldError((current) => (current ? validateEmail(value) : current));
     setFormError(null);
     setAccepted(false);
+  }
+
+  function handleEmailBlur() {
+    setFieldError(validateEmail(email));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -34,19 +61,11 @@ export function ForgotPasswordForm() {
     }
 
     const value = email.trim();
+    const emailError = validateEmail(value);
 
-    if (!value) {
-      setFieldError(messages.emailRequired);
-      return;
-    }
-
-    if (value.length > EMAIL_MAX_LENGTH) {
-      setFieldError(messages.emailTooLong);
-      return;
-    }
-
-    if (!EMAIL_PATTERN.test(value)) {
-      setFieldError(messages.emailInvalid);
+    if (emailError) {
+      setFieldError(emailError);
+      focusFirstError();
       return;
     }
 
@@ -66,7 +85,12 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-5">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={handleSubmit}
+      className="space-y-5"
+    >
       {accepted ? (
         <Alert tone="success" role="status">
           {profileMessages.forgotAccepted}
@@ -86,6 +110,7 @@ export function ForgotPasswordForm() {
         required
         value={email}
         onChange={handleEmailChange}
+        onBlur={handleEmailBlur}
         error={fieldError}
       />
 

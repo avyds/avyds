@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loading } from "@/components/ui/loading";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/profile-api";
@@ -14,6 +15,20 @@ import { profileMessages } from "@/lib/profile-messages";
 import type { ApiKeyRecord, CreatedApiKey } from "@/lib/profile-contracts";
 
 const NAME_MAX_LENGTH = 64;
+
+function validateName(value: string): string | undefined {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return profileMessages.apiKeyNameRequired;
+  }
+
+  if (trimmed.length > NAME_MAX_LENGTH) {
+    return profileMessages.apiKeyNameTooLong;
+  }
+
+  return undefined;
+}
 
 export function ApiKeysContent() {
   const [apiKeys, setApiKeys] = useState<ApiKeyRecord[]>([]);
@@ -36,6 +51,8 @@ export function ApiKeysContent() {
   const revoking = useRef(false);
   const controllerRef = useRef<AbortController | null>(null);
   const statusRef = useRef<HTMLParagraphElement | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
 
   const load = useCallback(async (signal: AbortSignal) => {
     try {
@@ -127,14 +144,11 @@ export function ApiKeysContent() {
     setCopyError(null);
 
     const trimmed = name.trim();
+    const nameError = validateName(trimmed);
 
-    if (!trimmed) {
-      setNameError(profileMessages.apiKeyNameRequired);
-      return;
-    }
-
-    if (trimmed.length > NAME_MAX_LENGTH) {
-      setNameError(profileMessages.apiKeyNameTooLong);
+    if (nameError) {
+      setNameError(nameError);
+      focusFirstError();
       return;
     }
 
@@ -232,7 +246,12 @@ export function ApiKeysContent() {
           {profileMessages.apiKeysLead}
         </p>
 
-        <form noValidate onSubmit={handleCreate} className="mt-5 space-y-4">
+        <form
+          ref={formRef}
+          noValidate
+          onSubmit={handleCreate}
+          className="mt-5 space-y-4"
+        >
           {createError ? (
             <Alert>{createError}</Alert>
           ) : null}
@@ -246,10 +265,15 @@ export function ApiKeysContent() {
                 autoComplete="off"
                 value={name}
                 onChange={(event) => {
-                  setName(event.target.value);
-                  setNameError(undefined);
+                  const value = event.target.value;
+
+                  setName(value);
+                  setNameError((current) =>
+                    current ? validateName(value) : current,
+                  );
                   setCreateError(null);
                 }}
+                onBlur={() => setNameError(validateName(name))}
                 hint={profileMessages.apiKeyNameHint}
                 error={nameError}
               />

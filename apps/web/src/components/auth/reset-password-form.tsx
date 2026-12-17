@@ -4,14 +4,38 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { FormField } from "@/components/auth/form-field";
 import { Alert } from "@/components/ui/alert";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { ApiError } from "@/lib/api-client";
+import { revalidateField, setFieldError } from "@/lib/form-errors";
 import { messages } from "@/lib/messages";
 import { resetPassword } from "@/lib/profile-api";
 import { profileMessages } from "@/lib/profile-messages";
 
+const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MAX_LENGTH = 128;
+
 interface FieldErrors {
   newPassword?: string;
   confirmPassword?: string;
+}
+
+function validateNewPassword(value: string): string | undefined {
+  if (value.length < PASSWORD_MIN_LENGTH) {
+    return messages.passwordTooShort;
+  }
+
+  if (value.length > PASSWORD_MAX_LENGTH) {
+    return messages.passwordTooLong;
+  }
+
+  return undefined;
+}
+
+function validateConfirmPassword(
+  value: string,
+  newPassword: string,
+): string | undefined {
+  return value === newPassword ? undefined : profileMessages.passwordMismatch;
 }
 
 export function ResetPasswordForm({ token }: { token: string }) {
@@ -22,6 +46,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [succeeded, setSucceeded] = useState(false);
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
 
   if (!token) {
     return (
@@ -48,21 +74,48 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
-    setNewPassword(event.target.value);
+    const value = event.target.value;
+
+    setNewPassword(value);
     setErrors((current) =>
-      current.newPassword ? { ...current, newPassword: undefined } : current,
+      revalidateField(current, "newPassword", () =>
+        validateNewPassword(value),
+      ),
+    );
+    setErrors((current) =>
+      revalidateField(current, "confirmPassword", () =>
+        validateConfirmPassword(confirmPassword, value),
+      ),
     );
     setFormError(null);
   }
 
-  function handleConfirmChange(event: ChangeEvent<HTMLInputElement>) {
-    setConfirmPassword(event.target.value);
+  function handlePasswordBlur() {
     setErrors((current) =>
-      current.confirmPassword
-        ? { ...current, confirmPassword: undefined }
-        : current,
+      setFieldError(current, "newPassword", validateNewPassword(newPassword)),
+    );
+  }
+
+  function handleConfirmChange(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+
+    setConfirmPassword(value);
+    setErrors((current) =>
+      revalidateField(current, "confirmPassword", () =>
+        validateConfirmPassword(value, newPassword),
+      ),
     );
     setFormError(null);
+  }
+
+  function handleConfirmBlur() {
+    setErrors((current) =>
+      setFieldError(
+        current,
+        "confirmPassword",
+        validateConfirmPassword(confirmPassword, newPassword),
+      ),
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -73,21 +126,23 @@ export function ResetPasswordForm({ token }: { token: string }) {
     }
 
     const nextErrors: FieldErrors = {};
+    const newPasswordError = validateNewPassword(newPassword);
+    const confirmPasswordError = validateConfirmPassword(
+      confirmPassword,
+      newPassword,
+    );
 
-    if (newPassword.length < 8) {
-      nextErrors.newPassword = messages.passwordTooShort;
+    if (newPasswordError) {
+      nextErrors.newPassword = newPasswordError;
     }
 
-    if (newPassword.length > 128) {
-      nextErrors.newPassword = messages.passwordTooLong;
-    }
-
-    if (newPassword !== confirmPassword) {
-      nextErrors.confirmPassword = profileMessages.passwordMismatch;
+    if (confirmPasswordError) {
+      nextErrors.confirmPassword = confirmPasswordError;
     }
 
     if (nextErrors.newPassword || nextErrors.confirmPassword) {
       setErrors(nextErrors);
+      focusFirstError();
       return;
     }
 
@@ -112,7 +167,12 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-5">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={handleSubmit}
+      className="space-y-5"
+    >
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
@@ -126,6 +186,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         required
         value={newPassword}
         onChange={handlePasswordChange}
+        onBlur={handlePasswordBlur}
         error={errors.newPassword}
         hint={messages.passwordHint}
       />
@@ -139,6 +200,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         required
         value={confirmPassword}
         onChange={handleConfirmChange}
+        onBlur={handleConfirmBlur}
         error={errors.confirmPassword}
       />
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FormField } from "@/components/auth/form-field";
 import { Alert } from "@/components/ui/alert";
 import { CheckIcon } from "@/components/ui/icons";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { formatDateTime } from "@/lib/format";
 import { messages } from "@/lib/messages";
 import { updateProfile } from "@/lib/profile-api";
@@ -22,6 +23,8 @@ export function ProfileForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
 
   useEffect(() => {
     let active = true;
@@ -41,11 +44,23 @@ export function ProfileForm() {
     return null;
   }
 
+  function validateDisplayName(value: string): string | undefined {
+    return value.trim().length > DISPLAY_NAME_MAX_LENGTH
+      ? profileMessages.displayNameTooLong
+      : undefined;
+  }
+
   function handleDisplayNameChange(event: ChangeEvent<HTMLInputElement>) {
-    setDisplayName(event.target.value);
-    setFieldError(undefined);
+    const value = event.target.value;
+
+    setDisplayName(value);
+    setFieldError((current) => (current ? validateDisplayName(value) : current));
     setFormError(null);
     setSuccessMessage(null);
+  }
+
+  function handleDisplayNameBlur() {
+    setFieldError(validateDisplayName(displayName));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -59,9 +74,11 @@ export function ProfileForm() {
     setSuccessMessage(null);
 
     const trimmed = displayName.trim();
+    const displayNameError = validateDisplayName(displayName);
 
-    if (trimmed.length > DISPLAY_NAME_MAX_LENGTH) {
-      setFieldError(profileMessages.displayNameTooLong);
+    if (displayNameError) {
+      setFieldError(displayNameError);
+      focusFirstError();
       return;
     }
 
@@ -121,7 +138,12 @@ export function ProfileForm() {
         </span>
       </div>
 
-      <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-5">
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={handleSubmit}
+        className="mt-6 space-y-5"
+      >
         {formError ? (
           <Alert>{formError}</Alert>
         ) : null}
@@ -139,6 +161,7 @@ export function ProfileForm() {
           autoComplete="name"
           value={displayName}
           onChange={handleDisplayNameChange}
+          onBlur={handleDisplayNameBlur}
           hint={profileMessages.displayNameHint}
           error={fieldError}
         />

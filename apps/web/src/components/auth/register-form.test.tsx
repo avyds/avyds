@@ -27,6 +27,16 @@ beforeEach(() => {
 });
 
 describe("RegisterForm", () => {
+  it("moves focus to the email field on an empty submit", async () => {
+    const user = userEvent.setup();
+
+    render(<RegisterForm />);
+
+    await user.click(screen.getByRole("button", { name: messages.register }));
+
+    expect(screen.getByLabelText(messages.email)).toHaveFocus();
+  });
+
   it("associates labels, hint, and the short-password error with the inputs", async () => {
     const user = userEvent.setup();
 

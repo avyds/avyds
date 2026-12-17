@@ -94,4 +94,40 @@ describe("ApiKeysContent", () => {
     expect(status).toHaveTextContent(profileMessages.apiKeyRevokedMessage);
     await waitFor(() => expect(status).toHaveFocus());
   });
+
+  it("focuses the name field when creating a key without a name", async () => {
+    const user = userEvent.setup();
+
+    render(<ApiKeysContent />);
+
+    const nameInput = await screen.findByLabelText(profileMessages.apiKeyName);
+
+    await user.click(
+      screen.getByRole("button", { name: profileMessages.apiKeyCreate }),
+    );
+
+    expect(nameInput).toHaveFocus();
+    expect(
+      screen.getByText(profileMessages.apiKeyNameRequired),
+    ).toBeInTheDocument();
+    expect(mocks.createApiKey).not.toHaveBeenCalled();
+  });
+
+  it("keeps the name error while the value is still invalid", async () => {
+    const user = userEvent.setup();
+
+    render(<ApiKeysContent />);
+
+    const nameInput = await screen.findByLabelText(profileMessages.apiKeyName);
+
+    await user.click(
+      screen.getByRole("button", { name: profileMessages.apiKeyCreate }),
+    );
+    await user.type(nameInput, " ");
+
+    expect(
+      screen.getByText(profileMessages.apiKeyNameRequired),
+    ).toBeInTheDocument();
+    expect(nameInput).toHaveAttribute("aria-invalid", "true");
+  });
 });

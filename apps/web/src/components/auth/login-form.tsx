@@ -11,7 +11,9 @@ import { useRouter } from "next/navigation";
 import { FormField } from "@/components/auth/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Loading } from "@/components/ui/loading";
+import { useFocusFirstError } from "@/hooks/use-focus-first-error";
 import { ApiError } from "@/lib/api-client";
+import { revalidateField, setFieldError } from "@/lib/form-errors";
 import { messages } from "@/lib/messages";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -41,6 +43,10 @@ function validateEmail(value: string): string | undefined {
   return undefined;
 }
 
+function validatePassword(value: string): string | undefined {
+  return value ? undefined : messages.passwordRequired;
+}
+
 function getLoginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (
@@ -68,6 +74,8 @@ export function LoginForm() {
   const router = useRouter();
   const redirected = useRef(false);
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -82,19 +90,35 @@ export function LoginForm() {
   }, [router, status]);
 
   function handleEmailChange(event: ChangeEvent<HTMLInputElement>) {
-    setEmail(event.target.value);
+    const value = event.target.value;
+
+    setEmail(value);
     setErrors((current) =>
-      current.email ? { ...current, email: undefined } : current,
+      revalidateField(current, "email", () => validateEmail(value)),
     );
     setFormError(null);
   }
 
-  function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
-    setPassword(event.target.value);
+  function handleEmailBlur() {
     setErrors((current) =>
-      current.password ? { ...current, password: undefined } : current,
+      setFieldError(current, "email", validateEmail(email)),
+    );
+  }
+
+  function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+
+    setPassword(value);
+    setErrors((current) =>
+      revalidateField(current, "password", () => validatePassword(value)),
     );
     setFormError(null);
+  }
+
+  function handlePasswordBlur() {
+    setErrors((current) =>
+      setFieldError(current, "password", validatePassword(password)),
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -113,12 +137,15 @@ export function LoginForm() {
       nextErrors.email = emailError;
     }
 
-    if (!password) {
-      nextErrors.password = messages.passwordRequired;
+    const passwordError = validatePassword(password);
+
+    if (passwordError) {
+      nextErrors.password = passwordError;
     }
 
     if (nextErrors.email || nextErrors.password) {
       setErrors(nextErrors);
+      focusFirstError();
       return;
     }
 
@@ -149,7 +176,12 @@ export function LoginForm() {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-5">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={handleSubmit}
+      className="space-y-5"
+    >
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
@@ -163,6 +195,7 @@ export function LoginForm() {
         required
         value={email}
         onChange={handleEmailChange}
+        onBlur={handleEmailBlur}
         error={errors.email}
       />
 
@@ -175,6 +208,7 @@ export function LoginForm() {
         required
         value={password}
         onChange={handlePasswordChange}
+        onBlur={handlePasswordBlur}
         error={errors.password}
       />
 
