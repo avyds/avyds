@@ -160,6 +160,7 @@ curl -fsS https://signalo.avyd.ir/api/health/ready
   healthy باشند no-op است) و بعد، اگر postgres در حال اجرا باشد، بک‌آپ می‌گیرد
   (`/root/srv/signalo-backups`، خارج از repo).
 - بک‌آپ زمان‌بندی‌شده: `staging-host-setup.sh` تایمر روزانه‌ی `signalo-backup.timer` را نصب و فعال می‌کند (تنظیمات در `/etc/signalo/backup.env`، کپی off-host با `OFFSITE_RSYNC_TARGET`). جزئیات و دستورهای بررسی: [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۱۴.
+- برای migration قفل‌ساز (index/constraint روی جدول بزرگ)، `MIGRATION_SAFE_WINDOW=1 ./scripts/deploy-staging.sh` را بزنید: درست قبل از `migrate` فقط `api`/`worker` متوقف می‌شوند و بعد با کد جدید بالا می‌آیند. پیش‌فرض (`0`) رفتار فعلی CD را تغییر نمی‌دهد. چک‌لیست کامل، الگوی `CREATE INDEX CONCURRENTLY` بیرون از تراکنش Prisma و expand→contract: [`SAAS_OPERATIONS_FA.md`](SAAS_OPERATIONS_FA.md) بخش ۶.
 - rollback و restore طبق بخش‌های ۳ و ۵ همان سند انجام می‌شود؛ روی استیجینگ هم
   `down-clean` و حذف volume ممنوع است مگر روی دیتابیس disposable.
 
