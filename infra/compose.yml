@@ -404,9 +404,10 @@ services:
       - SETGID
     # #30 hardening: read-only rootfs. nginx writes only its temp/cache dirs
     # (client_body/proxy/fastcgi/uwsgi/scgi_temp), the pid file under /run and
-    # occasional /tmp files; access/error logs stay symlinked to stdout/stderr
-    # in the image, so /var/log/nginx needs no tmpfs. Existing-state boot
-    # evidence (host-mounted mode-600 TLS key): ops doc section 22.
+    # occasional /tmp files; access/error logs go to /dev/stdout and
+    # /dev/stderr (issue #67), so /var/log/nginx is unused and needs no tmpfs.
+    # Existing-state boot evidence (host-mounted mode-600 TLS key): ops doc
+    # section 22.
     read_only: true
     tmpfs:
       - /var/cache/nginx

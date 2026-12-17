@@ -503,6 +503,7 @@ make logs SERVICE=api
 make logs SERVICE=worker
 make logs SERVICE=postgres
 make logs SERVICE=redis
+make logs SERVICE=nginx
 ```
 
 برای بازه‌ی مشخص بدون follow:
@@ -513,6 +514,7 @@ docker compose --env-file infra/.env -f infra/compose.yml logs --since=30m --no-
 ```
 
 - لاگ API و worker به‌صورت JSON است. API فیلدهای `event=http_request`، `requestId`، method/path/status/duration دارد؛ worker فیلدهای `event`، `jobId`، `attempt`، `durationMs` و `errorCode` دارد.
+- لاگ nginx هم روی استریم‌های کانتینر است (`access_log /dev/stdout` با فرمت `main` و `error_log /dev/stderr notice`؛ issue #67) و با `docker logs signalo-nginx-1` یا `make logs SERVICE=nginx` دیده می‌شود. فرمت access عمداً فقط `$uri` را چاپ می‌کند و نه `$request`/`$request_uri`/`$args`؛ بنابراین query string درخواست‌ها — از جمله `Authority`/`Status` در callback زرین‌پال — در access log نوشته نمی‌شود.
 - برای همبستگی incident، `requestId` را از header/body پاسخ و `jobId` را از DB/پاسخ نگه دارید.
 - Compose برای همه‌ی سرویس‌ها `json-file` با rotation `max-size=10m` و `max-file=3` تنظیم کرده است. برای نگهداری بلندمدت، log shipping/ELK خارج از T63 است؛ در عوض disk را مانیتور کنید.
 - هیچ token، cookie، API key، password، Redis URL کامل یا body درخواست log نمی‌شود. هنگام کپی log برای تیکت هم secret اضافه نکنید.
@@ -1109,7 +1111,7 @@ services:
 | `api` | بله | `/tmp` | بله | فقط `HOME`/`TMPDIR=/tmp` (کش موتور Prisma و فایل‌های موقت argon2/Node) |
 | `web` | بله | `/tmp`، `/app/.next/cache` | بله | کش ISR/fetch/image نکست (قابل دور ریختن؛ بعد از هر recreate از نو ساخته می‌شود) |
 | `worker` | بله (از قبل) | `/tmp` | بله (از قبل) | — |
-| `nginx` | بله | `/var/cache/nginx`، `/run`، `/tmp` | بله | logها در image به stdout/stderr سیم‌لینک‌اند؛ TLS و کانفیگ فقط mount خواندنی |
+| `nginx` | بله | `/var/cache/nginx`، `/run`، `/tmp` | بله | logها مستقیماً به `/dev/stdout`/`/dev/stderr` می‌روند (#67)؛ TLS و کانفیگ فقط mount خواندنی |
 | `nginx-e2e` (overlay) | بله | همان `nginx` | بله | همان `nginx` بدون کلید TLS و بدون `DAC_OVERRIDE` |
 | `mailpit` (پروفایل `mail`) | بله | `/tmp` | بله | store در حافظه است؛ فقط سرویس توسعه‌ای |
 | `migrate` (پروفایل `tools`) | بله | `/tmp` | بله | `cap_drop: [ALL]`؛ Prisma engine cache و فایل موقت SQL بوت‌استرپ فقط در `/tmp` نوشته می‌شوند |
