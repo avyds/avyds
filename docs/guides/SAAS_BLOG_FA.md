@@ -28,6 +28,8 @@
 | `DELETE /api/admin/blog/tags/:id` | حذف تگ |
 
 همه عملیات‌های مدیریتی در `AdminAuditLog` با اکشن‌های `BLOG_*` ثبت می‌شوند.
+ثبت audit در همان `$transaction` تغییر بلاگ انجام می‌شود؛ اگر audit شکست بخورد،
+تغییر rollback می‌شود و پاسخ 500 است بدون نوشتن جزئی.
 فرانت ادمین: `/admin/blog` در `apps/web` (همچنین `/blog`، `/blog/[slug]`،
 `/blog/tag/[tag]` و RSS در `/blog/rss.xml` عمومی‌اند).
 
