@@ -117,6 +117,14 @@ describe("PriceChart", () => {
     );
     expect(summary).toHaveTextContent(formatNumber(131.5));
     expect(summary?.textContent).not.toMatch(/[0-9]/);
+
+    // 44px touch targets (issue #46) on the layer chips and the bulk action.
+    expect(
+      screen.getByRole("button", { name: messages.forecastChartEma12 }),
+    ).toHaveClass("min-h-11");
+    expect(
+      screen.getByRole("button", { name: messages.forecastChartShowAllLayers }),
+    ).toHaveClass("min-h-11");
   });
 
   it("localizes every canvas string it owns", () => {

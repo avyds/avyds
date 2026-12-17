@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 import { blogMessages } from "../src/lib/blog-messages";
+import { messages } from "../src/lib/messages";
 
 test.describe("marketing and blog", () => {
   test("home page renders public header, hero and footer", async ({
@@ -26,6 +27,37 @@ test.describe("marketing and blog", () => {
         .getByRole("contentinfo")
         .getByRole("link", { name: "شرایط استفاده" }),
     ).toBeVisible();
+  });
+
+  test("360px viewport keeps header controls at the 44px touch target", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/");
+
+    const menuButton = page.getByRole("button", { name: messages.siteMenu });
+    await expect(menuButton).toBeVisible();
+
+    const menuBox = await menuButton.boundingBox();
+    expect(menuBox).not.toBeNull();
+    expect(menuBox!.width).toBeGreaterThanOrEqual(44);
+    expect(menuBox!.height).toBeGreaterThanOrEqual(44);
+
+    // No horizontal overflow at the narrowest supported width.
+    const scrollWidth = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(scrollWidth).toBeLessThanOrEqual(360);
+
+    await menuButton.click();
+    const mobileNav = page.locator("#site-mobile-nav");
+    await expect(mobileNav).toBeVisible();
+
+    for (const link of await mobileNav.getByRole("link").all()) {
+      const box = await link.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
   });
 
   test("all marketing pages load with header and footer", async ({ page }) => {

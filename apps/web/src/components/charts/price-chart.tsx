@@ -1021,7 +1021,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
           <button
             type="button"
             onClick={showAllLayers}
-            className="text-xs font-semibold text-mint-700 transition-colors hover:text-mint-800 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="inline-flex min-h-11 items-center text-xs font-semibold text-mint-700 transition-colors hover:text-mint-800 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {messages.forecastChartShowAllLayers}
           </button>
@@ -1036,7 +1036,7 @@ export function PriceChart({ result }: { result: ForecastResult }) {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => toggleLayer(layer.key)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${
                   isActive
                     ? "border-ink bg-paper text-ink"
                     : "border-line bg-canvas text-muted line-through"

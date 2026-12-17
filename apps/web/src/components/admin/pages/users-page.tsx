@@ -190,7 +190,7 @@ export function AdminUsersPage() {
               <Link
                 href={`/admin/users/${user.id}`}
                 dir="ltr"
-                className="font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
+                className="inline-flex min-h-11 items-center font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
               >
                 {user.email}
               </Link>
@@ -243,7 +243,7 @@ export function AdminUsersPage() {
             render: (user) => (
               <Link
                 href={`/admin/users/${user.id}`}
-                className="font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
+                className="inline-flex min-h-11 items-center font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
               >
                 {adminMessages.usersOpen}
               </Link>

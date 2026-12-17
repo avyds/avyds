@@ -193,7 +193,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="relative min-h-screen overflow-x-clip">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:start-3 focus:z-50 focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:start-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper focus:shadow-lg"
       >
         {messages.skipToContent}
       </a>
@@ -215,7 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={item.href}
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors duration-200 ${
+                    className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors duration-200 ${
                       isActive
                         ? "bg-ink text-paper shadow-raise"
                         : "text-muted hover:bg-ink/5 hover:text-ink"
@@ -257,7 +257,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   aria-expanded={isMenuOpen}
                   aria-haspopup="menu"
                   aria-label={profileMessages.accountMenu}
-                  className="flex items-center gap-2 rounded-full border border-line bg-paper/80 p-1 sm:py-1 sm:pe-3 sm:ps-1"
+                  className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line bg-paper/80 p-1 sm:justify-start sm:py-1 sm:pe-3 sm:ps-1"
                 >
                   <span
                     aria-hidden="true"
@@ -301,7 +301,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         closeMenu();
                         menuButtonRef.current?.focus();
                       }}
-                      className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
+                      className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                     >
                       {profileMessages.profileLink}
                     </Link>
@@ -313,7 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         closeMenu();
                         menuButtonRef.current?.focus();
                       }}
-                      className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
+                      className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                     >
                       {messages.plans}
                     </Link>
@@ -326,7 +326,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                           closeMenu();
                           menuButtonRef.current?.focus();
                         }}
-                        className="block rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
+                        className="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                       >
                         {profileMessages.adminLink}
                       </Link>
@@ -379,7 +379,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }}
                 disabled={isResending}
                 aria-busy={isResending}
-                className="shrink-0 rounded-lg border border-warning-300 bg-paper px-3 py-1.5 text-xs font-bold text-warning-900 transition-colors hover:bg-warning-100 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-warning-300 bg-paper px-3 py-1.5 text-xs font-bold text-warning-900 transition-colors hover:bg-warning-100 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isResending
                   ? profileMessages.resendingVerification
@@ -387,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
               <Link
                 href="/profile/security"
-                className="shrink-0 text-xs font-bold underline underline-offset-4"
+                className="inline-flex min-h-11 shrink-0 items-center text-xs font-bold underline underline-offset-4"
               >
                 {profileMessages.tabSecurity}
               </Link>

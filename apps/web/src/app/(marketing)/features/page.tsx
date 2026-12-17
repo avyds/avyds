@@ -278,8 +278,8 @@ export default function FeaturesPage() {
         <h2 id="features-faq" className="section-heading text-2xl">سؤال‌های فنی پرتکرار</h2>
         {faqs.map((f) => (
           <details key={f.q} className="group rounded-2xl border border-line bg-paper px-5 py-4 shadow-card">
-            <summary className="cursor-pointer list-none text-sm font-black text-ink [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center justify-between gap-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-black text-ink [&::-webkit-details-marker]:hidden">
+              <span className="flex w-full items-center justify-between gap-3">
                 {f.q}
                 <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line text-muted group-open:rotate-45 group-open:border-mint-500 group-open:text-mint-700">+</span>
               </span>

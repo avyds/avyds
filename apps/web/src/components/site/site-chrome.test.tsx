@@ -62,6 +62,10 @@ describe("SiteHeader", () => {
       name: messages.siteMenu,
     });
 
+    // 44px touch target (issue #46): the visual icon stays small, the button
+    // itself must meet the project minimum.
+    expect(menuButton).toHaveClass("h-11", "w-11");
+
     // The mobile nav (id="site-mobile-nav") is closed initially. Note the
     // desktop nav renders the same links, so scope queries to the panel.
     expect(document.getElementById("site-mobile-nav")).not.toBeInTheDocument();
@@ -108,5 +112,13 @@ describe("SiteFooter", () => {
     render(<SiteFooter />);
     expect(screen.getByText("شرایط استفاده")).toBeInTheDocument();
     expect(screen.getByText("حریم خصوصی")).toBeInTheDocument();
+  });
+
+  it("gives footer links a 44px touch target", () => {
+    render(<SiteFooter />);
+
+    expect(
+      screen.getByRole("link", { name: "شرایط استفاده" }),
+    ).toHaveClass("min-h-11");
   });
 });

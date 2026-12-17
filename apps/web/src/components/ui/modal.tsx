@@ -203,7 +203,7 @@ export function Modal({
               type="button"
               onClick={() => onCloseRef.current()}
               aria-label={messages.close}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-paper text-xl leading-none text-muted transition-colors hover:border-ink/25 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-paper text-xl leading-none text-muted transition-colors hover:border-ink/25 hover:bg-canvas hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span aria-hidden="true" className="-mt-0.5">×</span>
             </button>
