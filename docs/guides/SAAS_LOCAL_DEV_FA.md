@@ -300,6 +300,12 @@ DLQ روی `forecast:dlq` با `DlqEntry v1` و همین شکل داخلی نو�
 
 reasonهای فعلی: `missing_payload`، `payload_too_large`، `invalid_json`، `invalid_contract` و `job_not_found`. برای JSON خراب، `originalPayload` رشته خام است؛ برای قرارداد نامعتبر، شیء parse‌شده. محدودیت اندازه با `FORECAST_MAX_RESULT_BYTES` (پیش‌فرض 524288 بایت) اعمال می‌شود.
 
+وقتی payload نامعتبر job را قابل شناسایی کند، job به‌جای ماندن تا timeout همان‌جا نهایی می‌شود:
+
+- برای قرارداد نامعتبر (بعد از parse)، `jobId` با validator استخراج می‌شود و اگر `attempt` عددی معتبر باشد، گذار به `FAILED`/`CONTRACT_ERROR` فقط با attempt برابر انجام می‌شود؛ پیام stale از attempt قبلی نه job تلاش‌دوباره‌شده را fail می‌کند و نه `usage_ledger` آن را آزاد می‌کند (همان گارد attempt مسیر نتیجه معتبر). اگر `attempt` عددی نباشد، مثل قبل فقط status/`jobId` گارد است.
+- برای payload بزرگ‌تر از سقف یا JSON خراب، `jobId`/`attempt` فقط از چند کیلوبایت اول (`JOB_HINT_SCAN_BYTES`، بدون parse کامل و با الگوهای خطی bounded) خوانده می‌شود؛ فقط `jobId` به شکل UUID پذیرفته می‌شود تا payload مخرب consumer را به query با uuid نامعتبر تبدیل نکند. اگر پیدا شود، job فوراً با `CONTRACT_ERROR` نهایی و سهمیه آزاد می‌شود و پیام مثل قبل به DLQ و سپس ACK می‌رود.
+- اگر `jobId` قابل استخراج نباشد (از جمله `missing_payload`)، رفتار قبلی است: فقط DLQ + ACK و job (اگر باشد) تا `FORECAST_JOB_TIMEOUT_SECONDS` توسط timeout sweeper منقضی می‌شود.
+
 اگر consumer وسط کار restart شود، پیام‌های pending با `XAUTOCLAIM` بعد از `FORECAST_RESULTS_CLAIM_IDLE_MS` claim و دوباره پردازش می‌شوند. retry خودکار job، attempt جدید و trim ایمن stream در T62 اضافه شدند (بخش ۲۶)؛ timeout در T27 اضافه شد.
 
 تنظیمات:

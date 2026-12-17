@@ -288,6 +288,120 @@ describe('ForecastResultConsumer', () => {
     expect(validate).not.toHaveBeenCalled();
   });
 
+  it('moves a missing payload to the DLQ and ACKs it without touching a job', async () => {
+    await expect(service.processMessage(message(null))).resolves.toBe(true);
+
+    const entry = readDlqPayload(xadd);
+
+    expect(entry.reason).toBe('missing_payload');
+    expect(entry.originalPayload).toBeNull();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(xack).toHaveBeenCalled();
+  });
+
+  it('fails an oversized result promptly when jobId and attempt are extractable', async () => {
+    const raw = `{"schemaVersion":"result.v1","jobId":"${JOB_ID}","attempt":1,"result":{${'x'.repeat(2048)}`;
+
+    await expect(service.processMessage(message(raw))).resolves.toBe(true);
+
+    expect(tx.job.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: JOB_ID,
+        status: { in: [JobStatus.QUEUED, JobStatus.RUNNING] },
+        attempt: 1,
+      },
+      data: expect.objectContaining({
+        status: JobStatus.FAILED,
+        errorCode: 'CONTRACT_ERROR',
+        errorMessage: 'invalid result contract',
+        errorRetryable: false,
+        finishedAt: expect.any(Date),
+      }),
+    });
+    expect(releaseUsage).toHaveBeenCalledWith(tx, JOB_ID);
+    expect(validate).not.toHaveBeenCalled();
+
+    const entry = readDlqPayload(xadd);
+
+    expect(entry.reason).toBe('payload_too_large');
+    expect(entry.originalPayload).toBe(raw);
+    expect(xack).toHaveBeenCalledWith(
+      'forecast:results',
+      'forecast-api',
+      '1-0',
+    );
+  });
+
+  it('does not fail a retried job from a stale oversized result', async () => {
+    const raw = `{"jobId":"${JOB_ID}","attempt":0,${'x'.repeat(2048)}`;
+    // The job was retried: only the current attempt may transition it.
+    tx.job.updateMany.mockImplementation(
+      ({ where }: { where: { attempt?: number } }) => ({
+        count: where.attempt === 1 ? 1 : 0,
+      }),
+    );
+
+    await expect(service.processMessage(message(raw))).resolves.toBe(true);
+
+    expect(tx.job.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: JOB_ID, attempt: 0 }),
+      }),
+    );
+    expect(releaseUsage).not.toHaveBeenCalled();
+    expect(xack).toHaveBeenCalled();
+  });
+
+  it('fails the job for a malformed envelope with an extractable jobId', async () => {
+    const raw = `{"schemaVersion":"result.v1","jobId":"${JOB_ID}","attempt":0,"result":{not-json}`;
+
+    await expect(service.processMessage(message(raw))).resolves.toBe(true);
+
+    expect(tx.job.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: JOB_ID, attempt: 0 }),
+      }),
+    );
+    expect(releaseUsage).toHaveBeenCalledWith(tx, JOB_ID);
+
+    const entry = readDlqPayload(xadd);
+
+    expect(entry.reason).toBe('invalid_json');
+    expect(xack).toHaveBeenCalled();
+  });
+
+  it('leaves payloads without an extractable jobId to the timeout sweeper', async () => {
+    // Nothing identifies the job, so the message is only DLQ+ACKed and the
+    // job (if any) still expires through the 900s timeout as before.
+    await expect(
+      service.processMessage(message('{"schemaVersion":"result.v1"')),
+    ).resolves.toBe(true);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(readDlqPayload(xadd).reason).toBe('invalid_json');
+    expect(xack).toHaveBeenCalled();
+  });
+
+  it('does not scan for a jobId beyond the bounded prefix of a hostile payload', async () => {
+    const raw = `${'x'.repeat(10_000)}"jobId":"${JOB_ID}"`;
+
+    await expect(service.processMessage(message(raw))).resolves.toBe(true);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(readDlqPayload(xadd).reason).toBe('payload_too_large');
+    expect(xack).toHaveBeenCalled();
+  });
+
+  it('ignores a non-uuid jobId hint instead of poisoning the consumer', async () => {
+    const raw = `{"jobId":"not-a-uuid",${'x'.repeat(2048)}`;
+
+    await expect(service.processMessage(message(raw))).resolves.toBe(true);
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(readDlqPayload(xadd).reason).toBe('payload_too_large');
+    expect(xack).toHaveBeenCalled();
+  });
+
   it('fails a job with CONTRACT_ERROR and sends invalid contracts to the DLQ', async () => {
     validate.mockReturnValue({ ok: false, errors: ['/status is invalid'] });
     extractJobId.mockReturnValue(JOB_ID);
@@ -335,6 +449,115 @@ describe('ForecastResultConsumer', () => {
     ).resolves.toBe(true);
 
     expect(releaseUsage).not.toHaveBeenCalled();
+  });
+
+  it('fails the current attempt for an invalid contract with a matching attempt', async () => {
+    validate.mockReturnValue({ ok: false, errors: ['/status is invalid'] });
+    extractJobId.mockReturnValue(JOB_ID);
+
+    await expect(
+      service.processMessage(
+        message(
+          JSON.stringify({
+            schemaVersion: 'result.v2',
+            jobId: JOB_ID,
+            attempt: 1,
+          }),
+        ),
+      ),
+    ).resolves.toBe(true);
+
+    expect(tx.job.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: JOB_ID,
+        status: { in: [JobStatus.QUEUED, JobStatus.RUNNING] },
+        attempt: 1,
+      },
+      data: expect.objectContaining({
+        status: JobStatus.FAILED,
+        errorCode: 'CONTRACT_ERROR',
+      }),
+    });
+    expect(releaseUsage).toHaveBeenCalledWith(tx, JOB_ID);
+  });
+
+  it('does not fail a retried job from a stale-attempt invalid contract', async () => {
+    validate.mockReturnValue({ ok: false, errors: ['/status is invalid'] });
+    extractJobId.mockReturnValue(JOB_ID);
+    // The job was retried: a stale attempt-0 envelope must not match.
+    tx.job.updateMany.mockImplementation(
+      ({ where }: { where: { attempt?: number } }) => ({
+        count: where.attempt === 1 ? 1 : 0,
+      }),
+    );
+
+    await expect(
+      service.processMessage(
+        message(
+          JSON.stringify({
+            schemaVersion: 'result.v2',
+            jobId: JOB_ID,
+            attempt: 0,
+          }),
+        ),
+      ),
+    ).resolves.toBe(true);
+
+    expect(tx.job.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: JOB_ID, attempt: 0 }),
+      }),
+    );
+    expect(releaseUsage).not.toHaveBeenCalled();
+    expect(xack).toHaveBeenCalled();
+  });
+
+  it('keeps the attempt-less guard when the invalid contract has no numeric attempt', async () => {
+    validate.mockReturnValue({ ok: false, errors: ['/status is invalid'] });
+    extractJobId.mockReturnValue(JOB_ID);
+
+    await expect(
+      service.processMessage(
+        message(
+          JSON.stringify({
+            schemaVersion: 'result.v2',
+            jobId: JOB_ID,
+            attempt: '0',
+          }),
+        ),
+      ),
+    ).resolves.toBe(true);
+
+    const where = (
+      tx.job.updateMany.mock.calls[0][0] as { where: Record<string, unknown> }
+    ).where;
+
+    expect(where).not.toHaveProperty('attempt');
+    expect(releaseUsage).toHaveBeenCalledWith(tx, JOB_ID);
+  });
+
+  it('ignores an out-of-range attempt instead of sending it to the query', async () => {
+    validate.mockReturnValue({ ok: false, errors: ['/status is invalid'] });
+    extractJobId.mockReturnValue(JOB_ID);
+
+    await expect(
+      service.processMessage(
+        message(
+          JSON.stringify({
+            schemaVersion: 'result.v2',
+            jobId: JOB_ID,
+            attempt: 4_294_967_296,
+          }),
+        ),
+      ),
+    ).resolves.toBe(true);
+
+    const where = (
+      tx.job.updateMany.mock.calls[0][0] as { where: Record<string, unknown> }
+    ).where;
+
+    expect(where).not.toHaveProperty('attempt');
+    expect(releaseUsage).toHaveBeenCalledWith(tx, JOB_ID);
   });
 
   it('does not ACK when the DB transaction fails', async () => {
