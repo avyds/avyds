@@ -76,7 +76,7 @@ logs: check-env
 
 health-data: check-env
 	@$(COMPOSE_CMD) exec -T postgres sh -c 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
-	@$(COMPOSE_CMD) exec -T redis sh -c 'redis-cli --no-auth-warning -a "$$REDIS_PASSWORD" ping'
+	@$(COMPOSE_CMD) exec -T redis sh -c 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping'
 
 # Test-only overlay: ports bind to 127.0.0.1 only. Secrets are never printed.
 test-db-up: check-env
