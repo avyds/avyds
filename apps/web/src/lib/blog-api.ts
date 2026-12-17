@@ -2,12 +2,18 @@ import { apiFetch } from "./api-client";
 import { blogPosts } from "./blog-data";
 import type {
   BlogListResponse,
+  BlogPostListItem,
   BlogPostView,
   BlogTagView,
   BlogTagsResponse,
 } from "./blog-contracts";
 
-export type { BlogListResponse, BlogPostView, BlogTagView };
+export type {
+  BlogListResponse,
+  BlogPostListItem,
+  BlogPostView,
+  BlogTagView,
+};
 
 export interface ListBlogPostsOptions {
   limit?: number;

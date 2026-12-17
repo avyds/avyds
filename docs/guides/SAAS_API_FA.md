@@ -332,6 +332,6 @@ curl -k -fsS https://localhost/api/docs | head
 
 ## ۱۱. بلاگ
 
-- مسیرهای عمومی بدون احراز هویت: `GET /api/blog/posts?limit=&offset=&tag=&q=`، `GET /api/blog/posts/:slug` و `GET /api/blog/tags` (فقط پست‌های منتشرشده؛ `count` تگ‌ها هم فقط منتشرشده‌ها را می‌شمارد).
-- مسیرهای مدیریت فقط با JWT نقش `ADMIN`: `GET/POST /api/admin/blog/posts`، `GET/PATCH/DELETE /api/admin/blog/posts/:id`، `POST /api/admin/blog/tags` و `DELETE /api/admin/blog/tags/:id`؛ همه در audit با اکشن‌های `BLOG_*` ثبت می‌شوند.
+- مسیرهای عمومی بدون احراز هویت: `GET /api/blog/posts?limit=&offset=&tag=&q=` (limit 1..50، offset 0..10000؛ آیتم‌های فهرست بدون `content`)، `GET /api/blog/posts/:slug` و `GET /api/blog/tags` (فقط پست‌های منتشرشده؛ `count` تگ‌ها هم فقط منتشرشده‌ها را می‌شمارد).
+- مسیرهای مدیریت فقط با JWT نقش `ADMIN`: `GET/POST /api/admin/blog/posts`، `GET/PATCH/DELETE /api/admin/blog/posts/:id`، `POST /api/admin/blog/tags` و `DELETE /api/admin/blog/tags/:id`؛ فهرست ادمین هم `limit` 1..50 و `offset` 0..10000 دارد و بدون `content` برمی‌گردد؛ همه در audit با اکشن‌های `BLOG_*` ثبت می‌شوند.
 - جزئیات کامل (قواعد slug و تگ، seed، رفتار فرانت و RSS): [`SAAS_BLOG_FA.md`](SAAS_BLOG_FA.md).

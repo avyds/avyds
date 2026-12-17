@@ -1,5 +1,5 @@
 import { fallbackBlogList, fetchBlogListServer } from "@/lib/blog-api";
-import type { BlogPostView } from "@/lib/blog-contracts";
+import type { BlogPostListItem } from "@/lib/blog-contracts";
 import { blogMessages } from "@/lib/blog-messages";
 
 export const revalidate = 60;
@@ -20,7 +20,7 @@ function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-function toRssItem(baseUrl: string, post: BlogPostView): string {
+function toRssItem(baseUrl: string, post: BlogPostListItem): string {
   const url = `${baseUrl}/blog/${encodeURIComponent(post.slug)}`;
   const pubDate = post.publishedAt
     ? new Date(post.publishedAt).toUTCString()
@@ -42,7 +42,7 @@ function toRssItem(baseUrl: string, post: BlogPostView): string {
 }
 
 export async function GET(): Promise<Response> {
-  let posts: BlogPostView[];
+  let posts: BlogPostListItem[];
 
   try {
     posts = (await fetchBlogListServer({ limit: 50, offset: 0 })).posts;

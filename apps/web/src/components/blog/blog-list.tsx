@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { BlogPostView, BlogTagView } from "@/lib/blog-contracts";
+import type { BlogPostListItem, BlogTagView } from "@/lib/blog-contracts";
 import { formatBlogDate } from "@/lib/blog-query";
 import { blogMessages } from "@/lib/blog-messages";
 import {
@@ -23,7 +23,7 @@ export { BLOG_PAGE_SIZE, BLOG_SEARCH_DEBOUNCE_MS, parsePage, buildBlogQuery, bui
 export type { BlogListSearchParams, BlogQuery };
 
 export interface BlogListProps {
-  initialPosts: BlogPostView[];
+  initialPosts: BlogPostListItem[];
   initialTotal: number;
   initialTags: BlogTagView[];
   searchParams: BlogListSearchParams;

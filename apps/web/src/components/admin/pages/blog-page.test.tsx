@@ -113,18 +113,19 @@ describe("AdminBlogPage", () => {
 
   it("edits a post without sending slug and clears emptied fields", async () => {
     const user = userEvent.setup();
+    const getPostMock = vi.mocked(adminBlogApi.getPost);
     const updatePostMock = vi.mocked(adminBlogApi.updatePost);
+    const fullPost = makePost({
+      excerpt: "خلاصه قبلی",
+      coverImageUrl: "https://example.com/old.png",
+    });
     listPostsMock.mockResolvedValue({
-      posts: [
-        makePost({
-          excerpt: "خلاصه قبلی",
-          coverImageUrl: "https://example.com/old.png",
-        }),
-      ],
+      posts: [fullPost],
       total: 1,
       limit: 20,
       offset: 0,
     });
+    getPostMock.mockResolvedValue({ post: fullPost });
     updatePostMock.mockResolvedValue({ post: makePost() });
 
     render(<AdminBlogPage />);
@@ -132,7 +133,13 @@ describe("AdminBlogPage", () => {
     expect(await screen.findByText("سلام دنیا")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: adminMessages.edit }));
 
+    // The list projection has no content, so the edit form loads the detail.
+    expect(getPostMock).toHaveBeenCalledWith("post-1");
+
     // Clear the excerpt and cover fields, then save.
+    expect(
+      await screen.findByLabelText(adminMessages.blogFieldExcerpt),
+    ).toBeInTheDocument();
     await user.clear(screen.getByLabelText(adminMessages.blogFieldExcerpt));
     await user.clear(
       screen.getByLabelText(adminMessages.blogFieldCoverImageUrl),

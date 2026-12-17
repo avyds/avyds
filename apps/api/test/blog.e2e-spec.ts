@@ -5,6 +5,7 @@ import * as argon2 from 'argon2';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
+import { BLOG_CONTENT_MAX_LENGTH } from '../src/modules/blog/blog.dto';
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { RedisService } from '../src/infra/redis/redis.service';
 
@@ -158,12 +159,17 @@ describe('Blog (e2e, real Postgres)', () => {
         (post) => post.slug === slug,
       ),
     ).toBe(true);
+    const listedPost = (
+      listed.body.posts as Array<{ slug: string; content?: string }>
+    ).find((post) => post.slug === slug);
+    expect(listedPost).not.toHaveProperty('content');
 
     const detail = await request(app.getHttpServer()).get(
       `/api/blog/posts/${slug}`,
     );
     expect(detail.status).toBe(200);
     expect(detail.body.post.id).toBe(postId);
+    expect(detail.body.post.content).toBe('hello e2e world');
 
     const missing = await request(app.getHttpServer()).get(
       `/api/blog/posts/${slug}-missing`,
@@ -182,6 +188,13 @@ describe('Blog (e2e, real Postgres)', () => {
   });
 
   it('updates and deletes a post with audit', async () => {
+    const oversizedContent = await request(app.getHttpServer())
+      .patch(`/api/admin/blog/posts/${postId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ content: 'a'.repeat(BLOG_CONTENT_MAX_LENGTH + 1) });
+
+    expect(oversizedContent.status).toBe(400);
+
     const updated = await request(app.getHttpServer())
       .patch(`/api/admin/blog/posts/${postId}`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -256,5 +269,25 @@ describe('Blog (e2e, real Postgres)', () => {
       '/api/blog/posts?limit=999',
     );
     expect(badPage.status).toBe(400);
+
+    const badOffset = await request(app.getHttpServer()).get(
+      '/api/blog/posts?offset=10001',
+    );
+    expect(badOffset.status).toBe(400);
+
+    const badAdminOffset = await request(app.getHttpServer())
+      .get('/api/admin/blog/posts?offset=10001')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(badAdminOffset.status).toBe(400);
+
+    const oversizedContent = await request(app.getHttpServer())
+      .post('/api/admin/blog/posts')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Too long',
+        slug: `${TEST_SLUG_PREFIX}-too-long-${runId}`,
+        content: 'a'.repeat(BLOG_CONTENT_MAX_LENGTH + 1),
+      });
+    expect(oversizedContent.status).toBe(400);
   });
 });

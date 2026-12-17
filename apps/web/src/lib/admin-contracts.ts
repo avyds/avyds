@@ -386,8 +386,11 @@ export interface AdminBlogPost {
   tags: AdminBlogTag[];
 }
 
+/** List responses omit the full Markdown body; fetch the detail for it. */
+export type AdminBlogPostListItem = Omit<AdminBlogPost, "content">;
+
 export interface AdminBlogPostListResponse {
-  posts: AdminBlogPost[];
+  posts: AdminBlogPostListItem[];
   total: number;
   limit: number;
   offset: number;

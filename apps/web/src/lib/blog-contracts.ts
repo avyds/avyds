@@ -23,8 +23,11 @@ export interface BlogPostView {
   tags: BlogTagView[];
 }
 
+/** List endpoints omit the Markdown body; fetch the post by slug for it. */
+export type BlogPostListItem = Omit<BlogPostView, "content">;
+
 export interface BlogListResponse {
-  posts: BlogPostView[];
+  posts: BlogPostListItem[];
   total: number;
   limit: number;
   offset: number;

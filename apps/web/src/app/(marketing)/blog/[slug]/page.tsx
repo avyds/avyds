@@ -8,7 +8,7 @@ import {
   fetchBlogPostServer,
 } from "@/lib/blog-api";
 import { formatBlogDate } from "@/lib/blog-query";
-import type { BlogPostView } from "@/lib/blog-contracts";
+import type { BlogPostListItem, BlogPostView } from "@/lib/blog-contracts";
 import { blogPosts } from "@/lib/blog-data";
 import { blogMessages } from "@/lib/blog-messages";
 import { extractBlogToc } from "@/lib/blog-toc";
@@ -29,14 +29,14 @@ async function loadPost(slug: string): Promise<BlogPostView | null> {
   }
 }
 
-async function loadRelated(post: BlogPostView): Promise<BlogPostView[]> {
+async function loadRelated(post: BlogPostView): Promise<BlogPostListItem[]> {
   const tagSlugs = post.tags.map((tag) => tag.slug);
 
   if (tagSlugs.length === 0) {
     return [];
   }
 
-  const matchesAnyTag = (candidates: BlogPostView[]): BlogPostView[] =>
+  const matchesAnyTag = (candidates: BlogPostListItem[]): BlogPostListItem[] =>
     candidates
       .filter(
         (candidate) =>
