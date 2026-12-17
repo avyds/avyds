@@ -23,6 +23,7 @@ import {
 } from "@/lib/admin-api";
 import type {
   AdminBlogPost,
+  AdminBlogPostListItem,
   AdminBlogPostInput,
   AdminBlogPostStatus,
 } from "@/lib/admin-contracts";
@@ -31,6 +32,8 @@ import { adminMessages, getBlogStatusLabel } from "@/lib/admin-messages";
 
 const PAGE_SIZE = 20;
 const MAX_SLUG_LENGTH = 128;
+// Mirrors BLOG_CONTENT_MAX_LENGTH in the API's blog DTO.
+const MAX_CONTENT_LENGTH = 100_000;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const STATUS_OPTIONS: AdminBlogPostStatus[] = [
@@ -340,6 +343,7 @@ function BlogPostForm({
                 updateValue("content", event.target.value)
               }
               rows={12}
+              maxLength={MAX_CONTENT_LENGTH}
               placeholder={"متن کامل مقاله…\n\nاز تیترهای ## برای بخش‌بندی استفاده کنید."}
               className="input-surface min-h-64 resize-y font-mono text-body leading-7"
             />
@@ -433,7 +437,7 @@ function BlogPostForm({
 }
 
 export function AdminBlogPage() {
-  const [posts, setPosts] = useState<AdminBlogPost[]>([]);
+  const [posts, setPosts] = useState<AdminBlogPostListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [pageIndex, setPageIndex] = useState(0);
   const [status, setStatus] = useState("");
@@ -446,7 +450,9 @@ export function AdminBlogPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<AdminBlogPost | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AdminBlogPost | null>(null);
+  const [editLoadingId, setEditLoadingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] =
+    useState<AdminBlogPostListItem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -507,9 +513,31 @@ export function AdminBlogPage() {
     setFormOpen(true);
   }
 
-  function openEdit(post: AdminBlogPost) {
-    setEditingPost(post);
-    setFormOpen(true);
+  async function openEdit(post: AdminBlogPostListItem) {
+    if (editLoadingId) {
+      return;
+    }
+
+    setEditLoadingId(post.id);
+    setError(null);
+
+    try {
+      // The list projection omits the Markdown body; load it before editing
+      // so saving cannot wipe the content.
+      const response = await adminBlogApi.getPost(post.id);
+      setEditingPost(response.post);
+      setFormOpen(true);
+    } catch (requestError: unknown) {
+      if (isAdminForbidden(requestError)) {
+        setForbidden(true);
+      } else {
+        setError(
+          getAdminErrorMessage(requestError, adminMessages.blogLoadError),
+        );
+      }
+    } finally {
+      setEditLoadingId(null);
+    }
   }
 
   function handleSaved(message: string) {
@@ -691,8 +719,10 @@ export function AdminBlogPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => openEdit(post)}
-                  className="inline-flex min-h-11 items-center font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline"
+                  onClick={() => void openEdit(post)}
+                  disabled={editLoadingId === post.id}
+                  aria-busy={editLoadingId === post.id}
+                  className="inline-flex min-h-11 items-center font-semibold text-mint-800 underline-offset-4 hover:text-ink hover:underline disabled:cursor-wait disabled:opacity-60"
                 >
                   {adminMessages.edit}
                 </button>

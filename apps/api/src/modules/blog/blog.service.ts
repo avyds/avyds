@@ -35,6 +35,9 @@ export interface BlogPostView {
   tags: { id: string; slug: string; name: string }[];
 }
 
+/** List responses carry metadata only; the full body is served by detail. */
+export type BlogPostListView = Omit<BlogPostView, 'content'>;
+
 function toView(post: BlogPost & { tags: { tag: BlogTag }[] }): BlogPostView {
   return {
     id: post.id,
@@ -61,6 +64,50 @@ function toView(post: BlogPost & { tags: { tag: BlogTag }[] }): BlogPostView {
 
 const postInclude = { tags: { include: { tag: true } } };
 
+/**
+ * Explicit projection for list endpoints: everything the cards, RSS feed and
+ * admin table need, but never the (potentially large) Markdown body.
+ */
+const postListSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  excerpt: true,
+  coverImageUrl: true,
+  authorId: true,
+  authorName: true,
+  status: true,
+  publishedAt: true,
+  seoTitle: true,
+  seoDescription: true,
+  createdAt: true,
+  updatedAt: true,
+  tags: { select: { tag: { select: { id: true, slug: true, name: true } } } },
+} satisfies Prisma.BlogPostSelect;
+
+type BlogPostListRow = Prisma.BlogPostGetPayload<{
+  select: typeof postListSelect;
+}>;
+
+function toListView(post: BlogPostListRow): BlogPostListView {
+  return {
+    id: post.id,
+    slug: post.slug,
+    title: post.title,
+    excerpt: post.excerpt,
+    coverImageUrl: post.coverImageUrl,
+    authorId: post.authorId,
+    authorName: post.authorName,
+    status: post.status,
+    publishedAt: post.publishedAt,
+    seoTitle: post.seoTitle,
+    seoDescription: post.seoDescription,
+    createdAt: post.createdAt,
+    updatedAt: post.updatedAt,
+    tags: post.tags.map((t) => t.tag),
+  };
+}
+
 @Injectable()
 export class BlogService {
   constructor(
@@ -73,7 +120,7 @@ export class BlogService {
     offset: number;
     tag?: string;
     q?: string;
-  }): Promise<{ posts: BlogPostView[]; total: number }> {
+  }): Promise<{ posts: BlogPostListView[]; total: number }> {
     const where: Prisma.BlogPostWhereInput = { status: 'PUBLISHED' };
     if (params.tag) {
       where.tags = { some: { tag: { slug: params.tag } } };
@@ -90,11 +137,11 @@ export class BlogService {
         orderBy: { publishedAt: 'desc' },
         take: params.limit,
         skip: params.offset,
-        include: postInclude,
+        select: postListSelect,
       }),
       this.prisma.blogPost.count({ where }),
     ]);
-    return { posts: posts.map(toView), total };
+    return { posts: posts.map(toListView), total };
   }
 
   async getById(id: string): Promise<BlogPostView | null> {
@@ -144,7 +191,7 @@ export class BlogService {
     limit: number;
     offset: number;
     status?: string;
-  }): Promise<{ posts: BlogPostView[]; total: number }> {
+  }): Promise<{ posts: BlogPostListView[]; total: number }> {
     const where: Prisma.BlogPostWhereInput = {};
     if (params.status) where.status = params.status as any;
     const [posts, total] = await Promise.all([
@@ -153,11 +200,11 @@ export class BlogService {
         orderBy: { createdAt: 'desc' },
         take: params.limit,
         skip: params.offset,
-        include: postInclude,
+        select: postListSelect,
       }),
       this.prisma.blogPost.count({ where }),
     ]);
-    return { posts: posts.map(toView), total };
+    return { posts: posts.map(toListView), total };
   }
 
   async create(

@@ -18,6 +18,22 @@ import {
 export const BLOG_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const BLOG_SLUG_PATTERN_SOURCE = '^[a-z0-9]+(?:-[a-z0-9]+)*$';
 
+/**
+ * Hard cap for offset-based blog pagination. 10,000 is 200 pages at the
+ * maximum limit (50) and 1,000 pages at the default page size (10): far
+ * beyond realistic browsing, while bounding the rows a deep OFFSET scan can
+ * walk per request on the public endpoint.
+ */
+export const BLOG_OFFSET_MAX = 10_000;
+
+/**
+ * Hard cap for a blog post body (class-validator counts UTF-16 code units).
+ * The seeded posts in prisma/seed.sql are under 300 characters; 100,000
+ * leaves ample room for long-form Markdown articles while keeping list
+ * payloads and database rows from growing without bound.
+ */
+export const BLOG_CONTENT_MAX_LENGTH = 100_000;
+
 export class BlogListQueryDto {
   @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 10 })
   @IsOptional()
@@ -27,11 +43,12 @@ export class BlogListQueryDto {
   @Max(50)
   limit?: number;
 
-  @ApiPropertyOptional({ minimum: 0, default: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: BLOG_OFFSET_MAX, default: 0 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(BLOG_OFFSET_MAX)
   offset?: number;
 
   @ApiPropertyOptional({ maxLength: 64 })
@@ -65,9 +82,10 @@ export class CreateBlogPostDto {
   @MaxLength(500)
   excerpt?: string;
 
-  @ApiProperty({ minLength: 1 })
+  @ApiProperty({ minLength: 1, maxLength: BLOG_CONTENT_MAX_LENGTH })
   @IsString()
   @MinLength(1)
+  @MaxLength(BLOG_CONTENT_MAX_LENGTH)
   content!: string;
 
   @ApiPropertyOptional({ maxLength: 512 })
@@ -123,9 +141,11 @@ export class UpdateBlogPostDto {
   @MaxLength(500)
   excerpt?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ minLength: 1, maxLength: BLOG_CONTENT_MAX_LENGTH })
   @IsOptional()
   @IsString()
+  @MinLength(1)
+  @MaxLength(BLOG_CONTENT_MAX_LENGTH)
   content?: string;
 
   @ApiPropertyOptional({ maxLength: 512 })
@@ -190,11 +210,12 @@ export class BlogAdminListQueryDto {
   @Max(50)
   limit?: number;
 
-  @ApiPropertyOptional({ minimum: 0, default: 0 })
+  @ApiPropertyOptional({ minimum: 0, maximum: BLOG_OFFSET_MAX, default: 0 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(BLOG_OFFSET_MAX)
   offset?: number;
 
   @ApiPropertyOptional({ enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED'] })

@@ -26,6 +26,25 @@ function createPrismaMock() {
 
 type PrismaMock = ReturnType<typeof createPrismaMock>;
 
+function makeListRow() {
+  return {
+    id: 'post-1',
+    slug: 'hello-world',
+    title: 'Hello',
+    excerpt: 'short excerpt',
+    coverImageUrl: null,
+    authorId: null,
+    authorName: 'Team',
+    status: 'PUBLISHED',
+    publishedAt: new Date('2026-01-01T00:00:00.000Z'),
+    seoTitle: null,
+    seoDescription: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+    tags: [{ tag: { id: 'tag-1', slug: 'btc', name: 'BTC' } }],
+  };
+}
+
 describe('BlogService', () => {
   let prisma: PrismaMock;
   let service: BlogService;
@@ -49,6 +68,41 @@ describe('BlogService', () => {
         skip: 0,
       }),
     );
+  });
+
+  it('projects public list responses without the full content column', async () => {
+    prisma.blogPost.findMany.mockResolvedValue([makeListRow()]);
+    prisma.blogPost.count.mockResolvedValue(1);
+
+    const result = await service.listPublished({ limit: 10, offset: 0 });
+
+    expect(result.posts).toEqual([
+      expect.objectContaining({
+        id: 'post-1',
+        slug: 'hello-world',
+        excerpt: 'short excerpt',
+        tags: [{ id: 'tag-1', slug: 'btc', name: 'BTC' }],
+      }),
+    ]);
+    expect(result.posts[0]).not.toHaveProperty('content');
+    expect(prisma.blogPost.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ excerpt: true, title: true }),
+      }),
+    );
+    const select = prisma.blogPost.findMany.mock.calls[0][0].select;
+    expect(select.content).toBeUndefined();
+  });
+
+  it('projects admin list responses without the full content column', async () => {
+    prisma.blogPost.findMany.mockResolvedValue([makeListRow()]);
+    prisma.blogPost.count.mockResolvedValue(1);
+
+    const result = await service.listAll({ limit: 10, offset: 0 });
+
+    expect(result.posts[0]).not.toHaveProperty('content');
+    const select = prisma.blogPost.findMany.mock.calls[0][0].select;
+    expect(select.content).toBeUndefined();
   });
 
   it('filters published posts by tag and query', async () => {
