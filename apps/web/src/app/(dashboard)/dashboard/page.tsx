@@ -17,6 +17,7 @@ export default function DashboardPage() {
   return (
     <section aria-labelledby="dashboard-title" className="space-y-8">
       <div className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8 lg:p-10">
+        {/* Decorative ornament: physical left/right offsets are intentional (visual composition, not layout). */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 hidden w-1/2 sm:block"

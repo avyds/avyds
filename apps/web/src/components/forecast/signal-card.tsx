@@ -88,7 +88,7 @@ export function SignalCard({ result }: { result: ForecastResult }) {
             <dt className="text-xs text-muted">{messages.forecastEntry}</dt>
             <dd
               dir="ltr"
-              className="mt-1.5 text-left font-semibold tabular-nums text-ink-soft"
+              className="mt-1.5 text-start font-semibold tabular-nums text-ink-soft"
             >
               {formatNumber(signal.entry)}
             </dd>
@@ -97,7 +97,7 @@ export function SignalCard({ result }: { result: ForecastResult }) {
             <dt className="text-xs text-muted">{messages.forecastStopLoss}</dt>
             <dd
               dir="ltr"
-              className="mt-1.5 text-left font-semibold tabular-nums text-danger-700"
+              className="mt-1.5 text-start font-semibold tabular-nums text-danger-700"
             >
               {formatNumber(signal.stopLoss)}
             </dd>
@@ -108,7 +108,7 @@ export function SignalCard({ result }: { result: ForecastResult }) {
             </dt>
             <dd
               dir="ltr"
-              className="mt-1.5 text-left font-semibold tabular-nums text-mint-800"
+              className="mt-1.5 text-start font-semibold tabular-nums text-mint-800"
             >
               {takeProfits}
             </dd>

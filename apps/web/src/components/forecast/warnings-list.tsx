@@ -50,7 +50,7 @@ export function WarningsList({ warnings }: { warnings: ForecastWarning[] }) {
                 <p>{getWarningMessage(warning.code)}</p>
                 <code
                   dir="ltr"
-                  className="mt-1 block text-right text-2xs font-bold tracking-wide text-warning-700/80"
+                  className="mt-1 block text-end text-2xs font-bold tracking-wide text-warning-700/80"
                 >
                   {warning.code}
                 </code>

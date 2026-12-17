@@ -260,7 +260,7 @@ function BlogPostForm({
             placeholder="signalo-launch"
             disabled={post !== null}
             aria-disabled={post !== null}
-            className="input-surface text-left font-mono text-body disabled:opacity-60"
+            className="input-surface text-start font-mono text-body disabled:opacity-60"
           />
         </FormField>
 
@@ -305,7 +305,7 @@ function BlogPostForm({
               }
               dir="ltr"
               placeholder="https://…/cover.jpg"
-              className="input-surface text-left font-mono text-body"
+              className="input-surface text-start font-mono text-body"
             />
           </FormField>
         </div>
@@ -329,7 +329,7 @@ function BlogPostForm({
               className="input-surface min-h-24 resize-y text-sm leading-7"
             />
           </FormField>
-          <p className="mt-1 text-left text-caption text-muted" dir="ltr">
+          <p className="mt-1 text-start text-caption text-muted" dir="ltr">
             {values.excerpt.length} / 300
           </p>
         </div>
@@ -372,7 +372,7 @@ function BlogPostForm({
               onChange={(event) => updateValue("tags", event.target.value)}
               dir="ltr"
               placeholder="news, analysis"
-              className="input-surface text-left font-mono text-body"
+              className="input-surface text-start font-mono text-body"
             />
           </FormField>
         </div>

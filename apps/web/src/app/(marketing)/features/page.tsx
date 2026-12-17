@@ -220,7 +220,7 @@ export default function FeaturesPage() {
             {signals.map((s) => (
               <div key={s.k} className="flex items-start justify-between gap-3 rounded-xl bg-paper/[0.06] px-4 py-3">
                 <dt className="shrink-0 text-sm font-black text-mint-300">{s.k}</dt>
-                <dd className="text-left text-body leading-7 text-paper/75">{s.v}</dd>
+                <dd className="text-end text-body leading-7 text-paper/75">{s.v}</dd>
               </div>
             ))}
           </dl>

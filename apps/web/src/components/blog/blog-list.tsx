@@ -131,6 +131,7 @@ export function BlogList({
     <section className="space-y-6" aria-labelledby="blog-heading">
       {/* HERO */}
       <div className="relative overflow-hidden rounded-panel border border-line bg-paper p-6 shadow-card sm:p-8">
+        {/* Decorative ornament: physical left/right offsets are intentional (visual composition, not layout). */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-mint-100/80"
@@ -283,6 +284,7 @@ export function BlogList({
               />
             ) : (
               <div aria-hidden="true" className="relative h-28 w-full overflow-hidden bg-gradient-to-bl from-mint-100 via-canvas to-paper">
+                {/* Decorative ornament: physical left/right offsets are intentional (visual composition, not layout). */}
                 <div className="absolute -left-6 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full bg-mint-200/70" />
                 <div className="absolute left-14 top-1/2 h-16 w-16 -translate-y-1/2 rounded-full border border-ink/10" />
                 <div className="absolute bottom-3 right-4 font-black italic text-line-strong" dir="ltr">S</div>

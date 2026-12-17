@@ -241,7 +241,7 @@ export function AdminAuditPage() {
         metadataEntry?.metadata !== undefined ? (
           <pre
             dir="ltr"
-            className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 text-left font-mono text-caption leading-6 text-ink-soft"
+            className="overflow-x-auto rounded-xl border border-line bg-canvas p-3 text-start font-mono text-caption leading-6 text-ink-soft"
           >
             {JSON.stringify(metadataEntry.metadata, null, 2)}
           </pre>
