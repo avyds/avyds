@@ -107,6 +107,12 @@ model User {
   payments      Payment[]
   blogPosts     BlogPost[]
 
+  // pg_trgm GIN indexes for the admin substring search on email/display name.
+  // The extension itself is created by the hand-written migration
+  // 20261217091500_add_trgm_search_indexes (Prisma does not manage extensions);
+  // the indexes are declared here so `migrate dev` does not propose dropping them.
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([role])
   @@index([createdAt(sort: Desc)])
   @@map("users")
@@ -224,6 +230,12 @@ model Job {
   result      ForecastResult?
   usageLedger UsageLedger?
 
+  // Hand-managed partial index: jobs_retention_created_at_idx on created_at
+  // WHERE status IN ('DONE', 'FAILED', 'EXPIRED') is created by migration
+  // 20261116180000_add_jobs_retention_index for the retention sweeper.
+  // Prisma cannot express partial indexes, so future migrations touching jobs
+  // must be created with `prisma migrate dev --create-only` and their SQL
+  // reviewed to preserve this index alongside the generated changes.
   @@index([userId, createdAt(sort: Desc)])
   @@index([status, createdAt])
   @@index([status, nextAttemptAt])
@@ -335,6 +347,10 @@ model BlogPost {
   author User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
   tags   BlogPostTag[]
 
+  // pg_trgm GIN indexes for the public/admin substring search on title/excerpt.
+  // Extension is created by 20261217091500_add_trgm_search_indexes.
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([excerpt(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([status, publishedAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
   @@map("blog_posts")

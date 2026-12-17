@@ -336,6 +336,16 @@ docker compose --env-file infra/.env -f infra/compose.yml exec -T postgres sh -c
 
 4. **تأیید بعد از deploy:** با `EXPLAIN (COSTS OFF)` روی query واقعی (مثلاً retention) ببینید planner از index استفاده می‌کند و `indisvalid` برابر `true` است.
 
+### ایندکس‌های دستی و جست‌وجوی substring (issue #57)
+
+دو نوع ایندکس داریم که Prisma به‌تنهایی مدیریتشان نمی‌کند:
+
+- **partial index رتنشن jobها:** `jobs_retention_created_at_idx` روی `jobs(created_at)` با شرط `status IN ('DONE','FAILED','EXPIRED')` در migration `20261116180000_add_jobs_retention_index` ساخته می‌شود. Prisma عبارت partial index را نمی‌فهمد؛ در `schema.prisma` کنار مدل `Job` کامنت شده است. `prisma migrate dev` فعلی این ایندکس را در introspection نمی‌بیند و برایش `DROP` پیشنهاد نمی‌کند (چک‌شده با `--create-only` روی دیتابیس disposable)، ولی قاعده‌ی بخش قبل پابرجاست: هر migration روی `jobs` را با `--create-only` بسازید و SQL را قبل از apply بخوانید تا ایندکس دستی قربانی نشود.
+- **trgm برای جست‌وجو:** جست‌وجوی ادمین روی `users.email/display_name` و وبلاگ روی `blog_posts.title/excerpt` با `ILIKE '%term%'` انجام می‌شود و b-tree برای wildcard ابتدایی کاربرد ندارد. migration `20261217091500_add_trgm_search_indexes` ابتدا `CREATE EXTENSION IF NOT EXISTS pg_trgm` و سپس چهار GIN index (`gin_trgm_ops`) می‌سازد. ایندکس‌ها در `schema.prisma` با `type: Gin` و `ops: raw("gin_trgm_ops")` هم اعلام شده‌اند تا `migrate dev` آن‌ها را حذف نکند؛ extension را Prisma مدیریت نمی‌کند. pg_trgm روی PostgreSQL 13+ trusted است و نقش owner (`DIRECT_URL`) می‌تواند خودش extension را بسازد؛ روی نسخه‌های قدیمی‌تر pre-step با superuser لازم است.
+  - اندازه‌گیری روی ۵۰k کاربر، ۱۰۰k پرداخت و ۵۰k پست: جست‌وجوی کاربر ۷۸ms → ۰.۵ms؛ جست‌وجوی وبلاگ ۸۸–۹۲ms → ۲.۴–۶.۵ms و count وبلاگ ۸۹ms → ۵ms؛ جست‌وجوی پرداخت ۹۸ms → ۵۷ms (به‌خاطر subplan ایمیل کاربر؛ خود ordered scan پرداخت‌ها تغییری نکرد).
+  - برای `payments` ایندکس trgm اضافه نشد: کوئری `OR` روی چند ستون همراه `ORDER BY created_at DESC LIMIT` توسط planner با ordered index scan اجرا می‌شود و trgm انتخاب نمی‌شود. چون `payments` prune نمی‌شود این هزینه با رشد جدول بیشتر می‌شود؛ اگر shape کوئری در آینده عوض شد می‌توان ایندکس trgm پرداخت‌ها را اضافه کرد.
+  - اگر جدول در production بزرگ بود، ایندکس‌ها را طبق بخش قبل با `CONCURRENTLY` بیرون از تراکنش بسازید؛ migration با `IF NOT EXISTS` عملاً no-op می‌شود.
+
 ### تغییر ستون: expand → contract (هرگز rename در یک step)
 
 rename یا تغییر نوع ستون در یک migration، کد قدیمی را که هنوز سرویس می‌دهد می‌شکند: `deploy-staging.sh` اول migration را اجرا می‌کند و api/worker قدیمی تا `up -d --wait` بعدی زنده‌اند.
