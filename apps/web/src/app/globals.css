@@ -237,14 +237,27 @@ body::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  /* Global neutralisation: every transition/animation collapses to a single
+     imperceptible frame, so hover lifts (blog cards), width bars (usage meter,
+     advisor score) and entrance animations land on their final state at once.
+     0.01ms instead of `none` keeps `transitionend`/`animationend` firing for
+     any component that waits on them. Focus rings are outlines, not
+     transitions, so they stay fully visible. */
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 
-  .animate-rise {
-    animation: none;
-  }
-
+  /* Transform-carrying project animations are dropped entirely instead of
+     rendering one 0.01ms frame. The spinner stays visible as a static ring;
+     busy state is also exposed through `aria-busy`/status text. */
+  .animate-rise,
   .animate-spin {
     animation: none;
   }

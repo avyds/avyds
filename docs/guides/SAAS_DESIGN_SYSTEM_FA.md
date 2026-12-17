@@ -186,6 +186,33 @@ Payment و Subscription هر دو amber؛ `REFUNDED` (به‌جای indigo) sky 
 - استایل فوکوس: `focus-visible:outline-2 focus-visible:outline-offset-2`.
 - تست: `npm --prefix apps/web run test` وجود `role=region` + نام + `tabindex=0` را برای هر ناحیه بررسی می‌کند.
 
+## حرکت (Motion) و prefers-reduced-motion
+
+- **حرکت پیش‌فرض:** ورود صفحه/مودال با `.animate-rise` (۰.۵۵ ثانیه)، چرخش نشانگر
+  بارگذاری با `.animate-spin`، و ترنزیشن‌های کوتاه `transition-colors`/`transition-shadow`/
+  `transition-all` (۲۰۰ تا ۵۰۰ms) برای hover کارت‌ها (blog-list)، نوارهای مصرف
+  (`usage-meter`) و نوار امتیاز مشاور.
+- **کاهش حرکت:** بلوک `@media (prefers-reduced-motion: reduce)` در `globals.css` با
+  انتخابگر عمومی `*, *::before, *::after` همه‌ی ترنزیشن‌ها/انیمیشن‌ها را به یک فریم
+  نامحسوس (`0.01ms !important`) می‌رساند، `animation-iteration-count` را ۱ می‌کند
+  (وگرنه اسپینر بی‌نهایت با سرعت هر فریم اجرا می‌شد)، تأخیرها را صفر و
+  `scroll-behavior` را `auto` می‌کند. `.animate-rise` و `.animate-spin` کاملاً خاموش
+  می‌شوند و وضعیت بارگذاری از طریق `aria-busy`/متن وضعیت اعلام می‌ماند.
+- **چرا `0.01ms` و نه `none`:** رویدادهای `transitionend`/`animationend` همچنان شلیک
+  می‌شوند. امروز در `apps/web/src` هیچ شنونده‌ای برای این رویدادها وجود ندارد، اما این
+  قاعده کدی را که در آینده به آن‌ها تکیه کند نمی‌شکند.
+- **حلقه focus:** از `:focus-visible { outline: 2px solid mint-700 }` می‌آید و outline
+  ترنزیشن نیست؛ کاهش حرکت آن را پنهان نمی‌کند.
+- **استثناهای کامپوننتی:** فعلاً هیچ opt-outی لازم نیست. اگر حرکت ضروری (مثلاً فقط
+  opacity برای نشانگر بارگذاری) لازم شد، باید بعد از قاعده عمومی با specificity
+  بالاتر و کامنت توضیح‌دهنده اضافه شود.
+- **چارت‌ها:** حرکت canvas با CSS کنترل نمی‌شود؛ هر انیمیشن JS باید خودش
+  `matchMedia("(prefers-reduced-motion: reduce)")` را رعایت کند.
+- **تست:** `apps/web/src/lib/reduced-motion.test.ts` همین بلوک را از `globals.css`
+  می‌خواند. تست E2E (شبیه‌سازی `reducedMotion: "reduce"` در Playwright) طولانی‌ترین
+  ترنزیشن/انیمیشن/تأخیر صفحه را ≤۰.۰۰۱ ثانیه و باقی‌ماندن outline فوکوس را بررسی
+  می‌کند.
+
 ## بررسی خودکار
 
 ```bash
@@ -194,6 +221,8 @@ grep -rnE '(text|rounded|shadow)-\[[^]]+\]' apps/web/src
 grep -rnE '\b(bg|text|border|ring|fill|stroke)-(red|amber|sky|indigo)-' apps/web/src
 grep -rn "bg-danger-700" apps/web/src --include=*.tsx   # فقط Button (و آیکون تزئینی)
 grep -rnE "function .*StatusBadge|const .*StatusBadge" apps/web/src  # فقط ui/status-badge.tsx
+grep -rnE "transitionend|animationend" apps/web/src   # باید خالی بماند (به 0.01ms تکیه می‌کنیم)
 npm --prefix apps/web run test -- src/lib/token-contrast.test.ts
+npm --prefix apps/web run test -- src/lib/reduced-motion.test.ts
 npm --prefix apps/web run verify
 ```
