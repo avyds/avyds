@@ -245,6 +245,10 @@ export const profileMessages = {
   verifyEmailSentBackToRegister: "بازگشت به ثبت‌نام",
   goToProfile: "رفتن به حساب کاربری",
   loginLink: "ورود به حساب",
+  verifyEmailSecurityCta: "رفتن به امنیت حساب",
+  verifyEmailLoginHint: "ایمیل شما تأیید شد. برای ادامه وارد حساب خود شوید.",
+  verifyEmailLoginHintError:
+    "برای دریافت لینک جدید یا بررسی وضعیت ایمیل، وارد حساب خود شوید.",
 
   confirmEmailChangeTitle: "تأیید تغییر ایمیل",
   confirmEmailChangeSubtitle: "در حال تأیید نشانی ایمیل جدید...",
