@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
-import { JobStatus } from '@prisma/client';
+import { JobStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { MeteringService } from '../metering/metering.service';
 
@@ -39,21 +39,47 @@ export class JobsTimeoutSweeper {
   }
 
   /**
-   * Expires a bounded batch of queued/running jobs whose whole age is older
-   * than the configured timeout. The updateMany predicate re-checks the
-   * active status so a concurrent worker/consumer outcome always wins.
+   * Expiry is based on the last activity of a job, not on createdAt alone:
+   * a QUEUED job with a retry scheduled in the future is still alive, and a
+   * RUNNING job is measured from startedAt/updatedAt so a job that just left
+   * a long backlog is not expired mid-run. The same predicate is reused by
+   * the updateMany guard so a concurrent worker/consumer outcome wins.
+   */
+  private expiryWhere(now: Date, cutoff: Date): Prisma.JobWhereInput {
+    return {
+      status: { in: [JobStatus.QUEUED, JobStatus.RUNNING] },
+      OR: [
+        {
+          status: JobStatus.QUEUED,
+          createdAt: { lt: cutoff },
+          OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+        },
+        {
+          status: JobStatus.RUNNING,
+          OR: [
+            { startedAt: { lt: cutoff } },
+            { startedAt: null, updatedAt: { lt: cutoff } },
+          ],
+        },
+      ],
+    };
+  }
+
+  /**
+   * Expires a bounded batch of queued/running jobs whose last activity is
+   * older than the configured timeout. The updateMany predicate re-checks
+   * the active status and the activity conditions so a concurrent
+   * worker/consumer outcome always wins.
    */
   async sweepOnce(now = new Date()): Promise<number> {
     const timeoutSeconds = this.config.getOrThrow<number>(
       'FORECAST_JOB_TIMEOUT_SECONDS',
     );
     const cutoff = new Date(now.getTime() - timeoutSeconds * 1000);
+    const expiryWhere = this.expiryWhere(now, cutoff);
 
     const jobs = await this.prisma.job.findMany({
-      where: {
-        status: { in: [JobStatus.QUEUED, JobStatus.RUNNING] },
-        createdAt: { lt: cutoff },
-      },
+      where: expiryWhere,
       select: { id: true, status: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
       take: SWEEP_BATCH_SIZE,
@@ -64,10 +90,7 @@ export class JobsTimeoutSweeper {
     for (const job of jobs) {
       const updated = await this.prisma.$transaction(async (tx) => {
         const result = await tx.job.updateMany({
-          where: {
-            id: job.id,
-            status: { in: [JobStatus.QUEUED, JobStatus.RUNNING] },
-          },
+          where: { ...expiryWhere, id: job.id },
           data: {
             status: JobStatus.EXPIRED,
             errorCode: 'JOB_TIMEOUT',

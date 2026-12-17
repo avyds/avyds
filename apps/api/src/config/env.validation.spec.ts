@@ -423,8 +423,11 @@ describe('validateEnv', () => {
       900,
     );
     expect(
-      validateEnv({ ...VALID_ENV, FORECAST_JOB_TIMEOUT_SECONDS: '60' })
-        .FORECAST_JOB_TIMEOUT_SECONDS,
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_JOB_TIMEOUT_SECONDS: '60',
+        FORECAST_RETRY_ENABLED: 'false',
+      }).FORECAST_JOB_TIMEOUT_SECONDS,
     ).toBe(60);
     expect(
       validateEnv({ ...VALID_ENV, FORECAST_JOB_TIMEOUT_SECONDS: '86400' })
@@ -613,6 +616,56 @@ describe('validateEnv', () => {
     ).toThrow(
       'FORECAST_RETRY_MAX_SECONDS must be greater than or equal to FORECAST_RETRY_BASE_SECONDS',
     );
+  });
+
+  it('rejects a job timeout that is not longer than the max retry backoff', () => {
+    expect(() =>
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_JOB_TIMEOUT_SECONDS: '60',
+        FORECAST_RETRY_MAX_SECONDS: '300',
+      }),
+    ).toThrow(
+      'FORECAST_JOB_TIMEOUT_SECONDS must be greater than FORECAST_RETRY_MAX_SECONDS when FORECAST_RETRY_ENABLED=true',
+    );
+
+    expect(() =>
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_JOB_TIMEOUT_SECONDS: '300',
+        FORECAST_RETRY_MAX_SECONDS: '300',
+      }),
+    ).toThrow(
+      'FORECAST_JOB_TIMEOUT_SECONDS must be greater than FORECAST_RETRY_MAX_SECONDS when FORECAST_RETRY_ENABLED=true',
+    );
+  });
+
+  it('accepts a job timeout above the max retry backoff', () => {
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_JOB_TIMEOUT_SECONDS: '301',
+        FORECAST_RETRY_MAX_SECONDS: '300',
+      }).FORECAST_JOB_TIMEOUT_SECONDS,
+    ).toBe(301);
+  });
+
+  it('skips the timeout vs backoff check when retry is disabled or impossible', () => {
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_JOB_TIMEOUT_SECONDS: '60',
+        FORECAST_RETRY_ENABLED: 'false',
+      }).FORECAST_JOB_TIMEOUT_SECONDS,
+    ).toBe(60);
+
+    expect(
+      validateEnv({
+        ...VALID_ENV,
+        FORECAST_JOB_TIMEOUT_SECONDS: '60',
+        FORECAST_MAX_ATTEMPTS: '1',
+      }).FORECAST_JOB_TIMEOUT_SECONDS,
+    ).toBe(60);
   });
 
   it.each(['yes', '1', 'TRUE', 'enabled'])(

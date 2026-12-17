@@ -319,7 +319,7 @@ FORECAST_MAX_RESULT_BYTES=524288
 
 ## ۱۹. انقضای jobهای timeout (T27)
 
-`JobsTimeoutSweeper` هر ۳۰ ثانیه jobهایی را که در وضعیت `QUEUED` یا `RUNNING` هستند و کل عمرشان از `createdAt` بیشتر از `FORECAST_JOB_TIMEOUT_SECONDS` (پیش‌فرض ۹۰۰ ثانیه) است، به `EXPIRED` می‌برد و رزرو `usage_ledger` را در همان transaction آزاد می‌کند. برای هر job این فیلدها ست می‌شوند:
+`JobsTimeoutSweeper` هر ۳۰ ثانیه jobهایی را که در وضعیت `QUEUED` یا `RUNNING` هستند و آخرین فعالیتشان قدیمی‌تر از `FORECAST_JOB_TIMEOUT_SECONDS` (پیش‌فرض ۹۰۰ ثانیه) است، به `EXPIRED` می‌برد و رزرو `usage_ledger` را در همان transaction آزاد می‌کند. برای هر job این فیلدها ست می‌شوند:
 
 - `errorCode=JOB_TIMEOUT`
 - `errorMessage=job exceeded time limit`
@@ -329,12 +329,15 @@ FORECAST_MAX_RESULT_BYTES=524288
 قواعد مهم:
 
 - وضعیت‌های terminal (`DONE`/`FAILED`/`EXPIRED`) هرگز لمس نمی‌شوند.
-- update با `updateMany` شرطی انجام می‌شود و وضعیت active را دوباره چک می‌کند؛ اگر consumer یا worker هم‌زمان نتیجه را ثبت کرده باشد، همان نتیجه برنده است و sweeper چیزی را overwrite نمی‌کند.
+- معیار انقضا «آخرین فعالیت» است، نه فقط `createdAt`:
+  - `QUEUED`: اگر `nextAttemptAt` در آینده باشد (retry زمان‌بندی‌شده) هرگز منقضی نمی‌شود؛ در غیر این صورت `createdAt` قدیمی‌تر از cutoff باعث انقضا می‌شود.
+  - `RUNNING`: اگر `startedAt` ست شده باشد همان ملاک است و در غیر این صورت `updatedAt`؛ jobی که از backlog تازه شروع شده (با `startedAt` جدید) وسط اجرا منقضی نمی‌شود.
+- update با `updateMany` شرطی انجام می‌شود و وضعیت active و همان شرط فعالیت را دوباره چک می‌کند؛ اگر consumer یا worker هم‌زمان نتیجه را ثبت کرده یا retry زمان‌بندی کرده باشد، همان نتیجه برنده است و sweeper چیزی را overwrite نمی‌کند.
 - sweep idempotent است؛ اجرای دوباره روی همان jobها تعداد `expired=0` برمی‌گرداند.
 - نتیجه‌ی دیررس بعد از `EXPIRED` توسط consumer T26 ignore و ACK می‌شود و `forecast_results` را overwrite نمی‌کند.
 - هیچ kill برای process پایتون انجام نمی‌شود؛ worker ممکن است کار خود را ادامه دهد ولی نتیجه‌اش اعمال نمی‌شود. برای job منقضی هم هیچ retry/attempt جدیدی انجام نمی‌شود؛ EXPIRED terminal است و مسیر retry فقط برای خطای `ERROR retryable` در consumer است (بخش ۲۶).
 - log فقط `jobId`، وضعیت قبلی و `ageSeconds` را دارد و payload یا secret چاپ نمی‌شود.
-- timeout بر اساس `createdAt` است، نه `startedAt`؛ بنابراین jobی که مدت طولانی در صف مانده هم منقضی می‌شود.
+- اگر `FORECAST_RETRY_ENABLED=true` و `FORECAST_MAX_ATTEMPTS>1` باشد، باید `FORECAST_JOB_TIMEOUT_SECONDS` از `FORECAST_RETRY_MAX_SECONDS` بزرگ‌تر باشد؛ وگرنه startup با خطای env رد می‌شود. پیش‌فرض‌ها (`900` و `300`) سازگارند و `.env` قدیمی بدون تغییر کار می‌کند.
 
 تنظیمات:
 
@@ -917,6 +920,7 @@ FORECAST_DLQ_ALERT_AT=
 - `FORECAST_MAX_ATTEMPTS` بین ۱ تا ۱۰ است.
 - `FORECAST_RETRY_BASE_SECONDS` بین ۱ تا ۳۶۰۰ است.
 - `FORECAST_RETRY_MAX_SECONDS` بین base و ۸۶۴۰۰ است؛ مقدار کمتر از base در startup رد می‌شود.
+- اگر retry فعال و `FORECAST_MAX_ATTEMPTS>1` باشد، `FORECAST_JOB_TIMEOUT_SECONDS` باید بزرگ‌تر از `FORECAST_RETRY_MAX_SECONDS` باشد؛ در غیر این صورت startup رد می‌شود (پیش‌فرض‌ها `900` و `300` هستند).
 - `FORECAST_RESULTS_TRIM_EVERY` و `FORECAST_JOBS_TRIM_EVERY` بین ۱ تا ۱۰۰۰۰ هستند.
 - `FORECAST_DLQ_MAXLEN` بین ۱ تا ۱۰۰۰۰۰۰۰ است و `FORECAST_DLQ_ALERT_AT` (اختیاری) بین ۱ تا همان سقف؛ خالی یعنی ۸۰٪ سقف.
 - در `apps/api/test/setup-env.ts` و `setup-auth-env.ts` مقدارهای تست صریح ست شده‌اند.
