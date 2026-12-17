@@ -33,7 +33,7 @@
 
 | job | timeout | needs | چه چیزی اجرا می‌شود | cache |
 |---|---:|---|---|---|
-| `python` | ۴۰ دقیقه | — | `pytest -q` (fast)، `pytest src/signalo/strategies -q`، `pytest -q tests/saas`، `python scripts/validate_contracts.py`، و در پایان step جدا `pytest -q -o addopts="" -m "slow"` با timeout ۲۵ دقیقه | pip با `requirements.txt` + `requirements-dev.txt` |
+| `python` | ۴۰ دقیقه | — | `ruff check .` (نسخه پین‌شده، issue #58)، `pytest -q` (fast)، `pytest src/signalo/strategies -q`، `pytest -q tests/saas`، `python scripts/validate_contracts.py`، و در پایان step جدا `pytest -q -o addopts="" -m "slow"` با timeout ۲۵ دقیقه | pip با `requirements.txt` + `requirements-dev.txt` |
 | `python-integration` | ۱۵ دقیقه | — | `pytest -q -o addopts="" -m integration tests/saas` با Redis 7 واقعی روی `127.0.0.1:6379/15` | pip با دو فایل requirements |
 | `api` | ۳۰ دقیقه | — | Prisma generate، lint، unit، mock e2e، build، migrate deploy، seed (دو بار برای اثبات idempotency)، auth/DB e2e | npm با `apps/api/package-lock.json` |
 | `web` | ۲۰ دقیقه | — | `npm --prefix apps/web run verify` و بررسی وجود `apps/web/.next/standalone/server.js` | npm با `apps/web/package-lock.json` |
@@ -51,6 +51,7 @@ Python 3.12 نصب می‌شود، سپس:
 python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 pip install -e .
+ruff check .                      # lint پایتون؛ نسخه پین‌شده در requirements-dev.txt
 pytest -q
 pytest src/signalo/strategies -q
 pytest -q tests/saas

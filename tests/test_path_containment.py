@@ -2,7 +2,6 @@
 legacy FastAPI apps must resolve (symlinks followed) under data/samples or
 OUTPUTS_DIR for reads and under OUTPUTS_DIR for writes, else HTTP 422.
 """
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient

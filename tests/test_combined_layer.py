@@ -1,4 +1,3 @@
-from pathlib import Path
 from fastapi.testclient import TestClient
 from signalo.api.fastapi_managment import app as management_app
 from signalo.api.fastapi_combined import app as combined_app

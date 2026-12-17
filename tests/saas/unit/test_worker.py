@@ -7,7 +7,6 @@ import sys
 import threading
 import time
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pandas as pd
@@ -18,7 +17,7 @@ from redis.exceptions import RedisError
 from signalo.core.data_pipeline import MarketDataUnavailable
 from signalo.paths import SAMPLE_CRYPTO_CSV
 from signalo.saas import worker as worker_module
-from signalo.saas.contracts import ContractError, parse_dlq, parse_result, to_payload
+from signalo.saas.contracts import ContractError, parse_dlq, parse_result
 from signalo.saas.settings import Settings
 from signalo.saas.streams import StreamMessage
 from signalo.saas.worker import Heartbeat, Worker

@@ -4,10 +4,9 @@ Supports Binance crypto klines and Yahoo Finance chart data for FX/stocks.
 The parser creates exactly three datasets: technical, fundamental and candle.
 """
 from __future__ import annotations
-import io, time, os, re
+import time, os, re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 import numpy as np
 import pandas as pd
 import requests

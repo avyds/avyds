@@ -132,7 +132,6 @@ def main() -> None:
             f"leg={view_leg.get('start_index')}->{view_leg.get('end_index')}", flush=True
         )
 
-    manifest_path = OUT / "manifest.json"
     lines = [
         "# خروجی‌های تشخیص LEG — تایم‌فریم ۱ساعته",
         "",

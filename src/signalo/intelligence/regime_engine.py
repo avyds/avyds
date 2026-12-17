@@ -1,5 +1,3 @@
-import numpy as np
-import pandas as pd
 
 def detect_regime(df):
     if len(df)<30: return {"regime":"UNKNOWN","confidence":0.0,"features":{}}

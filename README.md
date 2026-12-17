@@ -117,6 +117,7 @@ uvicorn signalo.api.fastapi_combined:app --host 127.0.0.1 --port 8002
 ## تست
 
 ```bash
+ruff check .                      # لینت پایتون (ruff پین‌شده در requirements-dev.txt؛ baseline در pyproject.toml)
 pytest                            # سوئیت پیش‌فرض (tests/؛ integration و slow حذف شده) — ~۱۰۱ ثانیه
 pytest -m slow -q                 # تست‌های کند (آموزش مدل و smoke) — ~۱۰ دقیقه
 pytest -m slow tests/test_smoke.py -q   # تست دودکش سرتاسری (عضو گروه slow)

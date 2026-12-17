@@ -41,8 +41,6 @@ from signalo.saas.contracts import (
     IndicatorPoint,
     IndicatorsLatest,
     Levels,
-    Method,
-    ModelDirection,
     Models,
     PriceInfo,
     QualityGate,

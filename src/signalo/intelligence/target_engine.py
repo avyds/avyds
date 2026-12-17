@@ -1,5 +1,4 @@
 import pandas as pd
-import numpy as np
 
 def build_targets(df: pd.DataFrame, horizons=(1,3,6), volatility_window=20, threshold_multiplier=.5):
     out=df.copy(); close=out["close"].astype(float); vol=close.pct_change().rolling(volatility_window).std().fillna(close.pct_change().std()).fillna(0)
