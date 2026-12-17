@@ -56,9 +56,9 @@ export function EmailVerificationCard() {
       aria-labelledby="email-verification-title"
       className="rounded-3xl border border-line bg-paper p-6 shadow-card sm:p-7"
     >
-      <h2 id="email-verification-title" className="section-heading">
+      <h3 id="email-verification-title" className="section-heading">
         {profileMessages.emailVerificationTitle}
-      </h2>
+      </h3>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span
@@ -271,9 +271,9 @@ export function EmailChangeForm() {
       aria-labelledby="email-change-title"
       className="rounded-3xl border border-line bg-paper p-6 shadow-card sm:p-7"
     >
-      <h2 id="email-change-title" className="section-heading">
+      <h3 id="email-change-title" className="section-heading">
         {profileMessages.emailChangeTitle}
-      </h2>
+      </h3>
       <p className="mt-1.5 text-sm leading-7 text-muted">
         {profileMessages.emailChangeLead}
       </p>
