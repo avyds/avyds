@@ -455,9 +455,9 @@ describe("ForecastForm", () => {
         screen.getByRole("button", { name: messages.forecastSubmit }),
       );
 
-      const alert = await screen.findByRole("alert");
+      const alert = await screen.findByText(expected);
 
-      expect(alert).toHaveTextContent(expected);
+      expect(alert).toBeInTheDocument();
       expect(alert).not.toHaveTextContent(error.message);
       expect(mocks.push).not.toHaveBeenCalled();
     },
@@ -487,9 +487,9 @@ describe("ForecastForm", () => {
 
     render(<ForecastForm />);
 
-    const alert = await screen.findByRole("alert");
+    const alert = await screen.findByText(messages.forecastUsageLoadError);
 
-    expect(alert).toHaveTextContent(messages.forecastUsageLoadError);
+    expect(alert).toBeInTheDocument();
     expect(alert).not.toHaveTextContent("usage request failed");
     expect(
       screen.queryByLabelText(messages.forecastSymbol),
@@ -503,7 +503,9 @@ describe("ForecastForm", () => {
       await screen.findByLabelText(messages.forecastSymbol),
     ).toBeInTheDocument();
     expect(usageRequests).toBe(2);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(messages.forecastUsageLoadError),
+    ).not.toBeInTheDocument();
     expect(forecastCalls()).toHaveLength(0);
   });
 
@@ -593,9 +595,9 @@ describe("ForecastForm", () => {
 
     await user.click(strategyToggle);
 
-    const alert = await screen.findByRole("alert");
+    const alert = await screen.findByText(messages.forecastStrategyLoadError);
 
-    expect(alert).toHaveTextContent(messages.forecastStrategyLoadError);
+    expect(alert).toBeInTheDocument();
     expect(alert).not.toHaveTextContent("strategies request failed");
     expect(
       screen.queryByLabelText(messages.forecastStrategySelect),
@@ -620,7 +622,9 @@ describe("ForecastForm", () => {
       ),
     ).toEqual(["technicalview_no_ai", "scalp_vwap_pullback"]);
     expect(strategyRequests).toBe(2);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(messages.forecastStrategyLoadError),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: messages.forecastSubmit }),
     ).not.toBeDisabled();
@@ -672,7 +676,7 @@ describe("ForecastForm", () => {
     });
 
     await user.click(strategyToggle);
-    await screen.findByRole("alert");
+    await screen.findByText(messages.forecastStrategyLoadError);
 
     await user.click(
       screen.getByRole("button", { name: messages.forecastStrategyRetry }),
@@ -856,6 +860,30 @@ describe("ForecastForm", () => {
       screen.getByText(messages.forecastSymbolRequired),
     ).toBeInTheDocument();
     expect(symbolInput).toHaveFocus();
+  });
+
+  it("keeps the error slot mounted so the first submit click after an invalid blur is not lost", async () => {
+    const user = await renderLoadedForm();
+    const candlesInput = screen.getByLabelText(messages.forecastCandles);
+    const candlesField = candlesInput.closest("div");
+    const candlesSlot = candlesField?.querySelector('[role="alert"]');
+
+    expect(candlesSlot).not.toBeNull();
+    expect(candlesSlot).toHaveTextContent("");
+
+    await user.clear(candlesInput);
+    await user.type(candlesInput, "0");
+    await user.click(
+      screen.getByRole("button", { name: messages.forecastSubmit }),
+    );
+
+    // A single click after the blur validation both shows the error and runs
+    // the submit handler (which moves focus to the invalid control); the
+    // error node was already mounted, so nothing shifted under the pointer.
+    expect(candlesSlot).toHaveTextContent(messages.forecastCandlesMin);
+    expect(candlesField?.querySelector('[role="alert"]')).toBe(candlesSlot);
+    expect(candlesInput).toHaveFocus();
+    expect(forecastCalls()).toHaveLength(0);
   });
 
   it("focuses the candles field when it is the first invalid control on submit", async () => {

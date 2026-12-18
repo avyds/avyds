@@ -135,9 +135,9 @@ describe("LoginForm", () => {
     await user.type(screen.getByLabelText(messages.password), "wrong-password");
     await user.click(screen.getByRole("button", { name: messages.login }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      messages.invalidCredentialsError,
-    );
+    expect(
+      await screen.findByText(messages.invalidCredentialsError),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText("invalid email or password"),
     ).not.toBeInTheDocument();
@@ -156,9 +156,9 @@ describe("LoginForm", () => {
     await user.type(screen.getByLabelText(messages.password), "password123");
     await user.click(screen.getByRole("button", { name: messages.login }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      messages.invalidRequestError,
-    );
+    expect(
+      await screen.findByText(messages.invalidRequestError),
+    ).toBeInTheDocument();
   });
 
   it("shows the network message when the request cannot reach the server", async () => {
@@ -173,9 +173,9 @@ describe("LoginForm", () => {
     await user.type(screen.getByLabelText(messages.password), "password123");
     await user.click(screen.getByRole("button", { name: messages.login }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      messages.networkError,
-    );
+    expect(
+      await screen.findByText(messages.networkError),
+    ).toBeInTheDocument();
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 

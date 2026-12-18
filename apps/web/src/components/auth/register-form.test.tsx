@@ -77,9 +77,9 @@ describe("RegisterForm", () => {
     await user.type(screen.getByLabelText(messages.password), "password123");
     await user.click(screen.getByRole("button", { name: messages.register }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      messages.duplicateEmailError,
-    );
+    expect(
+      await screen.findByText(messages.duplicateEmailError),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText("email already exists"),
     ).not.toBeInTheDocument();
@@ -98,9 +98,9 @@ describe("RegisterForm", () => {
     await user.type(screen.getByLabelText(messages.password), "password123");
     await user.click(screen.getByRole("button", { name: messages.register }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      messages.invalidRequestError,
-    );
+    expect(
+      await screen.findByText(messages.invalidRequestError),
+    ).toBeInTheDocument();
   });
 
   it("submits the trimmed email and redirects to the dashboard", async () => {

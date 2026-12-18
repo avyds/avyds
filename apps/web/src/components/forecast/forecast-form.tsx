@@ -118,6 +118,12 @@ function getDefaultCandles(maxCandles: number): number {
   return Math.min(DEFAULT_CANDLES, Math.max(MIN_CANDLES, maxCandles));
 }
 
+// Issue #155: every error slot stays mounted so inserting a message never
+// moves the submit button. Two lines are reserved while the slot's container
+// is narrow enough for a message to wrap; wide containers need only one.
+const ERROR_SLOT_CLASSES =
+  "min-h-[2.5rem] text-sm font-medium text-danger-700 @min-[32rem]:min-h-[1.25rem]";
+
 function getSelectClasses(hasError: boolean): string {
   const borderClasses = hasError
     ? "border-danger-400 hover:border-danger-400 focus-visible:border-danger-500 focus-visible:ring-danger-500/15"
@@ -732,7 +738,7 @@ export function ForecastForm() {
       {mode === "strategy" ? (
         <div
           aria-busy={strategiesLoading}
-          className="space-y-2 rounded-2xl border border-line bg-canvas/40 p-4"
+          className="@container space-y-2 rounded-2xl border border-line bg-canvas/40 p-4"
         >
           <label
             htmlFor={hasStrategySelect ? strategyIdValue : undefined}
@@ -793,11 +799,13 @@ export function ForecastForm() {
               </p>
             </div>
           ) : null}
-          {hasStrategySelect && errors.strategy ? (
-            <p id={strategyErrorId} className="text-sm font-medium text-danger-700">
-              {errors.strategy}
-            </p>
-          ) : null}
+          <p
+            id={strategyErrorId}
+            role="alert"
+            className={ERROR_SLOT_CLASSES}
+          >
+            {errors.strategy ?? ""}
+          </p>
         </div>
       ) : null}
 
@@ -819,7 +827,7 @@ export function ForecastForm() {
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <div className="space-y-2">
+          <div className="@container space-y-2">
             <label htmlFor={marketId} className="field-label">
               {messages.forecastMarket}
             </label>
@@ -839,17 +847,16 @@ export function ForecastForm() {
                 </option>
               ))}
             </select>
-            {errors.market ? (
-              <p
-                id={marketErrorId}
-                className="text-sm font-medium text-danger-700"
-              >
-                {errors.market}
-              </p>
-            ) : null}
+            <p
+              id={marketErrorId}
+              role="alert"
+              className={ERROR_SLOT_CLASSES}
+            >
+              {errors.market ?? ""}
+            </p>
           </div>
 
-          <div className="space-y-2">
+          <div className="@container space-y-2">
             <label htmlFor={timeframeId} className="field-label">
               {messages.forecastTimeframe}
             </label>
@@ -869,17 +876,16 @@ export function ForecastForm() {
                 </option>
               ))}
             </select>
-            {errors.timeframe ? (
-              <p
-                id={timeframeErrorId}
-                className="text-sm font-medium text-danger-700"
-              >
-                {errors.timeframe}
-              </p>
-            ) : null}
+            <p
+              id={timeframeErrorId}
+              role="alert"
+              className={ERROR_SLOT_CLASSES}
+            >
+              {errors.timeframe ?? ""}
+            </p>
           </div>
 
-          <div className="space-y-2">
+          <div className="@container space-y-2">
             <label htmlFor={sessionId} className="field-label">
               {messages.forecastSession}
             </label>
@@ -899,14 +905,13 @@ export function ForecastForm() {
                 </option>
               ))}
             </select>
-            {errors.session ? (
-              <p
-                id={sessionErrorId}
-                className="text-sm font-medium text-danger-700"
-              >
-                {errors.session}
-              </p>
-            ) : null}
+            <p
+              id={sessionErrorId}
+              role="alert"
+              className={ERROR_SLOT_CLASSES}
+            >
+              {errors.session ?? ""}
+            </p>
           </div>
         </div>
 
@@ -935,7 +940,7 @@ export function ForecastForm() {
         <fieldset
           aria-describedby={errors.analysis ? analysisErrorId : undefined}
           aria-invalid={errors.analysis ? true : undefined}
-          className="space-y-3"
+          className="@container space-y-3"
         >
           <legend className="field-label">{messages.forecastAnalysis}</legend>
           <div className="flex flex-wrap gap-2">
@@ -977,17 +982,19 @@ export function ForecastForm() {
               );
             })}
           </div>
-          {errors.analysis ? (
-            <p id={analysisErrorId} className="text-sm font-medium text-danger-700">
-              {errors.analysis}
-            </p>
-          ) : null}
+          <p
+            id={analysisErrorId}
+            role="alert"
+            className={ERROR_SLOT_CLASSES}
+          >
+            {errors.analysis ?? ""}
+          </p>
         </fieldset>
 
         <fieldset
           aria-describedby={errors.method ? methodErrorId : undefined}
           aria-invalid={errors.method ? true : undefined}
-          className="space-y-3"
+          className="@container space-y-3"
         >
           <legend className="field-label">{messages.forecastMethod}</legend>
           <div className="flex flex-wrap gap-2">
@@ -1029,11 +1036,13 @@ export function ForecastForm() {
               );
             })}
           </div>
-          {errors.method ? (
-            <p id={methodErrorId} className="text-sm font-medium text-danger-700">
-              {errors.method}
-            </p>
-          ) : null}
+          <p
+            id={methodErrorId}
+            role="alert"
+            className={ERROR_SLOT_CLASSES}
+          >
+            {errors.method ?? ""}
+          </p>
         </fieldset>
       </div>
       )}

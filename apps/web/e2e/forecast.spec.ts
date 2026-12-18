@@ -112,6 +112,116 @@ test.describe("forecast", () => {
     ).toBeVisible();
   });
 
+  // Issue #155: blur validation used to mount a new error line above the
+  // submit button between mousedown and mouseup, so the first activation was
+  // released over the error text and click/submit never fired. The error slot
+  // is now always mounted, so the button must not move when an error appears.
+  test("keeps the submit button stable so the first click after a blur error is not lost", async ({
+    page,
+  }) => {
+    await registerUser(page);
+    await page.goto("/forecast/new");
+
+    const candles = page.getByLabel(messages.forecastCandles);
+    const symbol = page.getByLabel(messages.forecastSymbol);
+    const submit = page.getByRole("button", {
+      name: messages.forecastSubmit,
+      exact: true,
+    });
+    const candlesError = page.getByText(messages.forecastCandlesMin);
+    const symbolError = page.getByText(messages.forecastSymbolInvalid);
+
+    await expect(candles).toHaveValue("500");
+    await expect(submit).toBeEnabled();
+
+    // The app shell rises in with a 0.55s translateY animation on mount;
+    // measuring while it runs would capture that animation instead of the
+    // error slot.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .map((animation) => animation.finished.catch(() => {})),
+      ),
+    );
+
+    const forecastPosts: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        /\/api\/forecast\/?$/.test(request.url())
+      ) {
+        forecastPosts.push(request.url());
+      }
+    });
+
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+      { width: 1440, height: 900 },
+    ]) {
+      await test.step(`${viewport.width}x${viewport.height}`, async () => {
+        await page.setViewportSize(viewport);
+
+        // Back to valid values so the previous errors clear before measuring.
+        await candles.fill("500");
+        await symbol.fill("BTCUSDT");
+        await expect(candlesError).toHaveCount(0);
+        await expect(symbolError).toHaveCount(0);
+
+        // Put the button in view before measuring so the click itself does
+        // not scroll between the two samples.
+        await submit.scrollIntoViewIfNeeded();
+
+        // Document-space Y is invariant to scrolling.
+        const buttonY = () =>
+          submit.evaluate(
+            (element) => element.getBoundingClientRect().top + window.scrollY,
+          );
+
+        // 1) A one-line message (candles).
+        const beforeCandles = await buttonY();
+
+        await candles.fill("0");
+        // One activation: mousedown triggers blur validation, mouseup and
+        // click must still land on the button.
+        await submit.click();
+
+        await expect(candlesError).toBeVisible();
+        expect(
+          Math.abs((await buttonY()) - beforeCandles),
+        ).toBeLessThanOrEqual(2);
+
+        // The click was not swallowed: submit ran and moved focus to the
+        // first invalid control instead of leaving it on the button.
+        await expect(candles).toBeFocused();
+
+        // 2) A message that wraps to two lines at narrow widths (symbol).
+        await candles.fill("500");
+        await expect(candlesError).toHaveCount(0);
+
+        const beforeSymbol = await buttonY();
+
+        await symbol.fill("$");
+        await submit.click();
+
+        await expect(symbolError).toBeVisible();
+        expect(
+          Math.abs((await buttonY()) - beforeSymbol),
+        ).toBeLessThanOrEqual(2);
+        await expect(symbol).toBeFocused();
+        expect(forecastPosts).toHaveLength(0);
+
+        if (viewport.width === 320) {
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(viewport.width);
+        }
+      });
+    }
+  });
+
   test("shows the not-found state for an unknown forecast id", async ({
     page,
   }) => {
@@ -125,5 +235,37 @@ test.describe("forecast", () => {
     await expect(
       page.getByText(messages.forecastResultNotFoundDescription),
     ).toBeVisible();
+  });
+});
+
+// Issue #155 also reproduced on touch: the tap is released over the error
+// line inserted between touchstart and the synthesized click.
+test.describe("forecast on touch", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 812 },
+  });
+
+  test("a single tap on submit after a blur error is not lost", async ({
+    page,
+  }) => {
+    await registerUser(page);
+    await page.goto("/forecast/new");
+
+    const candles = page.getByLabel(messages.forecastCandles);
+    const submit = page.getByRole("button", {
+      name: messages.forecastSubmit,
+      exact: true,
+    });
+
+    await expect(candles).toHaveValue("500");
+    await expect(submit).toBeEnabled();
+
+    await candles.fill("0");
+    await submit.tap();
+
+    await expect(page.getByText(messages.forecastCandlesMin)).toBeVisible();
+    await expect(candles).toBeFocused();
   });
 });
