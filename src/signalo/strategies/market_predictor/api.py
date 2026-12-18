@@ -7,12 +7,14 @@ from typing import Any
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from signalo.api.auth import install_token_auth
 from signalo.api.errors import INVALID_INPUT, INVALID_PATH, sanitized_http_error
 from signalo.paths import PathContainmentError, resolve_read_path, resolve_write_path
 
 from .engine import PredictionEngine, PredictionRequest
 
 app = FastAPI(title="NewPredictor", version="1.0.0")
+install_token_auth(app)
 _engine = PredictionEngine()
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="newpredictor")
 

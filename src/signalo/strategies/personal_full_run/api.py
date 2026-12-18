@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 from signalo.core.chart_artifacts import resolve_png_chart
 from signalo.core.public import public_path
+from signalo.api.auth import install_token_auth
 from signalo.api.errors import INVALID_PATH, input_error, sanitized_http_error
 from signalo.paths import PathContainmentError, resolve_write_path
 from .core import PersonalFullRunService, ScanRequest, model_catalog
@@ -26,6 +27,7 @@ app = FastAPI(
     version="1.1.0",
     description="Read-only strategy scanning and ranked signal discovery with PNG chart artifacts. No order execution.",
 )
+install_token_auth(app)
 service = PersonalFullRunService()
 _single_chart_lock = threading.RLock()
 _single_chart_artifacts: OrderedDict[str, tuple[str, str]] = OrderedDict()

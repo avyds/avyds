@@ -7,12 +7,14 @@ from typing import Any
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from signalo.api.auth import install_token_auth
 from signalo.api.errors import INVALID_INPUT, INVALID_PATH, sanitized_http_error
 from signalo.paths import PathContainmentError, default_output_dir, resolve_read_path, resolve_write_path
 
 from .core import StrategyRequest, StrategyService
 
 app = FastAPI(title="Alireza Fibonacci Order Block Strategy", version="1.0.0")
+install_token_auth(app)
 _service = StrategyService()
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="strategy-alireza")
 

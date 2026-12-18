@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from signalo.core.chart_artifacts import resolve_png_chart
+from signalo.api.auth import install_token_auth
 from signalo.api.errors import INVALID_PATH, input_error, sanitized_http_error
 from signalo.paths import PathContainmentError, resolve_write_path
 from .core import FastScanRequest, FastSignalFinderService
@@ -21,6 +22,7 @@ app = FastAPI(
     version="1.1.0",
     description="Read-only market-ranked strategy scan with PNG chart artifacts. No order execution.",
 )
+install_token_auth(app)
 service = FastSignalFinderService()
 
 

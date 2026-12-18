@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Optional
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+from signalo.api.auth import install_token_auth
 from signalo.api.errors import INVALID_PATH, sanitized_http_error
 from signalo.cli import run_prediction
 from signalo.paths import PathContainmentError, default_output_dir, resolve_read_path, resolve_write_path
@@ -13,6 +14,7 @@ class ForecastRequest(BaseModel):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Market Forecast API", version="2.1")
+    install_token_auth(app)
 
     @app.get("/health")
     def health(): return {"status":"ok"}

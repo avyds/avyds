@@ -1,9 +1,11 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from signalo.api.auth import install_token_auth
 from signalo.api.errors import sanitized_http_error
 from signalo.finance.engine import analyze_finances
 
 app = FastAPI(title="Personal Financial Management API", version="1.0")
+install_token_auth(app)
 
 
 class ManagementInput(BaseModel):

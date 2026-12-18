@@ -1,10 +1,13 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 import pandas as pd
+from signalo.api.auth import require_api_token
 from signalo.api.errors import sanitized_http_error
 from signalo.intelligence.assistant_service import TradingAssistant
 
-router=APIRouter(prefix="/api/v2/trading",tags=["trading-intelligence"])
+# Defence in depth: signalo.app also installs the token middleware, but the
+# router keeps its own guard so it stays protected wherever it is mounted (#3).
+router=APIRouter(prefix="/api/v2/trading",tags=["trading-intelligence"],dependencies=[Depends(require_api_token)])
 class AnalyzeRequest(BaseModel):
     asset:str="BTCUSDT"; timeframe:str="1h"; candles:list[dict]=Field(max_length=20_000); model_predictions:list[float]=Field(default_factory=list,max_length=20_000); account_equity:float|None=Field(default=None,ge=0)
 @router.post("/analyze")
