@@ -89,9 +89,17 @@ test.describe("marketing and blog", () => {
       await page.keyboard.press("ArrowLeft");
     }
 
-    expect(await region.evaluate((element) => element.scrollLeft)).not.toBe(
-      before,
-    );
+    // The page keeps `scroll-behavior: smooth` (globals.css), so the scroll is
+    // animated: sampling scrollLeft right after the key presses races the
+    // animation and intermittently reads the pre-scroll value. Poll until the
+    // region actually moves; if keyboard scrolling breaks, the value never
+    // changes and this still fails.
+    await expect
+      .poll(() => region.evaluate((element) => element.scrollLeft), {
+        message: "ArrowLeft should scroll the comparison table",
+        timeout: 5_000,
+      })
+      .not.toBe(before);
   });
 
   test("reduced motion neutralises transitions and keeps focus visible", async ({
