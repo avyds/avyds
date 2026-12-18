@@ -13,7 +13,10 @@ const signedPercentFormatter = new Intl.NumberFormat("fa-IR", {
   signDisplay: "always",
 });
 
+// Pin the timezone so server and client always render the same text if this
+// formatter is ever used during SSR (see the blog-date hydration fix, #150).
 const dateTimeFormatter = new Intl.DateTimeFormat("fa-IR", {
+  timeZone: "UTC",
   year: "numeric",
   month: "short",
   day: "numeric",

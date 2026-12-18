@@ -62,6 +62,16 @@ export function buildBlogHref(basePath: string, params: BlogQuery): string {
   return `${basePath}${buildBlogQuery(params)}`;
 }
 
+// Pinned to UTC so the server (UTC) and every browser render the same Persian
+// date text; an implicit local timezone caused React hydration error #418.
+const blogDateFormatter = new Intl.DateTimeFormat("fa-IR", {
+  calendar: "persian",
+  timeZone: "UTC",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+});
+
 export function formatBlogDate(value: string | null): string {
   if (!value) {
     return "";
@@ -73,5 +83,5 @@ export function formatBlogDate(value: string | null): string {
     return value;
   }
 
-  return date.toLocaleDateString("fa-IR");
+  return blogDateFormatter.format(date);
 }
