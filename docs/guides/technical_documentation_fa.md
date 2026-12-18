@@ -348,7 +348,7 @@ python -m signalo.cli --market crypto --symbol BTCUSDT --timeframe 4h --analysis
 uvicorn signalo.app:app --host 127.0.0.1 --port 8000
 ```
 
-برای اجرای آفلاین، `--raw-csv` بدهید. برای دریافت آنلاین، آن را حذف کنید. API legacy احراز هویت ندارد؛ فقط روی loopback (`127.0.0.1`) اجرا شود. پیش‌فرض `--output-dir` در CLI/testfinal برابر `.` (پوشه جاری) است، پس مثل مثال بالا مسیر خروجی را صریح بدهید؛ پیش‌فرض `POST /predict` برابر `data/outputs/predict` است (بخش ۸). تست smoke موجود در `tests/test_smoke.py` تولید سه CSV، import شدن FastAPI و پاسخ `POST /predict` را کنترل می‌کند.
+برای اجرای آفلاین، `--raw-csv` بدهید. برای دریافت آنلاین، آن را حذف کنید. API legacy به‌طور پیش‌فرض احراز هویت ندارد؛ فقط روی loopback (`127.0.0.1`) اجرا شود. از #3 احراز هویت اختیاری توکنی هم هست: اگر `SIGNALO_API_TOKEN` ست باشد، همه مسیرها به‌جز `/health` هدر `Authorization: Bearer <token>` یا `X-API-Token: <token>` می‌خواهند (در غیر این صورت 401 عمومی `{"detail":"unauthorized"}`)؛ بدون آن رفتار قبلی حفظ می‌شود و هشدار startup دربارهٔ نبود احراز هویت لاگ می‌شود. پیش‌فرض `--output-dir` در CLI/testfinal برابر `.` (پوشه جاری) است، پس مثل مثال بالا مسیر خروجی را صریح بدهید؛ پیش‌فرض `POST /predict` برابر `data/outputs/predict` است (بخش ۸). تست smoke موجود در `tests/test_smoke.py` تولید سه CSV، import شدن FastAPI و پاسخ `POST /predict` را کنترل می‌کند.
 
 ## 12. مبنای علمی انتخاب روش
 

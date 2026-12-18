@@ -1,12 +1,15 @@
 from pathlib import Path
 from threading import Lock
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
+from signalo.api.auth import require_api_token
 from signalo.api.errors import INVALID_PATH, sanitized_http_error
 from signalo.paths import PathContainmentError, default_output_dir, resolve_write_path
 
-router = APIRouter(prefix="/fasttest", tags=["fasttest-final"])
+# Defence in depth: signalo.app also installs the token middleware, but the
+# router keeps its own guard so it stays protected wherever it is mounted (#3).
+router = APIRouter(prefix="/fasttest", tags=["fasttest-final"], dependencies=[Depends(require_api_token)])
 _state = {"status": "IDLE", "last_result": None, "error": None}
 _lock = Lock()
 

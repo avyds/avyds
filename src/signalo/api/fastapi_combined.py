@@ -1,10 +1,12 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from signalo.api.auth import install_token_auth
 from signalo.api.errors import INVALID_INPUT, sanitized_http_error
 from signalo.finance.engine import analyze_finances
 from signalo.runners.fasttest_final2 import MIN_ANALYSIS_CANDLES, run_analysis
 
 app = FastAPI(title="Combined Finance and Market API", version="1.0")
+install_token_auth(app)
 
 
 class CombinedInput(BaseModel):

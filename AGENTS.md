@@ -75,7 +75,7 @@ make test-e2e                               # Playwright روی استک Compose
 
 # Legacy
 python -m signalo.runners.testfinal --raw-csv data/samples/crypto_data.csv --candles 5000
-uvicorn signalo.app:app --host 127.0.0.1 --port 8000   # فقط شبکه محلی؛ auth ندارد (بخش ۷)
+uvicorn signalo.app:app --host 127.0.0.1 --port 8000   # فقط شبکه محلی؛ auth اختیاری توکنی (SIGNALO_API_TOKEN، بخش ۷)
 ```
 
 نصب پایتون: `python3 -m venv .venv && pip install -r requirements-dev.txt && pip install -e .`
@@ -126,8 +126,11 @@ runtime را معادل `requirements.txt` فهرست می‌کند و وابس�
   API key با پیشوند `sgk_` و هش SHA-256، rate-limit روی Redis، helmet در API و هدرهای امنیتی در nginx.
 - Swagger فقط با `ENABLE_SWAGGER=true` و **بدون guard** سرو می‌شود — در production روشن نماند.
 - اپ‌های FastAPI قدیمی (`signalo.app`، `fastapi_managment`، `fastapi_combined` و APIهای
-  استراتژی‌ها) **auth/rate-limit ندارند** و ورودی مسیر فایل (`raw_csv`/`output_dir`) می‌گیرند:
-  فقط روی loopback اجرا شوند، هرگز در معرض شبکه عمومی قرار نگیرند.
+  استراتژی‌ها) به‌طور پیش‌فرض **auth/rate-limit ندارند** و ورودی مسیر فایل
+  (`raw_csv`/`output_dir`) می‌گیرند: فقط روی loopback اجرا شوند، هرگز در معرض شبکه عمومی
+  قرار نگیرند. احراز هویت اختیاری توکنی با `SIGNALO_API_TOKEN` هست (هدر
+  `Authorization: Bearer <token>` یا `X-API-Token`؛ `/health` برای probe باز می‌ماند و
+  بدون توکن یک هشدار startup لاگ می‌شود)، اما توکن جایگزین محدودیت loopback نیست.
 - `BILLING_MODE=manual` و `MAIL_MODE=log` در production رد می‌شوند — دور نزنید.
 
 ## ۸. گیت و CI

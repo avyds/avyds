@@ -93,7 +93,12 @@ python -m signalo.runners.testfinal --raw-csv data/samples/crypto_data.csv --can
 # اجرای تعاملی مرحله‌به‌مرحله
 python -m signalo.runners.fasttest
 
-# APIهای legacy احراز هویت/rate-limit ندارند؛ فقط روی loopback اجرا کنید (127.0.0.1) و در شبکه عمومی قرار ندهید
+# APIهای legacy به‌طور پیش‌فرض احراز هویت/rate-limit ندارند؛ فقط روی loopback اجرا کنید (127.0.0.1)
+# و در شبکه عمومی قرار ندهید. احراز هویت اختیاری توکنی: SIGNALO_API_TOKEN را ست کنید
+#   SIGNALO_API_TOKEN=<token> uvicorn signalo.app:app --host 127.0.0.1 --port 8000
+# آن‌گاه همه مسیرها به‌جز /health به «Authorization: Bearer <token>» یا «X-API-Token: <token>»
+# نیاز دارند و در غیر این صورت 401 عمومی {"detail":"unauthorized"} برمی‌گردد.
+# /health عمداً باز است تا probeها بدون توکن کار کنند.
 
 # API پیش‌بینی
 uvicorn signalo.app:app --host 127.0.0.1 --port 8000
@@ -106,6 +111,9 @@ uvicorn signalo.api.fastapi_managment:app --host 127.0.0.1 --port 8001
 
 # API ترکیبی مالی + بازار
 uvicorn signalo.api.fastapi_combined:app --host 127.0.0.1 --port 8002
+
+# همان احراز هویت اختیاری برای APIهای استراتژی هم اعمال می‌شود
+# (alirezastrategy، market_predictor، fast_signal_finder، personal_full_run).
 ```
 
 پارامترهای اصلی CLI: `--market {crypto,forex,stock}`، `--symbol`، `--timeframe`،
