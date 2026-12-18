@@ -11,6 +11,10 @@ import type {
 } from "@/lib/admin-contracts";
 import { adminMessages } from "@/lib/admin-messages";
 import type { PaymentStatus, SubscriptionStatus } from "@/lib/contracts";
+import {
+  installHorizontalScrollLayout,
+  isRectWithin,
+} from "@/test/horizontal-scroll-layout";
 import { AdminUserDetailPage } from "./user-detail-page";
 
 vi.mock("@/lib/admin-api", async (importOriginal) => {
@@ -263,6 +267,38 @@ describe("AdminUserDetailPage tabs", () => {
     expect(profileTab).toHaveFocus();
     expect(profileTab).toHaveAttribute("aria-selected", "true");
   });
+
+  it("centres the selected tab inside the 375px tablist after keyboard navigation", async () => {
+    const user = userEvent.setup();
+    installHorizontalScrollLayout({ containerWidth: 375 });
+    renderPage();
+
+    const profileTab = await screen.findByRole("tab", {
+      name: adminMessages.userTabProfile,
+    });
+    profileTab.focus();
+
+    // RTL: Right wraps from the first tab to the last one (audit), which is
+    // clipped outside the 375px tablist.
+    await user.keyboard("{ArrowRight}");
+
+    const tablist = screen.getByRole("tablist", {
+      name: adminMessages.userTabsLabel,
+    });
+    const auditTab = screen.getByRole("tab", {
+      name: adminMessages.userTabAudit,
+    });
+
+    expect(auditTab).toHaveAttribute("aria-selected", "true");
+    expect(tablist.scrollLeft).not.toBe(0);
+    expect(
+      isRectWithin(
+        auditTab.getBoundingClientRect(),
+        tablist.getBoundingClientRect(),
+      ),
+    ).toBe(true);
+  });
+
   it.each([
     [
       adminMessages.userTabPayments,

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandLink } from "@/components/brand/brand-mark";
 import { LogOutIcon, ShieldCheckIcon } from "@/components/ui/icons";
+import { useScrollActiveIntoView } from "@/hooks/use-scroll-active-into-view";
 import { adminMessages } from "@/lib/admin-messages";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -71,6 +72,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const scrollContainerRef = useRef<HTMLElement>(null);
+  const activeTabRef = useRef<HTMLAnchorElement>(null);
+
+  useScrollActiveIntoView(scrollContainerRef, activeTabRef, pathname);
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -172,6 +177,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
         <div className="min-w-0 flex-1">
           <nav
+            ref={scrollContainerRef}
             aria-label={adminMessages.navLabel}
             tabIndex={0}
             className="mb-5 flex items-center gap-1 overflow-x-auto rounded-2xl border border-line bg-paper p-1.5 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
@@ -182,6 +188,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               return (
                 <Link
                   key={item.href}
+                  ref={isActive ? activeTabRef : undefined}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-200 ${
