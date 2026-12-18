@@ -186,6 +186,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const displayName = user?.displayName?.trim() || user?.email || "";
+  // The visible label must be part of the accessible name (WCAG 2.5.3,
+  // axe label-content-name-mismatch). It is derived from state, so the name
+  // stays stable when the visible span is hidden below the sm breakpoint.
+  const accountMenuLabel = displayName
+    ? `${profileMessages.accountMenu} — ${displayName}`
+    : profileMessages.accountMenu;
   const avatarLabel = displayName.trim().charAt(0).toUpperCase() || "S";
   const showVerificationBanner = user !== null && user.emailVerifiedAt === null;
 
@@ -257,7 +263,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   }}
                   aria-expanded={isMenuOpen}
                   aria-haspopup="menu"
-                  aria-label={profileMessages.accountMenu}
+                  aria-label={accountMenuLabel}
                   className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line bg-paper/80 p-1 sm:justify-start sm:py-1 sm:pe-3 sm:ps-1"
                 >
                   <span
