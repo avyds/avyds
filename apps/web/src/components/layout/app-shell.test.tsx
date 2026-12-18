@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     email: "user@example.com",
     displayName: null as string | null,
     role: "USER",
-    emailVerifiedAt: "2026-01-01T00:00:00.000Z",
+    emailVerifiedAt: "2026-01-01T00:00:00.000Z" as string | null,
     createdAt: "2026-01-01T00:00:00.000Z",
   },
 }));
@@ -56,6 +56,7 @@ vi.mock("@/providers/auth-provider", () => ({
 beforeEach(() => {
   mocks.pathname = "/dashboard";
   mocks.user.displayName = null;
+  mocks.user.emailVerifiedAt = "2026-01-01T00:00:00.000Z";
   mocks.replace.mockReset();
   mocks.logout.mockReset();
   mocks.logout.mockResolvedValue(undefined);
@@ -240,5 +241,34 @@ describe("AppShell", () => {
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it("exposes the verification banner as a named complementary landmark with its actions", () => {
+    mocks.user.emailVerifiedAt = null;
+
+    render(
+      <AppShell>
+        <p>page content</p>
+      </AppShell>,
+    );
+
+    const banner = screen.getByRole("complementary", {
+      name: profileMessages.emailVerificationBanner,
+    });
+
+    expect(
+      within(banner).getByRole("link", { name: profileMessages.tabSecurity }),
+    ).toHaveAttribute("href", "/profile/security");
+    expect(
+      within(banner).getByRole("button", {
+        name: profileMessages.resendVerification,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders no verification landmark for verified users", () => {
+    renderShell();
+
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
 });
