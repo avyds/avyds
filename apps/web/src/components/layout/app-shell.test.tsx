@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   user: {
     id: "user-1",
     email: "user@example.com",
-    displayName: null,
+    displayName: null as string | null,
     role: "USER",
     emailVerifiedAt: "2026-01-01T00:00:00.000Z",
     createdAt: "2026-01-01T00:00:00.000Z",
@@ -55,6 +55,7 @@ vi.mock("@/providers/auth-provider", () => ({
 
 beforeEach(() => {
   mocks.pathname = "/dashboard";
+  mocks.user.displayName = null;
   mocks.replace.mockReset();
   mocks.logout.mockReset();
   mocks.logout.mockResolvedValue(undefined);
@@ -68,7 +69,7 @@ function renderShell() {
   );
 
   return screen.getByRole("button", {
-    name: profileMessages.accountMenu,
+    name: new RegExp(profileMessages.accountMenu),
   });
 }
 
@@ -104,11 +105,29 @@ describe("AppShell", () => {
 
     // 44px touch targets (issue #46) for the account trigger and nav pills.
     expect(
-      screen.getByRole("button", { name: profileMessages.accountMenu }),
+      screen.getByRole("button", {
+        name: new RegExp(profileMessages.accountMenu),
+      }),
     ).toHaveClass("min-h-11");
     expect(
       screen.getByRole("link", { name: messages.newForecast }),
     ).toHaveClass("min-h-11");
+  });
+
+  it("includes the visible account label in the trigger's accessible name", () => {
+    mocks.user.displayName = "Signal Tester";
+
+    renderShell();
+
+    const trigger = screen.getByRole("button", {
+      name: new RegExp("Signal Tester"),
+    });
+
+    expect(trigger).toHaveAccessibleName(
+      `${profileMessages.accountMenu} — Signal Tester`,
+    );
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 
   it("highlights the section of the current path", () => {
