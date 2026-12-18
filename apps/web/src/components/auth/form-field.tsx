@@ -43,7 +43,7 @@ export function FormField({
     : inputProps.type;
 
   return (
-    <div className="space-y-2">
+    <div className="@container space-y-2">
       <label htmlFor={id} className="field-label">
         {label}
       </label>
@@ -94,7 +94,7 @@ export function FormField({
       <p
         id={errorId}
         role="alert"
-        className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+        className="min-h-[2.5rem] text-sm font-medium text-danger-700 @min-[32rem]:min-h-[1.25rem]"
       >
         {error ?? ""}
       </p>

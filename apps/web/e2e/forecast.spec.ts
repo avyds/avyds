@@ -123,14 +123,27 @@ test.describe("forecast", () => {
     await page.goto("/forecast/new");
 
     const candles = page.getByLabel(messages.forecastCandles);
+    const symbol = page.getByLabel(messages.forecastSymbol);
     const submit = page.getByRole("button", {
       name: messages.forecastSubmit,
       exact: true,
     });
     const candlesError = page.getByText(messages.forecastCandlesMin);
+    const symbolError = page.getByText(messages.forecastSymbolInvalid);
 
     await expect(candles).toHaveValue("500");
     await expect(submit).toBeEnabled();
+
+    // The app shell rises in with a 0.55s translateY animation on mount;
+    // measuring while it runs would capture that animation instead of the
+    // error slot.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .map((animation) => animation.finished.catch(() => {})),
+      ),
+    );
 
     const forecastPosts: string[] = [];
     page.on("request", (request) => {
@@ -151,17 +164,24 @@ test.describe("forecast", () => {
       await test.step(`${viewport.width}x${viewport.height}`, async () => {
         await page.setViewportSize(viewport);
 
-        // Back to a valid value so the previous error clears before measuring.
+        // Back to valid values so the previous errors clear before measuring.
         await candles.fill("500");
+        await symbol.fill("BTCUSDT");
         await expect(candlesError).toHaveCount(0);
+        await expect(symbolError).toHaveCount(0);
 
-        // Document-space Y is invariant to the scroll done by click().
+        // Put the button in view before measuring so the click itself does
+        // not scroll between the two samples.
+        await submit.scrollIntoViewIfNeeded();
+
+        // Document-space Y is invariant to scrolling.
         const buttonY = () =>
           submit.evaluate(
             (element) => element.getBoundingClientRect().top + window.scrollY,
           );
 
-        const before = await buttonY();
+        // 1) A one-line message (candles).
+        const beforeCandles = await buttonY();
 
         await candles.fill("0");
         // One activation: mousedown triggers blur validation, mouseup and
@@ -169,13 +189,28 @@ test.describe("forecast", () => {
         await submit.click();
 
         await expect(candlesError).toBeVisible();
-
-        const after = await buttonY();
-        expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs((await buttonY()) - beforeCandles),
+        ).toBeLessThanOrEqual(2);
 
         // The click was not swallowed: submit ran and moved focus to the
         // first invalid control instead of leaving it on the button.
         await expect(candles).toBeFocused();
+
+        // 2) A message that wraps to two lines at narrow widths (symbol).
+        await candles.fill("500");
+        await expect(candlesError).toHaveCount(0);
+
+        const beforeSymbol = await buttonY();
+
+        await symbol.fill("$");
+        await submit.click();
+
+        await expect(symbolError).toBeVisible();
+        expect(
+          Math.abs((await buttonY()) - beforeSymbol),
+        ).toBeLessThanOrEqual(2);
+        await expect(symbol).toBeFocused();
         expect(forecastPosts).toHaveLength(0);
 
         if (viewport.width === 320) {

@@ -55,7 +55,10 @@ describe("FormField", () => {
     const hint = screen.getByText("Use your work email");
     const slot = screen.getByRole("alert");
 
-    expect(slot).toHaveClass("min-h-[1.25rem]");
+    // One line on wide fields, two lines reserved while the field is narrow
+    // enough for a message to wrap.
+    expect(slot).toHaveClass("min-h-[2.5rem]");
+    expect(slot).toHaveClass("@min-[32rem]:min-h-[1.25rem]");
     expect(slot).toHaveTextContent("");
     expect(document.getElementById(slot.id)).toBe(slot);
     expect(input).toHaveAttribute("aria-describedby", hint.id);
