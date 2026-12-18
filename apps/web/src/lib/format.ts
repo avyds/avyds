@@ -13,6 +13,14 @@ const signedPercentFormatter = new Intl.NumberFormat("fa-IR", {
   signDisplay: "always",
 });
 
+// Non-zero values that collapse to zero at two fraction digits (e.g. 0.00468)
+// would otherwise render as a signed "0%" while keeping their sign colour.
+const preciseSignedPercentFormatter = new Intl.NumberFormat("fa-IR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+  signDisplay: "always",
+});
+
 // Pin the timezone so server and client always render the same text if this
 // formatter is ever used during SSR (see the blog-date hydration fix, #150).
 const dateTimeFormatter = new Intl.DateTimeFormat("fa-IR", {
@@ -33,6 +41,14 @@ export function formatPercent(value: number): string {
 }
 
 export function formatSignedPercent(value: number): string {
+  if (!Number.isFinite(value)) {
+    return `${signedPercentFormatter.format(value)}٪`;
+  }
+
+  if (value !== 0 && Math.abs(value) < 0.005) {
+    return `${preciseSignedPercentFormatter.format(value)}٪`;
+  }
+
   return `${signedPercentFormatter.format(value)}٪`;
 }
 

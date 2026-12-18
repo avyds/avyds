@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, formatDurationMs } from "./format";
+import { formatDateTime, formatDurationMs, formatSignedPercent } from "./format";
+
+// fa-IR Intl output starts with a left-to-right mark; strip it so assertions
+// describe what users actually see.
+const visible = (value: string) => value.replace(/\u200E/g, "");
 
 describe("formatDateTime", () => {
   it("formats timestamps in the pinned UTC timezone", () => {
@@ -7,6 +11,36 @@ describe("formatDateTime", () => {
 
     expect(formatted).toContain("۲۴ آذر ۱۴۰۵");
     expect(formatted).toContain("۱۹:۰۶");
+  });
+});
+
+describe("formatSignedPercent", () => {
+  it("keeps a true zero signed and at two fraction digits", () => {
+    expect(visible(formatSignedPercent(0))).toBe("+۰٪");
+  });
+
+  it("keeps two fraction digits for normal values", () => {
+    expect(visible(formatSignedPercent(1.234))).toBe("+۱٫۲۳٪");
+    expect(visible(formatSignedPercent(-1.234))).toBe("−۱٫۲۳٪");
+  });
+
+  it("shows more precision for non-zero values that collapse to zero at two digits", () => {
+    expect(visible(formatSignedPercent(0.00468))).toBe("+۰٫۰۰۴۷٪");
+    expect(visible(formatSignedPercent(-0.00468))).toBe("−۰٫۰۰۴۷٪");
+  });
+
+  it("keeps the existing rendering for non-finite values", () => {
+    expect(visible(formatSignedPercent(NaN))).toBe("+ناعدد٪");
+    expect(visible(formatSignedPercent(Infinity))).toBe("+∞٪");
+  });
+
+  it("always uses Persian digits and the percent suffix", () => {
+    for (const value of [0, 0.00468, -0.00468, 1.234, -1.234, NaN, Infinity]) {
+      const formatted = formatSignedPercent(value);
+
+      expect(formatted.endsWith("٪")).toBe(true);
+      expect(formatted).not.toMatch(/[0-9]/);
+    }
   });
 });
 
