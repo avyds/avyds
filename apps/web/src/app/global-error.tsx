@@ -20,7 +20,7 @@ export default function GlobalError({
     <html lang="fa" dir="rtl">
       <body>
         <main
-          role="alert"
+          id="main-content"
           aria-labelledby="global-error-title"
           style={{
             margin: "0 auto",
@@ -37,7 +37,7 @@ export default function GlobalError({
         >
           <p>{messages.appTitle}</p>
           <h1 id="global-error-title">{messages.unexpectedError}</h1>
-          <p>{messages.errorDescription}</p>
+          <p role="alert">{messages.errorDescription}</p>
           {error.digest ? (
             <p>
               {messages.forecastResultErrorCode}: {error.digest}

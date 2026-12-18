@@ -4,7 +4,7 @@ import { messages } from "@/lib/messages";
 export default function NotFound() {
   return (
     <main
-      role="alert"
+      id="main-content"
       aria-labelledby="not-found-title"
       className="mx-auto flex min-h-[60vh] w-full max-w-xl flex-col items-center justify-center px-6 py-16 text-center"
     >
@@ -15,7 +15,7 @@ export default function NotFound() {
       >
         {messages.pageNotFound}
       </h1>
-      <p className="mt-3 text-sm leading-7 text-muted">
+      <p role="alert" className="mt-3 text-sm leading-7 text-muted">
         {messages.pageNotFoundDescription}
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

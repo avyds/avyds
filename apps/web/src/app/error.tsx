@@ -17,7 +17,7 @@ export default function Error({
 
   return (
     <main
-      role="alert"
+      id="main-content"
       aria-labelledby="error-title"
       className="mx-auto flex min-h-[60vh] w-full max-w-xl flex-col items-center justify-center px-6 py-16 text-center"
     >
@@ -28,7 +28,7 @@ export default function Error({
       >
         {messages.unexpectedError}
       </h1>
-      <p className="mt-3 text-sm leading-7 text-muted">
+      <p role="alert" className="mt-3 text-sm leading-7 text-muted">
         {messages.errorDescription}
       </p>
       {error.digest ? (
