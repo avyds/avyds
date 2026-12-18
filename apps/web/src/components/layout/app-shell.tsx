@@ -359,48 +359,53 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {showVerificationBanner ? (
-        <div className="border-b border-warning-200 bg-warning-50/90">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 text-sm text-warning-900 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-            <p className="flex items-start gap-2.5 font-medium">
-              <span
-                aria-hidden="true"
-                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500"
-              />
-              {profileMessages.emailVerificationBanner}
-            </p>
-            <div className="flex items-center gap-3">
-              {resendStatus ? (
-                <span role="status" className="text-xs font-semibold">
-                  {resendStatus}
-                </span>
-              ) : null}
-              {resendError ? (
-                <span role="alert" className="text-xs font-semibold text-danger-700">
-                  {resendError}
-                </span>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  void handleResendVerification();
-                }}
-                disabled={isResending}
-                aria-busy={isResending}
-                className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-warning-300 bg-paper px-3 py-1.5 text-xs font-bold text-warning-900 transition-colors hover:bg-warning-100 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isResending
-                  ? profileMessages.resendingVerification
-                  : profileMessages.resendVerification}
-              </button>
-              <Link
-                href="/profile/security"
-                className="inline-flex min-h-11 shrink-0 items-center text-xs font-bold underline underline-offset-4"
-              >
-                {profileMessages.tabSecurity}
-              </Link>
+        <aside aria-label={profileMessages.emailVerificationBanner}>
+          <div className="border-b border-warning-200 bg-warning-50/90">
+            <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 text-sm text-warning-900 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <p className="flex items-start gap-2.5 font-medium">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-warning-500"
+                />
+                {profileMessages.emailVerificationBanner}
+              </p>
+              <div className="flex items-center gap-3">
+                {resendStatus ? (
+                  <span role="status" className="text-xs font-semibold">
+                    {resendStatus}
+                  </span>
+                ) : null}
+                {resendError ? (
+                  <span
+                    role="alert"
+                    className="text-xs font-semibold text-danger-700"
+                  >
+                    {resendError}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleResendVerification();
+                  }}
+                  disabled={isResending}
+                  aria-busy={isResending}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-warning-300 bg-paper px-3 py-1.5 text-xs font-bold text-warning-900 transition-colors hover:bg-warning-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isResending
+                    ? profileMessages.resendingVerification
+                    : profileMessages.resendVerification}
+                </button>
+                <Link
+                  href="/profile/security"
+                  className="inline-flex min-h-11 shrink-0 items-center text-xs font-bold underline underline-offset-4"
+                >
+                  {profileMessages.tabSecurity}
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
+        </aside>
       ) : null}
 
       <main
