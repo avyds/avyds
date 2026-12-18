@@ -793,11 +793,13 @@ export function ForecastForm() {
               </p>
             </div>
           ) : null}
-          {hasStrategySelect && errors.strategy ? (
-            <p id={strategyErrorId} className="text-sm font-medium text-danger-700">
-              {errors.strategy}
-            </p>
-          ) : null}
+          <p
+            id={strategyErrorId}
+            role="alert"
+            className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+          >
+            {errors.strategy ?? ""}
+          </p>
         </div>
       ) : null}
 
@@ -839,14 +841,13 @@ export function ForecastForm() {
                 </option>
               ))}
             </select>
-            {errors.market ? (
-              <p
-                id={marketErrorId}
-                className="text-sm font-medium text-danger-700"
-              >
-                {errors.market}
-              </p>
-            ) : null}
+            <p
+              id={marketErrorId}
+              role="alert"
+              className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+            >
+              {errors.market ?? ""}
+            </p>
           </div>
 
           <div className="space-y-2">
@@ -869,14 +870,13 @@ export function ForecastForm() {
                 </option>
               ))}
             </select>
-            {errors.timeframe ? (
-              <p
-                id={timeframeErrorId}
-                className="text-sm font-medium text-danger-700"
-              >
-                {errors.timeframe}
-              </p>
-            ) : null}
+            <p
+              id={timeframeErrorId}
+              role="alert"
+              className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+            >
+              {errors.timeframe ?? ""}
+            </p>
           </div>
 
           <div className="space-y-2">
@@ -899,14 +899,13 @@ export function ForecastForm() {
                 </option>
               ))}
             </select>
-            {errors.session ? (
-              <p
-                id={sessionErrorId}
-                className="text-sm font-medium text-danger-700"
-              >
-                {errors.session}
-              </p>
-            ) : null}
+            <p
+              id={sessionErrorId}
+              role="alert"
+              className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+            >
+              {errors.session ?? ""}
+            </p>
           </div>
         </div>
 
@@ -977,11 +976,13 @@ export function ForecastForm() {
               );
             })}
           </div>
-          {errors.analysis ? (
-            <p id={analysisErrorId} className="text-sm font-medium text-danger-700">
-              {errors.analysis}
-            </p>
-          ) : null}
+          <p
+            id={analysisErrorId}
+            role="alert"
+            className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+          >
+            {errors.analysis ?? ""}
+          </p>
         </fieldset>
 
         <fieldset
@@ -1029,11 +1030,13 @@ export function ForecastForm() {
               );
             })}
           </div>
-          {errors.method ? (
-            <p id={methodErrorId} className="text-sm font-medium text-danger-700">
-              {errors.method}
-            </p>
-          ) : null}
+          <p
+            id={methodErrorId}
+            role="alert"
+            className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+          >
+            {errors.method ?? ""}
+          </p>
         </fieldset>
       </div>
       )}

@@ -86,11 +86,18 @@ export function FormField({
           {hint}
         </p>
       ) : null}
-      {error ? (
-        <p id={errorId} className="text-sm font-medium text-danger-700">
-          {error}
-        </p>
-      ) : null}
+      {/*
+        The error slot is always mounted with a reserved line height: showing
+        or clearing an error must never reflow the form (issue #155). The
+        persistent live region also announces the message when it is set.
+      */}
+      <p
+        id={errorId}
+        role="alert"
+        className="min-h-[1.25rem] text-sm font-medium text-danger-700"
+      >
+        {error ?? ""}
+      </p>
     </div>
   );
 }

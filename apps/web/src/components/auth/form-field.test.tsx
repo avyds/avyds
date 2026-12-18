@@ -39,6 +39,64 @@ describe("FormField", () => {
     expect(input.type).toBe("password");
   });
 
+  it("keeps one stable error slot wired through aria-describedby", () => {
+    const { rerender } = render(
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        value=""
+        hint="Use your work email"
+        onChange={() => {}}
+      />,
+    );
+
+    const input = screen.getByLabelText("Email");
+    const hint = screen.getByText("Use your work email");
+    const slot = screen.getByRole("alert");
+
+    expect(slot).toHaveClass("min-h-[1.25rem]");
+    expect(slot).toHaveTextContent("");
+    expect(document.getElementById(slot.id)).toBe(slot);
+    expect(input).toHaveAttribute("aria-describedby", hint.id);
+    expect(input).not.toHaveAttribute("aria-invalid");
+
+    rerender(
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        value=""
+        hint="Use your work email"
+        error="Email is required"
+        onChange={() => {}}
+      />,
+    );
+
+    // The same node stays mounted and only its text changes, so showing the
+    // error cannot reflow the fields below it.
+    expect(screen.getByRole("alert")).toBe(slot);
+    expect(slot).toHaveTextContent("Email is required");
+    expect(input).toHaveAttribute("aria-describedby", `${hint.id} ${slot.id}`);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+
+    rerender(
+      <FormField
+        label="Email"
+        name="email"
+        type="email"
+        value=""
+        hint="Use your work email"
+        onChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toBe(slot);
+    expect(slot).toHaveTextContent("");
+    expect(input).toHaveAttribute("aria-describedby", hint.id);
+    expect(input).not.toHaveAttribute("aria-invalid");
+  });
+
   it("disables the visibility toggle when the input is disabled", () => {
     render(
       <FormField
