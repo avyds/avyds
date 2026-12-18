@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatDurationMs } from "./format";
+import { formatDateTime, formatDurationMs } from "./format";
+
+describe("formatDateTime", () => {
+  it("formats timestamps in the pinned UTC timezone", () => {
+    const formatted = formatDateTime("2026-12-15T19:06:33.928Z");
+
+    expect(formatted).toContain("۲۴ آذر ۱۴۰۵");
+    expect(formatted).toContain("۱۹:۰۶");
+  });
+});
 
 describe("formatDurationMs", () => {
   it("keeps sub-second durations in milliseconds", () => {

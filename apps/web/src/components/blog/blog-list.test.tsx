@@ -130,10 +130,8 @@ describe("formatBlogDate", () => {
     expect(formatBlogDate("not-a-date")).toBe("not-a-date");
   });
 
-  it("formats ISO dates with the Persian locale", () => {
-    expect(formatBlogDate("2026-11-01T00:00:00.000Z")).toBe(
-      new Date("2026-11-01T00:00:00.000Z").toLocaleDateString("fa-IR"),
-    );
+  it("formats ISO dates with the Persian locale on the UTC day", () => {
+    expect(formatBlogDate("2026-11-01T00:00:00.000Z")).toBe("۱۴۰۵/۸/۱۰");
   });
 });
 
