@@ -19,6 +19,7 @@ import { UsageMeter } from "@/components/dashboard/usage-meter";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
+import { useScrollActiveIntoView } from "@/hooks/use-scroll-active-into-view";
 import {
   adminApi,
   getAdminErrorMessage,
@@ -163,6 +164,10 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [tab, setTab] = useState<UserTab>("profile");
   const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const activeTabRef = useRef<HTMLButtonElement>(null);
+
+  useScrollActiveIntoView(tabListRef, activeTabRef, tab);
 
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState("");
@@ -941,6 +946,7 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
           ) : null}
 
           <div
+            ref={tabListRef}
             role="tablist"
             aria-label={adminMessages.userTabsLabel}
             tabIndex={0}
@@ -951,6 +957,13 @@ export function AdminUserDetailPage({ userId }: { userId: string }) {
                 key={item.id}
                 ref={(element) => {
                   tabButtonRefs.current[index] = element;
+
+                  // Only the selected tab becomes the scroll target. The
+                  // element guard keeps ref cleanups (called with null) from
+                  // clearing a target that was already set for the new tab.
+                  if (element && tab === item.id) {
+                    activeTabRef.current = element;
+                  }
                 }}
                 type="button"
                 role="tab"
